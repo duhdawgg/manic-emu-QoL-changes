@@ -131,6 +131,16 @@ void MelonDsDs::CoreState::Run() noexcept {
         return;
     }
 
+    if (!_pendingSavestate.empty()) [[unlikely]] {
+        // A savestate was given before the console started (see Unserialize).
+        // Load it now that it has, before the first emulated frame.
+        std::vector<std::byte> state = std::move(_pendingSavestate);
+        _pendingSavestate.clear();
+        if (!Unserialize(std::span<const std::byte>(state.data(), state.size()))) {
+            retro::error("Couldn't load the savestate given before the console started");
+        }
+    }
+
     if (_messageScreen) [[unlikely]] {
         RenderErrorScreen();
         return;
@@ -205,6 +215,8 @@ void MelonDsDs::CoreState::Reset() {
         // TODO: Allow the game to be reset from the error screen
         // (gotta reinitialize the DS here)
     }
+
+    _pendingSavestate.clear(); // a reset wins over a savestate that hasn't been loaded yet
 
     // Flush all data before resetting
     _timeToFirmwareFlush = 0;
@@ -871,6 +883,9 @@ size_t MelonDsDs::CoreState::SerializeSize() const noexcept {
         return 0;
     // If there's an error, there's nothing to serialize
 
+    if (!_pendingSavestate.empty())
+        return _pendingSavestate.size(); // what Serialize() returns until the console starts
+
     if (!_savestateSize.has_value()) {
         // If we haven't yet figured out how big the savestate should be...
 
@@ -931,6 +946,17 @@ bool MelonDsDs::CoreState::Serialize(std::span<std::byte> data) const noexcept {
         return false;
     }
 
+    if (!_pendingSavestate.empty()) {
+        // The console hasn't started yet, and will start in the state that's waiting to be
+        // loaded (see Unserialize), so that's the state to save.
+        if (data.size() != _pendingSavestate.size()) {
+            retro::error("Expected to save a {}-byte savestate, got a {}-byte buffer", _pendingSavestate.size(), data.size());
+            return false;
+        }
+        memcpy(data.data(), _pendingSavestate.data(), _pendingSavestate.size());
+        return true;
+    }
+
     if (_savestateSize) {
         // If we know how big the savestate for this game should be...
         melonDS::Savestate state(data.data(), data.size(), true);
@@ -970,6 +996,25 @@ bool MelonDsDs::CoreState::Unserialize(std::span<const std::byte> data) noexcept
         // DSi mode doesn't support savestates right now
         retro::error("DSi mode does not support loading states");
         return false;
+    }
+
+    if (_deferredInitializationPending) {
+        // In OpenGL mode the console only starts on the first frame, once the frontend's
+        // OpenGL context exists, and starting it resets the console: a state loaded before
+        // that would be wiped, and the game would boot from the start instead. Frontends do
+        // load states that early (Manic reloads the game and loads a state right away to
+        // switch between the software and OpenGL renderers, and to resume a game).
+        // Check the state's header (magic, version, size), keep it, and load it as soon as
+        // the console has started (see Run()).
+        melonDS::Savestate header(const_cast<void*>(static_cast<const void*>(data.data())), data.size(), false);
+        if (header.Error) {
+            retro::error("Can't load this savestate: wrong header, version or size");
+            retro::set_error_message("Can't load this savestate, most likely the ROM or the core is wrong.");
+            return false;
+        }
+        _pendingSavestate.assign(data.begin(), data.end());
+        retro::debug("The console hasn't started yet; loading this savestate on the first frame");
+        return true;
     }
 
     if (!_savestateSize) {

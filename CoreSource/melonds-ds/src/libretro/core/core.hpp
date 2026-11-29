@@ -21,6 +21,7 @@
 #include <libretro.h>
 #include <memory>
 #include <regex>
+#include <vector>
 
 #include <NDS.h>
 
@@ -171,6 +172,9 @@ namespace MelonDsDs {
         const bool _initialized = true;
         bool _ndsSramInstalled = false;
         bool _deferredInitializationPending = false;
+        // A savestate given before the console started (OpenGL mode starts it on the first
+        // frame); loaded right after the console starts. See Unserialize().
+        std::vector<std::byte> _pendingSavestate;
         uint32_t _flushTaskId = 0;
     };
 }

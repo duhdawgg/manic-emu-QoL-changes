@@ -131,6 +131,9 @@ class PlayViewController: GameViewController {
     private var isHardcoreMode = false
     ///是否是首次设置GB的调色盘
     private var isFirstTimeSetGBPalette = true;
+    ///DS (melonDS DS): the renderer the running core was started with ("software" or "opengl").
+    ///Changing the resolution within it is live; switching renderers needs a reload.
+    private var dsRenderMode: String? = nil
     
     private var aiplayScaledDimensions: CGSize = .zero
     /// iOS 27 external-display registration. Held as Any because the type is iOS 27 only.
@@ -1841,8 +1844,11 @@ extension PlayViewController {
                         .melonds_firmware_language: "auto",
                         .melonds_console_mode: systemType,
                         .melonds_mic_input: "silence",
-                        .melonds_jit_enable: "disabled"
+                        .melonds_jit_enable: "disabled",
+                        .melonds_render_mode: "software",
+                        .melonds_opengl_resolution: "1"
                     ], safeMode: true)
+                    dsRenderMode = "software"
                     //wfc
                     LibretroCore.sharedInstance().setNDSWFCDNS( WFC.currentDNS());
                     DSEmulatorBridge.shared.isDeSmuMECore = false
@@ -2112,12 +2118,17 @@ extension PlayViewController {
                     }
                     
                     //设置配置
+                    //Resolution: 1x = software renderer, 2x-4x = OpenGL renderer at that scale
+                    let resolution = manicGame.resolution
                     updateLibretroCoreConfigs(core: .melonDSDS, configs: [
                         .melonds_firmware_language: dsLanguageOption,
                         .melonds_console_mode: systemType,
                         .melonds_mic_input: microphone ? "microphone" : "silence",
-                        .melonds_jit_enable: enableJIT ? "enabled" : "disabled"
+                        .melonds_jit_enable: enableJIT ? "enabled" : "disabled",
+                        .melonds_render_mode: resolution.melonDSRenderMode,
+                        .melonds_opengl_resolution: "\(resolution.melonDSResolutionFactor)"
                     ])
+                    dsRenderMode = resolution.melonDSRenderMode
                     //wfc
                     LibretroCore.sharedInstance().setNDSWFCDNS( WFC.currentDNS());
                     DSEmulatorBridge.shared.isDeSmuMECore = false
@@ -3124,7 +3135,10 @@ extension PlayViewController {
                                                                  storeKey: .shaderKey(gameId: manicGame.id,
                                                                                       isGlsl: manicGame.supportGlslShaders),
                                                                  bestEfforts: true)?.shaderValue
-        let isOriginalShader = usingShaderPath == nil || usingShaderPath == ""
+        //DS at 2x-4x (OpenGL renderer): RetroArch's OpenGL video driver can't run the slang
+        //display shaders (it shows the picture without them; they come back at 1x), so lay the
+        //screens out in device pixels, as without a shader, for the sharpest upscaled picture.
+        let isOriginalShader = usingShaderPath == nil || usingShaderPath == "" || (manicGame.gameType == .ds && dsRenderMode == "opengl")
         
         if ExternalSceneDelegate.isAirPlaying {
             guard let hostingWindow else { return }
@@ -3434,9 +3448,23 @@ extension PlayViewController {
         } else if manicGame.gameType == .dc || manicGame.isSegaArcade {
             updateDCResolution(resolution, reload: true)
         } else if manicGame.gameType == .ds {
-            let scale = UInt32(resolution == .undefine ? 1 : resolution.rawValue)
-            let option = "\(256*scale)x\(192*scale)"
-            LibretroCore.sharedInstance().updateRunningCoreConfigs(["desmume_internal_resolution": option], flush: false)
+            //melonDS DS: 1x runs the software renderer, 2x-4x the OpenGL renderer at that scale.
+            let renderMode = resolution.melonDSRenderMode
+            let scale = "\(resolution.melonDSResolutionFactor)"
+            if renderMode == dsRenderMode {
+                //Same renderer: the core picks up the new scale on its next frame, keeping the
+                //last picture meanwhile. Flushed so a later reload (cheats etc.) keeps it too.
+                LibretroCore.sharedInstance().updateRunningCoreConfigs([SpecialCoreOption.melonds_opengl_resolution.rawValue: scale], flush: true)
+            } else {
+                //Switching renderers changes the video context, which RetroArch only sets up
+                //while a game loads: reload it, keeping its state (as for PS1 and PSP).
+                dsRenderMode = renderMode
+                updateDualScreenViews() //the layout's pixel scale depends on the renderer (see there)
+                LibretroCore.sharedInstance().updateConfig(EmulationCore.melonDSDS.name,
+                                                           configs: [SpecialCoreOption.melonds_render_mode.rawValue: renderMode,
+                                                                     SpecialCoreOption.melonds_opengl_resolution.rawValue: scale],
+                                                           reload: true)
+            }
         } else if manicGame.gameType == .doom {
             let scale = UInt32(resolution == .undefine ? 1 : resolution.rawValue)
             let option = "\(320*scale)x\(200*scale)"

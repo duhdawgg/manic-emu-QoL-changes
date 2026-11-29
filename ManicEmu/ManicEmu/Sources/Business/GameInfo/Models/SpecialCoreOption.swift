@@ -69,6 +69,8 @@ enum SpecialCoreOption: String {
     case melonds_screen_layout8
     case melonds_custom_layout_config
     case melonds_show_cursor
+    case melonds_render_mode
+    case melonds_opengl_resolution
     //desmume
     case desmume_internal_resolution
     case desmume_firmware_language
@@ -289,6 +291,9 @@ enum SpecialCoreOption: String {
                     .melonds_screen_layout7,
                     .melonds_screen_layout8,
                     .melonds_custom_layout_config,
+                    //set by the game's Resolution option (1x software, 2x-4x OpenGL)
+                    .melonds_render_mode,
+                    .melonds_opengl_resolution,
                 ]
             } else if game.defaultCore == 1 {
                 return [
