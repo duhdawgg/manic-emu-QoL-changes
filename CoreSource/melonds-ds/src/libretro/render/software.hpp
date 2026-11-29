@@ -17,6 +17,7 @@
 #ifndef MELONDSDS_RENDER_SOFTWARE_HPP
 #define MELONDSDS_RENDER_SOFTWARE_HPP
 
+#include <array>
 #include <optional>
 #include <span>
 
@@ -68,6 +69,10 @@ namespace MelonDsDs {
         // Used as a staging area for the hybrid screen to be scaled
         PixelBuffer hybridBuffer;
         retro::Scaler hybridScaler;
+        // Custom layout: the rects and buffer size the buffer was last cleared for
+        // (see CombineScreens), and whether the previous frame drew the touch cursor.
+        std::optional<std::array<unsigned, 10>> clearedCustomLayout;
+        bool cursorDrawn = false;
     };
 }
 

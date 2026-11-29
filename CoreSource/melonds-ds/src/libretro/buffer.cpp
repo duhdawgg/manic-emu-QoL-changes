@@ -68,25 +68,41 @@ void MelonDsDs::PixelBuffer::CopyScaled(const uint32_t* source, uvec2 sourceSize
     ZoneScopedN(TracyFunction);
     if (destinationSize.x == 0 || destinationSize.y == 0)
         return;
-    // Simple nearest-neighbor scaling (skip destination pixels outside the framebuffer)
-    for (unsigned destY = 0; destY < destinationSize.y; destY++) {
-        const unsigned dstY = destination.y + destY;
-        if (dstY >= size.y)
-            continue;
-        for (unsigned destX = 0; destX < destinationSize.x; destX++) {
-            const unsigned dstX = destination.x + destX;
-            if (dstX >= size.x)
-                continue;
-            // Map destination pixel to source pixel
-            unsigned srcX = (destX * sourceSize.x) / destinationSize.x;
-            unsigned srcY = (destY * sourceSize.y) / destinationSize.y;
+    if (destination.x >= size.x || destination.y >= size.y)
+        return; // entirely outside the framebuffer
 
-            // Clamp to source bounds
-            srcX = std::min(srcX, sourceSize.x - 1);
-            srcY = std::min(srcY, sourceSize.y - 1);
+    // Nearest-neighbor scaling; destination pixels outside the framebuffer are skipped.
+    // This runs every frame at device resolution (Manic's custom layout), so instead of a
+    // division per pixel, each output column's source column is looked up in a table built
+    // once per call, and an output row that shows the same source row as the one above it
+    // (most of them when scaling up) is copied whole. Same pixel mapping as before:
+    // source = destination * sourceSize / destinationSize, clamped to the source.
+    const unsigned width = std::min(destinationSize.x, size.x - destination.x);
+    const unsigned height = std::min(destinationSize.y, size.y - destination.y);
 
-            uint32_t pixel = source[srcY * sourceSize.x + srcX];
-            this->operator[](uvec2(dstX, dstY)) = pixel;
+    scaleColumns.resize(width);
+    for (unsigned destX = 0; destX < width; destX++) {
+        scaleColumns[destX] = std::min((destX * sourceSize.x) / destinationSize.x, sourceSize.x - 1);
+    }
+
+    const uint32_t* previousRow = nullptr;
+    unsigned previousSrcY = 0;
+    for (unsigned destY = 0; destY < height; destY++) {
+        const unsigned srcY = std::min((destY * sourceSize.y) / destinationSize.y, sourceSize.y - 1);
+        uint32_t* row = buffer.data() + size_t(destination.y + destY) * size.x + destination.x;
+
+        if (previousRow && srcY == previousSrcY) {
+            memcpy(row, previousRow, width * sizeof(uint32_t));
         }
+        else {
+            const uint32_t* sourceRow = source + size_t(srcY) * sourceSize.x;
+            const unsigned* columns = scaleColumns.data();
+            for (unsigned destX = 0; destX < width; destX++) {
+                row[destX] = sourceRow[columns[destX]];
+            }
+        }
+
+        previousRow = row;
+        previousSrcY = srcY;
     }
 }

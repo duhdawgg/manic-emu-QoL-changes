@@ -67,6 +67,7 @@ namespace MelonDsDs {
         glm::uvec2 size;
         unsigned stride;
         std::vector<uint32_t> buffer;
+        std::vector<unsigned> scaleColumns; // CopyScaled's source column for each output column
     };
 }
 

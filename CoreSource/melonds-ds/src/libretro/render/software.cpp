@@ -76,7 +76,8 @@ void MelonDsDs::SoftwareRenderState::Render(
         screenLayout
     );
 
-    if (!nds.IsLidClosed() && inputState.CursorVisible()) {
+    cursorDrawn = !nds.IsLidClosed() && inputState.CursorVisible();
+    if (cursorDrawn) {
         DrawCursor(inputState, config, screenLayout);
     }
 
@@ -107,6 +108,7 @@ void MelonDsDs::SoftwareRenderState::Render(
 
     buffer.SetSize(screenLayout.BufferSize());
     CombineScreens(error.TopScreen(), error.BottomScreen(), screenLayout);
+    cursorDrawn = false;
 
     retro::video_refresh(buffer[0], buffer.Width(), buffer.Height(), buffer.Stride());
 }
@@ -164,8 +166,29 @@ void MelonDsDs::SoftwareRenderState::CombineScreens(
 ) noexcept {
     ZoneScopedN(TracyFunction);
 
-    buffer.Clear();
     ScreenLayout layout = screenLayout.Layout();
+    if (layout == ScreenLayout::Custom) {
+        // Manic's layout, at device resolution. Both screens overwrite their whole rect every
+        // frame and nothing else draws outside them, so the rest of the buffer (the black
+        // border) only needs clearing when the layout or the buffer size changes, not every
+        // frame: that's a memset of up to ~10 MB per frame. (The touch cursor can draw past
+        // the bottom screen's edge, so a frame after one that drew it is cleared too.)
+        const std::array<unsigned, 10> current = {
+            screenLayout.GetCustomTopX(), screenLayout.GetCustomTopY(),
+            screenLayout.GetCustomTopW(), screenLayout.GetCustomTopH(),
+            screenLayout.GetCustomBottomX(), screenLayout.GetCustomBottomY(),
+            screenLayout.GetCustomBottomW(), screenLayout.GetCustomBottomH(),
+            buffer.Width(), buffer.Height(),
+        };
+        if (cursorDrawn || clearedCustomLayout != current) {
+            buffer.Clear();
+            clearedCustomLayout = current;
+        }
+    }
+    else {
+        buffer.Clear();
+        clearedCustomLayout = std::nullopt;
+    }
 
     if (IsHybridLayout(layout)) {
         auto primaryBuffer = layout == ScreenLayout::HybridTop || layout == ScreenLayout::FlippedHybridTop ? topBuffer : bottomBuffer;

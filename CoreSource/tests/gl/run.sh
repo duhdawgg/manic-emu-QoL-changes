@@ -13,10 +13,12 @@
 #   - the test frontend sizes its framebuffer like RetroArch (power-of-two square from the
 #     core's maximum output) and fails if that would be over 4096x4096
 #   - save states made with one renderer load into the other with identical results
+#   - the software renderer's custom layout output (the 1x path) matches an independent
+#     nearest-neighbor reference (scaled.py), also after live layout changes
 #
-# Needs: cmake, ninja, g++, python3 + Pillow, Mesa (EGL, llvmpipe), libegl-dev, libgles-dev,
+# Needs: cmake, ninja, g++, python3 + Pillow + numpy, Mesa (EGL, llvmpipe), libegl-dev, libgles-dev,
 #        gcc-arm-none-eabi, glslang-tools (optional, for the shader check).
-#   apt-get install cmake ninja-build g++ python3-pil libegl-dev libgles-dev libgl-dev \
+#   apt-get install cmake ninja-build g++ python3-pil python3-numpy libegl-dev libgles-dev libgl-dev \
 #                   mesa-utils-bin gcc-arm-none-eabi libnewlib-arm-none-eabi glslang-tools
 #
 # usage: CoreSource/tests/gl/run.sh [workdir]      (default /tmp/melonds-gltest)
@@ -159,6 +161,21 @@ done
 LRH_LOAD_AT=0:"$W/out/ss_soft6.state" LRH_SAVE_AT=0:"$W/out/ss_resaved6.state" \
     run "ss_resave.log" "$GLES" "$W/rom/test6.nds" gles 2 "ss_resave" 99 $GL2 $COMMON "$NATIVE"
 cmp -s "$W/out/ss_soft6.state" "$W/out/ss_resaved6.state" || { echo "FAIL: state saved before the first frame isn't the pending one"; fail=1; }
+
+echo "== software renderer: custom layout scaling (the 1x path) vs an independent reference"
+# Every phone-like layout must equal the native frame scaled the way the layout is defined
+# (scaled.py), including the black border, and also after the layout changes while running.
+run "sw_native.log" "$GLES" "$W/rom/test6.nds" gles 40 sw_native 39 $SOFT $COMMON "$NATIVE"
+for entry in $LAYOUTS "odd:0,0,333,250,333,0,333,250,666,250" "small:10,10,200,150,220,10,200,150,430,170" \
+             "offbuffer:600,500,800,600,0,0,300,200,1000,800"; do
+    name="${entry%%:*}"; L="${entry#*:}"
+    run "sw_$name.log" "$GLES" "$W/rom/test6.nds" gles 40 "sw_$name" 39 $SOFT $COMMON "melonds_custom_layout_config=$L"
+    python3 "$HERE/scaled.py" sw_native_f0039.ppm "sw_${name}_f0039.ppm" "$L" || { echo "FAIL: software layout $name"; fail=1; }
+done
+LRH_SET_AT="20:melonds_custom_layout_config=0,0,1311,983,1311,0,1311,983,2622,983;30:melonds_custom_layout_config=100,50,800,600,100,700,800,600,1000,1400" \
+    run "sw_live.log" "$GLES" "$W/rom/test6.nds" gles 40 sw_live 39 $SOFT $COMMON "melonds_custom_layout_config=0,0,1206,904,0,904,1206,904,1206,1808"
+python3 "$HERE/scaled.py" sw_native_f0039.ppm sw_live_f0039.ppm "100,50,800,600,100,700,800,600,1000,1400" \
+    || { echo "FAIL: software layout after live changes (stale pixels?)"; fail=1; }
 
 [ $fail = 0 ] && echo "== OK: ES == desktop OpenGL everywhere, no GL errors, frontend framebuffer within 4096x4096"
 exit $fail
