@@ -337,3 +337,42 @@ struct Shader: Equatable {
         }
     }
 }
+
+extension Shader {
+    /// The GLSL version of a slang preset (paths relative to `R.Path.Shaders`), or nil if there
+    /// isn't one. DS at 2x-4x runs on RetroArch's OpenGL video driver, which only runs GLSL
+    /// shaders, so the game's look is applied through its GLSL twin there. Manic's built-in
+    /// looks ship in both kinds (folder and file names differ a little); RetroArch's downloaded
+    /// GLSL pack mirrors the slang pack's folders. Custom presets (saved tweaks) have no twin.
+    static func glslEquivalent(ofRelativePath path: String) -> String? {
+        switch path.pathExtension.lowercased() {
+        case "glslp":
+            return path
+        case "slangp":
+            break
+        default:
+            return nil
+        }
+        let builtIn: [String: String] = [
+            "default/slang/cel/Cartoon.slangp": "default/glsl/cel/presets/Cartoom.glslp",
+            "default/slang/crt/CRT v1.slangp": "default/glsl/crt/CRT v1.glslp",
+            "default/slang/crt/CRT v2.slangp": "default/glsl/crt/CRT v2.glslp",
+            "default/slang/crt/Geom CRT.slangp": "default/glsl/crt/Geom CRT.glslp",
+            "default/slang/crt/Geom CRT Border.slangp": "default/glsl/crt/Geom CRT Border.glslp",
+            "default/slang/film/Film.slangp": "default/glsl/film/Film.glslp",
+            "default/slang/handdeld/Dot.slangp": "default/glsl/handeld/Dot.glslp",
+            "default/slang/handdeld/LCD v1.slangp": "default/glsl/handeld/LCD v1.glslp",
+            "default/slang/handdeld/LCD v2.slangp": "default/glsl/handeld/LCD v2.glslp",
+        ]
+        var candidate: String? = builtIn[path]
+        let retroArchSlang = "retroarch/slang/"
+        if candidate == nil, path.hasPrefix(retroArchSlang) {
+            let rest = String(path.dropFirst(retroArchSlang.count)).deletingPathExtension
+            candidate = "retroarch/glsl/" + rest + ".glslp"
+        }
+        if let candidate, FileManager.default.fileExists(atPath: R.Path.Shaders.appendingPathComponent(candidate)) {
+            return candidate
+        }
+        return nil
+    }
+}

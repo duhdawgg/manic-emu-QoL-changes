@@ -136,6 +136,10 @@ UINavigationControllerDelegate> {
 - (void)updateLibretroConfigs:(NSDictionary<NSString*, NSString*> *_Nullable)configs;
 - (void)updateRuningLibretroConfigs:(NSDictionary<NSString*, NSString*> *_Nullable)configs;
 - (BOOL)setShaderWith:(NSString *_Nullable)path;
+/// Applies this display shader (nil: none) right after the next game load, once the new video
+/// driver exists. A reload can switch video drivers (e.g. DS between Vulkan and OpenGL), and a
+/// driver only takes shaders it can run, so this can't be applied before the reload.
+- (void)setShaderAfterNextLoad:(NSString *_Nullable)path;
 - (void)appendShader:(NSString *_Nonnull)path prepend:(BOOL)prepend;
 - (id _Nullable)loadParameters;
 - (void)updateParameterWith:(NSString *_Nonnull)identifier
