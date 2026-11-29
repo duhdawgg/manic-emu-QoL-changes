@@ -800,6 +800,8 @@ extension GameOption {
                 var nextResolution = firstGame.resolution.next
                 if firstGame.gameType == ._3ds, !GameOption.Resolution.ResolutionFor3DS.contains(nextResolution) {
                     nextResolution = .one
+                } else if firstGame.gameType == .ds, !GameOption.Resolution.ResolutionForDS.contains(nextResolution) {
+                    nextResolution = .one
                 }
                 performResolution(games: games, resolution: nextResolution)
             } else {
@@ -1256,6 +1258,8 @@ extension GameOption {
                 options = GameOption.Resolution.AllResolutionTitleForN64ParaLLEl
             } else if firstGame.gameType == ._3ds {
                 options = GameOption.Resolution.ResolutionFor3DS.map({ $0.title })
+            } else if firstGame.gameType == .ds {
+                options = GameOption.Resolution.ResolutionForDS.map({ $0.title })
             } else {
                 options = GameOption.Resolution.allCases.filter({ $0 != .undefine }).map({ $0.title })
             }

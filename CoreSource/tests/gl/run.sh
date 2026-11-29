@@ -12,6 +12,7 @@
 #     and changes the layout while running (like rotating the phone): no stale pixels allowed
 #   - the test frontend sizes its framebuffer like RetroArch (power-of-two square from the
 #     core's maximum output) and fails if that would be over 4096x4096
+#   - save states made with one renderer load into the other with identical results
 #
 # Needs: cmake, ninja, g++, python3 + Pillow, Mesa (EGL, llvmpipe), libegl-dev, libgles-dev,
 #        gcc-arm-none-eabi, glslang-tools (optional, for the shader check).
@@ -132,6 +133,32 @@ for scale in 1 4; do
     same "l_landscape_gles${scale}_f0039.ppm" "l_rotate${scale}_f0025.ppm" "${scale}x: frame after rotating differs from a fresh landscape start"
     same "l_letterbox_gles${scale}_f0039.ppm" "l_rotate${scale}_f0039.ppm" "${scale}x: frame after the second change differs from a fresh start (stale pixels?)"
 done
+
+echo "== save states across renderers (how Manic switches between software and OpenGL)"
+# Save at frame 30 of one run, load into a fresh run with another renderer, either right after
+# loading the game (before frame 0, what Manic's reload does; in OpenGL mode the console only
+# starts on the first frame) or at frame 5. 29 frames later the picture must equal frame 59 of
+# an uninterrupted run (textures, palettes, display captures).
+SOFT="melonds_render_mode=software"; GL2="melonds_render_mode=opengl melonds_opengl_resolution=2"
+for t in 1 4 6; do
+    R="$W/rom/test$t.nds"
+    LRH_SAVE_AT=30:"$W/out/ss_soft$t.state" run "ss_ref_soft$t.log" "$GLES" "$R" gles 60 "ss_ref_soft$t" 59 $SOFT $COMMON "$NATIVE"
+    LRH_SAVE_AT=30:"$W/out/ss_gl$t.state" run "ss_ref_gl$t.log" "$GLES" "$R" gles 60 "ss_ref_gl$t" 59 $GL2 $COMMON "$NATIVE"
+    for at in 0 5; do
+        f=$((at + 29)); F=$(printf %04d $f)
+        LRH_LOAD_AT=$at:"$W/out/ss_soft$t.state" run "ss_soft2gl${t}_$at.log" "$GLES" "$R" gles $((f + 1)) "ss_soft2gl${t}_$at" $f $GL2 $COMMON "$NATIVE"
+        LRH_LOAD_AT=$at:"$W/out/ss_gl$t.state" run "ss_gl2soft${t}_$at.log" "$GLES" "$R" gles $((f + 1)) "ss_gl2soft${t}_$at" $f $SOFT $COMMON "$NATIVE"
+        LRH_LOAD_AT=$at:"$W/out/ss_gl$t.state" run "ss_gl2gl${t}_$at.log" "$GLES" "$R" gles $((f + 1)) "ss_gl2gl${t}_$at" $f $GL2 $COMMON "$NATIVE"
+        same "ss_ref_gl${t}_f0059.ppm" "ss_soft2gl${t}_${at}_f$F.ppm" "scene $t: software state loaded into OpenGL (before frame $at) differs"
+        same "ss_ref_soft${t}_f0059.ppm" "ss_gl2soft${t}_${at}_f$F.ppm" "scene $t: OpenGL state loaded into software (before frame $at) differs"
+        same "ss_ref_gl${t}_f0059.ppm" "ss_gl2gl${t}_${at}_f$F.ppm" "scene $t: OpenGL state loaded into OpenGL (before frame $at) differs"
+    done
+    if grep -h "state " ss_*$t*.log | grep -q FAIL; then echo "FAIL: scene $t: save/load state failed"; fail=1; fi
+done
+# Saving before the first frame, with a state waiting to be loaded, returns that state.
+LRH_LOAD_AT=0:"$W/out/ss_soft6.state" LRH_SAVE_AT=0:"$W/out/ss_resaved6.state" \
+    run "ss_resave.log" "$GLES" "$W/rom/test6.nds" gles 2 "ss_resave" 99 $GL2 $COMMON "$NATIVE"
+cmp -s "$W/out/ss_soft6.state" "$W/out/ss_resaved6.state" || { echo "FAIL: state saved before the first frame isn't the pending one"; fail=1; }
 
 [ $fail = 0 ] && echo "== OK: ES == desktop OpenGL everywhere, no GL errors, frontend framebuffer within 4096x4096"
 exit $fail

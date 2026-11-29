@@ -117,7 +117,8 @@ jobs:
           SIZE=$(stat -f %z "$LIB"); echo "Size: $SIZE"
           [ "$SIZE" -gt 1000000 ] || { echo "error: core is suspiciously small"; exit 1; }
           nm -gU "$LIB" | grep -q " _retro_run$" || { echo "error: core has no retro_run"; exit 1; }
-          strings "$LIB" | grep -q "^melonds_render_mode$" || { echo "error: core options missing"; exit 1; }
+          strings "$LIB" > /tmp/core-strings.txt  # (piping into grep -q makes strings complain)
+          grep -qx "melonds_render_mode" /tmp/core-strings.txt || { echo "error: core options missing"; exit 1; }
           if [ "${{ steps.opts.outputs.gl }}" = "ON" ]; then
             # The OpenGL ES renderer may only use core OpenGL ES 3.0 (what iOS has): every GL
             # function the core imports must be declared in the SDK's ES3 header.

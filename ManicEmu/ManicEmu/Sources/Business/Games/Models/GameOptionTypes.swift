@@ -174,6 +174,21 @@ extension GameOption {
             return min(max(self == .undefine ? 1 : rawValue, 1), 4)
         }
         
+        //DS (melonDS DS): 1x-4x, like the 3DS. 1x runs the software renderer (the most
+        //accurate one); 2x-4x run the OpenGL renderer, which draws the 3D graphics at that
+        //multiple of 256x192 (2D graphics stay at the DS's own resolution).
+        static var ResolutionForDS: [Resolution] { [.one, .two, .three, .four] }
+        
+        ///melonDS DS's melonds_opengl_resolution value for this setting (1-4).
+        var melonDSResolutionFactor: Int {
+            return min(max(self == .undefine ? 1 : rawValue, 1), 4)
+        }
+        
+        ///melonDS DS's melonds_render_mode value for this setting: software at 1x, OpenGL above.
+        var melonDSRenderMode: String {
+            return melonDSResolutionFactor > 1 ? "opengl" : "software"
+        }
+        
         //PS1
         static var ResolutionForPS1: [Resolution] { Array(Resolution.allCases[1..<5]) }
         

@@ -265,6 +265,27 @@ int main(int argc, char** argv)
                 set_opt(k, eq + 1);
             }
         }
+        // LRH_LOAD_AT=frame:path / LRH_SAVE_AT=frame:path: load a save state from a file (e.g. one
+        // made by another run with another renderer, like Manic's reload-keeping-state), or write
+        // one. Both happen before that frame runs; a load comes first.
+        if (getenv("LRH_LOAD_AT") && frame_no == atoi(getenv("LRH_LOAD_AT"))) {
+            const char* path = strchr(getenv("LRH_LOAD_AT"), ':') + 1;
+            FILE* f = fopen(path, "rb"); bool ok = false;
+            if (f) {
+                fseek(f, 0, SEEK_END); long n = ftell(f); rewind(f);
+                void* b = malloc(n); ok = fread(b, 1, n, f) == (size_t)n && core.unserialize(b, n);
+                fclose(f); free(b);
+            }
+            fprintf(stderr, "[lrh] frame %d: load state <- %s: %s\n", frame_no, path, ok ? "ok" : "FAIL");
+        }
+        if (getenv("LRH_SAVE_AT") && frame_no == atoi(getenv("LRH_SAVE_AT"))) {
+            const char* path = strchr(getenv("LRH_SAVE_AT"), ':') + 1;
+            size_t ss = core.serialize_size(); void* b = malloc(ss);
+            bool ok = core.serialize(b, ss);
+            FILE* f = fopen(path, "wb"); ok = ok && f && fwrite(b, 1, ss, f) == ss; if (f) fclose(f);
+            fprintf(stderr, "[lrh] frame %d: save state -> %s: %s\n", frame_no, path, ok ? "ok" : "FAIL");
+            free(b);
+        }
         if (getenv("LRH_RESET_AT") && frame_no == atoi(getenv("LRH_RESET_AT"))) {
             void (*rst)(void) = dlsym(h, "retro_reset"); fprintf(stderr, "[lrh] reset at frame %d\n", frame_no); rst();
         }

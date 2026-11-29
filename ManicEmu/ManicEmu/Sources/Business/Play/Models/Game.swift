@@ -1376,7 +1376,7 @@ class Game: Object, ObjectUpdatable {
     
     var supportResolution: Bool {
         if gameType == ._3ds ||
-            (gameType == .ds && defaultCore != 0) ||
+            gameType == .ds || //melonDS DS: 1x software, 2x-4x OpenGL
             gameType == .psp ||
             gameType == .n64 ||
             (gameType == .ps1 && defaultCore == 0) ||

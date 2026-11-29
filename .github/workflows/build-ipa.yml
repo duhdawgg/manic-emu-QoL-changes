@@ -6,6 +6,11 @@ on:
   push:
     branches-ignore: ["ci-logs"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the IPA as a build-N release (off: build and check only; the IPA stays a workflow artifact)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -122,8 +127,11 @@ jobs:
           name: ManicEmu-QoL-unsigned-ipa
           path: ManicEmu-QoL-unsigned.ipa
 
+      # Every build-N release is picked up, signed and served by ipa-signer. A manual run with
+      # "publish" off only checks that the app builds.
       - name: Publish IPA as a release
-        if: steps.build.outcome == 'success'
+        id: publish
+        if: steps.build.outcome == 'success' && github.event.inputs.publish != 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -148,6 +156,7 @@ jobs:
             echo "branch: ${GITHUB_REF_NAME}"
             echo "run: ${GITHUB_RUN_NUMBER}"
             echo "result: ${RESULT}"
+            echo "published: ${{ steps.publish.outcome }}"
           } > latest.txt
           if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
             grep -E "error:|warning: .*(deprecated|not found)|\*\* BUILD" "$GITHUB_WORKSPACE/build.log" | head -400 > errors.txt || true

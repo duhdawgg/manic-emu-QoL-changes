@@ -803,6 +803,11 @@ enum GameOption: Int, CaseIterable {
                     return .chevron(firstGame.resolution.resolutionTitleForPS1)
                 } else if firstGame.isN64ParaLLEl {
                     return .chevron(firstGame.resolution.resolutionTitleForN64ParaLLEl)
+                } else if firstGame.gameType == .ds {
+                    //DS runs at 4x at most; a higher value saved earlier (DeSmuME allowed more)
+                    //shows the scale actually used.
+                    let used = GameOption.Resolution(rawValue: firstGame.resolution.melonDSResolutionFactor) ?? .one
+                    return .chevron(used.title)
                 } else {
                     return .chevron(firstGame.resolution.title)
                 }
