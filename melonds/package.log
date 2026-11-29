@@ -1,0 +1,13 @@
+Built: CoreSource/melonds-ds/build/src/libretro/melondsds.libretro.framework/melondsds.libretro
+Size: 4771024
+error: /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strings: failed to flush output
+Functions in the SDK's OpenGL ES 3.0 header:      246
+OpenGL functions imported:      136
+All of them are core OpenGL ES 3.0.
+/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/install_name_tool: warning: changes being made to the file will invalidate the code signature in: Cores/melondsds.libretro.framework/melondsds.libretro
+Cores/melondsds.libretro.framework/melondsds.libretro:
+	@rpath/melondsds.libretro.framework/melondsds.libretro (compatibility version 1.0.0, current version 1.2.0)
+	/System/Library/Frameworks/OpenGLES.framework/OpenGLES (compatibility version 1.0.0, current version 1.0.0)
+	/usr/lib/libresolv.9.dylib (compatibility version 1.0.0, current version 1.0.0)
+	/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2100.43.0)
+Non-fat file: Cores/melondsds.libretro.framework/melondsds.libretro is architecture: arm64

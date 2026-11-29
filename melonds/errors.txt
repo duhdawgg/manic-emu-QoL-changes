@@ -1,4 +1,0 @@
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/CoreSource/melonds-ds/build/_deps/libretro-common-src/glsm/glsm.c:1031:4: error: call to undeclared function 'glBindFragDataLocation'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
-make[2]: *** [CMakeFiles/libretro-common.dir/_deps/libretro-common-src/glsm/glsm.c.o] Error 1
-make[1]: *** [CMakeFiles/libretro-common.dir/all] Error 2
-make: *** [all] Error 2
