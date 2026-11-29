@@ -1724,17 +1724,29 @@ extension PlayViewController {
         guard manicGame.supportGlslShaders || manicGame.supportSlangShaders else { return }
         guard manicGame.isLibretroType else { return }
         
-        let shaderPath = Prefference.defalut.getPrefference(kind: .shader,
-                                                            storeKey: .shaderKey(gameId: manicGame.id,
-                                                                                 isGlsl: manicGame.supportGlslShaders),
-                                                            bestEfforts: true)?.shaderValue
-        if shaderPath == nil || shaderPath == "" {
-            LibretroCore.sharedInstance().setShader(nil)
-        } else if let shaderPath {
+        if let shaderPath = shaderRelativePath(dsRenderMode: dsRenderMode) {
             LibretroCore.sharedInstance().setShader(R.Path.Shaders.appendingPathComponent(shaderPath))
+        } else {
+            LibretroCore.sharedInstance().setShader(nil)
         }
         
         updateDualScreenViews()
+    }
+    
+    ///The display shader to use (path relative to R.Path.Shaders), or nil for none: the game's
+    ///choice, except for DS at 2x-4x (OpenGL renderer), where RetroArch runs its OpenGL video
+    ///driver, which only runs GLSL shaders: there the GLSL version of the same look is used
+    ///(nil if it has none, e.g. a saved custom tweak).
+    private func shaderRelativePath(dsRenderMode renderMode: String?) -> String? {
+        guard let shaderPath = Prefference.defalut.getPrefference(kind: .shader,
+                                                                  storeKey: .shaderKey(gameId: manicGame.id,
+                                                                                       isGlsl: manicGame.supportGlslShaders),
+                                                                  bestEfforts: true)?.shaderValue,
+              !shaderPath.isEmpty else { return nil }
+        if manicGame.gameType == .ds && renderMode == "opengl" {
+            return Shader.glslEquivalent(ofRelativePath: shaderPath)
+        }
+        return shaderPath
     }
     
     private func stopShader() {
@@ -3136,14 +3148,10 @@ extension PlayViewController {
     
     private func updateDualScreenViews() {
         guard manicGame.gameType == .ds || manicGame.gameType == ._3ds else { return }
-        let usingShaderPath = Prefference.defalut.getPrefference(kind: .shader,
-                                                                 storeKey: .shaderKey(gameId: manicGame.id,
-                                                                                      isGlsl: manicGame.supportGlslShaders),
-                                                                 bestEfforts: true)?.shaderValue
-        //DS at 2x-4x (OpenGL renderer): RetroArch's OpenGL video driver can't run the slang
-        //display shaders (it shows the picture without them; they come back at 1x), so lay the
-        //screens out in device pixels, as without a shader, for the sharpest upscaled picture.
-        let isOriginalShader = usingShaderPath == nil || usingShaderPath == "" || (manicGame.gameType == .ds && dsRenderMode == "opengl")
+        //Without a shader the screens are laid out in device pixels (sharpest); with one, smaller,
+        //so the shader's effect is visible. DS at 2x-4x uses the GLSL version of the look (see
+        //shaderRelativePath); a look without one shows no shader there, so device pixels again.
+        let isOriginalShader = shaderRelativePath(dsRenderMode: dsRenderMode) == nil
         
         if ExternalSceneDelegate.isAirPlaying {
             guard let hostingWindow else { return }
@@ -3464,7 +3472,13 @@ extension PlayViewController {
                 //Switching renderers changes the video context, which RetroArch only sets up
                 //while a game loads: reload it, keeping its state (as for PS1 and PSP).
                 dsRenderMode = renderMode
-                updateDualScreenViews() //the layout's pixel scale depends on the renderer (see there)
+                updateDualScreenViews() //the layout's pixel scale depends on the shader in effect (see there)
+                //The shader for the new renderer (GLSL at 2x-4x, slang at 1x) can only go on once
+                //RetroArch has switched video drivers, i.e. after the reload.
+                if !manicGame.safeMode {
+                    let shaderPath = shaderRelativePath(dsRenderMode: renderMode).map { R.Path.Shaders.appendingPathComponent($0) }
+                    LibretroCore.sharedInstance().setShaderAfterNextLoad(shaderPath)
+                }
                 LibretroCore.sharedInstance().updateConfig(EmulationCore.melonDSDS.name,
                                                            configs: [SpecialCoreOption.melonds_render_mode.rawValue: renderMode,
                                                                      SpecialCoreOption.melonds_opengl_resolution.rawValue: scale],

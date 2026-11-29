@@ -43,7 +43,7 @@
 #define get(x,y)    ( saturate(COMPAT_TEXTURE(Source, coord + vec2(x*(px), y*(py))).rgb) )
 
 // Component-wise distance
-#define b_diff(pix) ( abs(blur - c##pix) )
+// b_diff(N) is written out below as abs(blur - cN): OpenGL ES has no token pasting.
 
 #if defined(VERTEX)
 
@@ -165,10 +165,10 @@ vec4 frag_op(sampler2D Source, vec2 coord, float px, float py)
 	// [  1,  5,  6,  5,  1  ]
 	// [      4,  5,  4      ]
 	// [          1          ]
-	float edge = length( 1.38*(b_diff(0))
-	                   + 1.15*(b_diff(2) + b_diff(4)  + b_diff(5)  + b_diff(7))
-	                   + 0.92*(b_diff(1) + b_diff(3)  + b_diff(6)  + b_diff(8))
-	                   + 0.23*(b_diff(9) + b_diff(10) + b_diff(11) + b_diff(12)) );
+	float edge = length( 1.38*(abs(blur - c0))
+	                   + 1.15*(abs(blur - c2) + abs(blur - c4)  + abs(blur - c5)  + abs(blur - c7))
+	                   + 0.92*(abs(blur - c1) + abs(blur - c3)  + abs(blur - c6)  + abs(blur - c8))
+	                   + 0.23*(abs(blur - c9) + abs(blur - c10) + abs(blur - c11) + abs(blur - c12)) );
 
 	return vec4( (COMPAT_TEXTURE(Source, coord).rgb), (edge*c_comp + w_offset) );
 }

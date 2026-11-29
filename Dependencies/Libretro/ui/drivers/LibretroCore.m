@@ -644,6 +644,10 @@ static void netplay_start_task_pump_if_paused(BOOL advertise)
     return [[self getRetroArch] setShaderWith:path];
 }
 
+- (void)setShaderAfterNextLoad:(NSString *_Nullable)path {
+    [[self getRetroArch] setShaderAfterNextLoad:path];
+}
+
 - (NSArray<ShaderParameter *> *_Nullable)loadParameters {
     return [[self getRetroArch] loadParameters];
 }

@@ -153,6 +153,8 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 /// Write RetroArch runtime settings in the current process. Takes effect immediately; does not write retroarch.cfg
 - (void)updateRuningLibretroConfigs:(NSDictionary<NSString*, NSString*> *_Nullable)configs;
 - (BOOL)setShader:(NSString *_Nullable)path;
+/// Applies this display shader (nil: none) right after the next game load (see apple_platform.h).
+- (void)setShaderAfterNextLoad:(NSString *_Nullable)path;
 - (NSArray<ShaderParameter *> *_Nullable)loadParameters;
 - (void)updateParameterWith:(NSString *_Nonnull)identifier
                       value:(float)value

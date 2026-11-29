@@ -1325,7 +1325,13 @@ static BOOL ManicPaused = false;
     return ManicPaused;
 }
 
+// A display shader to apply right after the next game load (see setShaderAfterNextLoad:).
+static BOOL hasShaderAfterNextLoad = NO;
+static NSString *_Nullable shaderAfterNextLoad = nil;
+
 - (void)stop {
+    hasShaderAfterNextLoad = NO; // never carry a pending shader into the next game
+    shaderAfterNextLoad = nil;
     if (!LibretroInitial) { return; }
     LibretroInitial = false;
     ManicPaused = false;
@@ -1369,6 +1375,11 @@ static BOOL ManicPaused = false;
     }
 }
 
+- (void)setShaderAfterNextLoad:(NSString *_Nullable)path {
+    hasShaderAfterNextLoad = YES;
+    shaderAfterNextLoad = path;
+}
+
 - (BOOL)loadGame:(NSString *_Nonnull)gamePath corePath:(NSString *_Nonnull)corePath completion:(void(^ _Nullable)(NSDictionary *_Nullable))completion {
     settings_t *settings = config_get_ptr();
     settings->bools.video_font_enable = false;//禁用通知
@@ -1400,6 +1411,14 @@ static BOOL ManicPaused = false;
     
     self.gamePath = gamePath;
     self.corePath = corePath;
+    
+    // The content (and its video driver) is loaded now: apply a shader asked for this load.
+    if (hasShaderAfterNextLoad) {
+        NSString *path = shaderAfterNextLoad;
+        hasShaderAfterNextLoad = NO;
+        shaderAfterNextLoad = nil;
+        [self setShaderWith:path];
+    }
     
     //核心信息
     core_info_t *core_info      = NULL;

@@ -31,6 +31,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   core (OpenGL ES builds: every GL import must be in the iOS SDK's ES 3.0 header) and uploads it
   as an artifact only; `build-ipa.yml` with `publish` off compile-checks the app without making a
   `build-N` release (so ipa-signer ignores it). Tags only count in a commit's **first line**.
+- Build number (CFBundleVersion) = 1000 + the IPA workflow's run number (checked after the
+  build). The app only unpacks its bundled `System.core` (shaders, keymaps, skins, default
+  configs) again when version or build number go up; before this every QoL build was 2.0.2
+  build 5, so updates installed over an older QoL build kept the old files. Exceptions:
+  `Libretro/config/Azahar/Azahar.opt` is only copied if missing (so the Azahar.opt key fix
+  below reached fresh installs only), and files the user added are never deleted.
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
@@ -114,9 +120,14 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
   - DS OpenGL ES 3.0 port of melonDS's OpenGL renderer: output pixel-identical to desktop OpenGL
     at 1x/2x/4x; iOS core verified in CI (arm64, OpenGLES.framework, 136 imports, all ES 3.0).
   - DS Resolution option: 1x = software renderer (as now), 2x-4x = OpenGL at that scale. Scale
-    changes are live; switching renderers reloads the game keeping its state. At 2x-4x RetroArch
-    runs its OpenGL driver, which can't run the slang display shaders (picture shown without
-    them; they come back at 1x), so the layout uses device pixels there.
+    changes are live; switching renderers reloads the game keeping its state.
+  - Display shaders at DS 2x-4x: RetroArch runs its OpenGL video driver there, which only runs
+    GLSL, so the game's slang look is swapped for its GLSL twin (`Shader.glslEquivalent`: the 9
+    built-in looks ship in both kinds; RetroArch's downloaded GLSL pack mirrors the slang one).
+    Looks without a twin (saved custom tweaks) show no shader at 2x-4x and the layout uses device
+    pixels. The twin goes on after the renderer-switch reload (`setShaderAfterNextLoad`, applied at
+    the end of `loadGame` in the RetroArch fork). All 28 built-in GLSL passes compile as OpenGL ES
+    (`adaptive-sharpen-pass1.glsl`, used by Cartoon, had `##` token pasting, which ES lacks).
   - DS 1x (software) speedup: Manic's device-pixel layout was scaled with a division per pixel
     and fully cleared every frame; now a column table, row copies, and a clear only on layout
     changes. About half the frame time at device resolution on the Linux test machine (16 ms
