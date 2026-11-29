@@ -51,6 +51,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   asks. Known: `citra_shaders_accurate_mul` is `enabled` (what Azahar used before the key
   rename); upstream Manic meant `disabled`. Owner chose to leave it.
 
+## Installing on the iPhone
+Signing and installing is a separate repo, `duhdawgg/ipa-signer`. It checks hourly for new
+`build-N` releases here and signs them, using a read-only token, so this repo can stay private.
+Keep the release naming (`build-N`, one `.ipa` asset). ipa-signer also hosts the SideStore
+source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), since this repo is private.
+
 ## Done
 - Full source import; CI IPA build; project trimmed to the three core frameworks + Citra.
 - `System.swift`: only 3DS, DS, GBA, GBC, GB registered.
