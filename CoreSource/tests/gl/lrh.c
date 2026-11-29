@@ -183,7 +183,20 @@ static void video(const void* data, unsigned w, unsigned h, size_t pitch)
 static void audio1(int16_t l, int16_t r) { (void)l; (void)r; audio_frames++; }
 static size_t audiob(const int16_t* d, size_t n) { (void)d; audio_frames += n; return n; }
 static void poll(void) {}
-static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id) { (void)port; (void)dev; (void)idx; (void)id; return 0; }
+// LRH_TOUCH=x,y: hold a touch (pointer) at libretro pointer coordinates (-32767..32767).
+static int16_t input(unsigned port, unsigned dev, unsigned idx, unsigned id)
+{
+    (void)idx;
+    const char* touch = getenv("LRH_TOUCH");
+    if (touch && port == 0 && dev == RETRO_DEVICE_POINTER) {
+        int x = atoi(touch), y = atoi(strchr(touch, ',') + 1);
+        if (id == RETRO_DEVICE_ID_POINTER_X) return (int16_t)x;
+        if (id == RETRO_DEVICE_ID_POINTER_Y) return (int16_t)y;
+        if (id == RETRO_DEVICE_ID_POINTER_PRESSED) return 1;
+        if (id == RETRO_DEVICE_ID_POINTER_COUNT) return 1;
+    }
+    return 0;
+}
 
 static int gldbg_count;
 static void gldbg(GLenum src, GLenum type, GLuint id, GLenum sev, GLsizei len, const GLchar* msg, const void* u)
