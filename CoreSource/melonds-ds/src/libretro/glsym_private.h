@@ -26,4 +26,18 @@ typedef double GLdouble;
 typedef double GLclampd;
 #endif
 
+#ifdef HAVE_OPENGLES
+// OpenGL ES has no glBindFragDataLocation, but libretro-common's glsm.c (which includes this
+// header through glsym.h) still calls it in rglBindFragDataLocation. Declare it, or compilers
+// that reject implicit declarations (Apple clang, GCC 14+) stop at glsm.c; the no-op
+// definition is in glsym_private.cpp. Nothing calls rglBindFragDataLocation.
+#ifdef __cplusplus
+extern "C" {
+#endif
+void glBindFragDataLocation(GLuint program, GLuint colorNumber, const GLchar* name);
+#ifdef __cplusplus
+}
+#endif
+#endif
+
 #endif //MELONDS_DS_GLSYM_PRIVATE_H

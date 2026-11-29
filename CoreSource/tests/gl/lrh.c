@@ -58,20 +58,38 @@ static void core_log(enum retro_log_level level, const char* fmt, ...)
 static uintptr_t get_fb(void) { return fbo; }
 static retro_proc_address_t get_proc(const char* sym) { return (retro_proc_address_t)eglGetProcAddress(sym); }
 
-static void make_fbo(int w, int h)
+// The frontend's framebuffer, sized the way RetroArch's OpenGL driver (gl2.c) sizes it: a
+// square, the next power of two above the larger of the core's max_width/max_height, with a
+// depth (or depth+stencil) renderbuffer only if the core asked for one. A framebuffer larger
+// than LRH_MAX_FBO (default 4096, what a phone can afford) fails the run.
+static unsigned next_pow2(unsigned v) { unsigned p = 1; while (p < v) p <<= 1; return p; }
+static void make_fbo(unsigned max_w, unsigned max_h)
 {
-    if (w <= fb_w && h <= fb_h && fbo) return;
+    int size = (int)next_pow2(max_w > max_h ? max_w : max_h);
+    int limit = getenv("LRH_MAX_FBO") ? atoi(getenv("LRH_MAX_FBO")) : 4096;
+    if (size > limit) {
+        fprintf(stderr, "[lrh] FAIL: the core's maximum output %ux%u needs a %dx%d frontend framebuffer (limit %d)\n",
+                max_w, max_h, size, size, limit);
+        exit(3);
+    }
+    if (fbo && size <= fb_w) return;
     if (!fbo) { glGenFramebuffers(1, &fbo); glGenRenderbuffers(1, &color_rb); glGenRenderbuffers(1, &depth_rb); }
-    fb_w = w > fb_w ? w : fb_w; fb_h = h > fb_h ? h : fb_h;
+    fb_w = fb_h = size;
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glBindRenderbuffer(GL_RENDERBUFFER, color_rb);
     glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, fb_w, fb_h);
-    glBindRenderbuffer(GL_RENDERBUFFER, depth_rb);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, fb_w, fb_h);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color_rb);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth_rb);
+    bool depth = hw_requested && hw.depth, stencil = hw_requested && hw.stencil;
+    if (depth) {
+        glBindRenderbuffer(GL_RENDERBUFFER, depth_rb);
+        glRenderbufferStorage(GL_RENDERBUFFER, stencil ? GL_DEPTH24_STENCIL8 : GL_DEPTH_COMPONENT16, fb_w, fb_h);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_rb);
+    } else {
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
+    }
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { fprintf(stderr, "frontend FBO incomplete\n"); exit(2); }
-    fprintf(stderr, "[lrh] frontend FBO %u: %dx%d\n", fbo, fb_w, fb_h);
+    fprintf(stderr, "[lrh] frontend FBO %u: %dx%d (core max %ux%u), depth %s\n", fbo, fb_w, fb_h, max_w, max_h,
+            depth ? (stencil ? "+stencil" : "16-bit") : "none");
 }
 
 static bool env(unsigned cmd, void* data)
@@ -107,7 +125,13 @@ static bool env(unsigned cmd, void* data)
         if (game_loaded) pending_context_reset = true; // RetroArch reinits the driver, then calls context_reset
         return true;
     }
-    case RETRO_ENVIRONMENT_SET_GEOMETRY: case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: return true;
+    case RETRO_ENVIRONMENT_SET_GEOMETRY: return true;
+    case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
+        // RetroArch reinitializes its video driver here, recreating the framebuffer.
+        const struct retro_system_av_info* av = data;
+        if (game_loaded) make_fbo(av->geometry.max_width, av->geometry.max_height);
+        return true;
+    }
     case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS: return true;
     case RETRO_ENVIRONMENT_GET_LANGUAGE: *(unsigned*)data = RETRO_LANGUAGE_ENGLISH; return true;
     case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO: case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
