@@ -249,10 +249,14 @@ typedef struct
    bool mixer_mute_enable;
 #endif
 
-   /* Sample the flush delta-time when fast forwarding to find the correct ratio. */
-   retro_time_t last_flush_time;
-   /* Exponential moving average */
-   retro_time_t avg_flush_delta;
+   /* Fast-forward audio speedup: the emulation speed, measured over windows of
+    * wall-clock time (see audio_driver_flush). ff_window_start is 0 while not
+    * fast-forwarding. */
+   retro_time_t ff_window_start;
+   retro_time_t ff_last_flush;
+   double ff_speed;
+   size_t ff_window_frames;
+   unsigned ff_measurements;
 } audio_driver_state_t;
 
 bool audio_driver_enable_callback(void);

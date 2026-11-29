@@ -488,37 +488,67 @@ static void audio_driver_flush(
 
    if (is_fastforward && config_get_ptr()->bools.audio_fastforward_speedup)
    {
-      const retro_time_t flush_time = cpu_features_get_time_usec();
+      /* Fast-forward with sound: compress the audio by the emulation speed, so it
+       * plays in real time (at a higher pitch) instead of overflowing the output
+       * buffer, which drops samples and crackles.
+       *
+       * The speed is measured over windows of wall-clock time. (Timing single
+       * flushes, as before, wobbles the pitch: cores deliver audio in bursts, one or
+       * many per frame.) Each fast-forward starts from the speed the frame limiter
+       * aims for, so the first flushes are already right, instead of starting from
+       * zero or from a stale value left by the previous one, which under- or
+       * over-filled the buffer for a moment (a gap or a crackle). The first window
+       * is short and replaces that guess (the device may not reach the target);
+       * after that, small differences are blended in slowly (steady pitch) and big
+       * ones, a real change of speed, are taken at once (no drained buffer). */
+      const retro_time_t now = cpu_features_get_time_usec();
 
-      if (audio_st->last_flush_time > 0)
+      if (!audio_st->ff_window_start)
       {
-         /* What we should see if the speed was 1.0x, converted to microsecs */
-         const double expected_flush_delta =
-            (src_data.input_frames / audio_st->input * 1000000);
-         /* Exponential moving average of the last AUDIO_FF_EXP_AVG_SAMPLES
-            samples. This helps make sure pitches are recognizable by avoiding
-            too much variance flush-to-flush.
+         float target = runloop_get_fastforward_ratio(config_get_ptr(),
+               &runloop_state_get_ptr()->fastmotion_override.current);
+         audio_st->ff_speed         = (target > 1.0f) ? target : 1.0;
+         audio_st->ff_window_start  = now;
+         audio_st->ff_window_frames = 0;
+         audio_st->ff_measurements  = 0;
+      }
+      else if (now - audio_st->ff_last_flush > 250000)
+      {
+         /* Paused or stalled: don't count the gap as slow emulation. */
+         audio_st->ff_window_start  = now;
+         audio_st->ff_window_frames = 0;
+      }
+      else
+      {
+         audio_st->ff_window_frames += src_data.input_frames;
 
-            It's not needed to avoid crackling (the generated waves are going to
-            be continuous either way), but it's important to avoid time
-            compression and decompression every single frame, which would make
-            sounds irrecognizable.
+         if (     audio_st->ff_window_frames
+               && now - audio_st->ff_window_start
+                  >= (audio_st->ff_measurements ? 100000 : 50000))
+         {
+            double elapsed  = (double)(now - audio_st->ff_window_start) / 1000000.0;
+            double measured = ((double)audio_st->ff_window_frames
+                  / audio_st->input) / elapsed;
 
-            https://en.wikipedia.org/wiki/Moving_average#Exponential_moving_average
-          */
-         const retro_time_t n = AUDIO_FF_EXP_AVG_SAMPLES;
-         audio_st->avg_flush_delta = audio_st->avg_flush_delta * (n - 1) / n +
-            (flush_time - audio_st->last_flush_time) / n;
+            if (     !audio_st->ff_measurements
+                  || fabs(measured - audio_st->ff_speed) > 0.1 * audio_st->ff_speed)
+               audio_st->ff_speed = measured;
+            else
+               audio_st->ff_speed = 0.75 * audio_st->ff_speed + 0.25 * measured;
 
-         /* How much does the avg_flush_delta deviate from the delta at 1.0x speed? */
-         src_data.ratio *=
-            MAX(AUDIO_MIN_RATIO,
-                  MIN(AUDIO_MAX_RATIO,
-                     audio_st->avg_flush_delta / expected_flush_delta));
+            audio_st->ff_measurements++;
+            audio_st->ff_window_start  = now;
+            audio_st->ff_window_frames = 0;
+         }
       }
 
-      audio_st->last_flush_time = flush_time;
+      audio_st->ff_last_flush = now;
+      /* Never stretch (a fast-forward slower than real time would just be
+       * a slow game), and stay within what the output buffer was sized for. */
+      src_data.ratio /= MAX(1.0, MIN(AUDIO_MAX_RATIO, audio_st->ff_speed));
    }
+   else
+      audio_st->ff_window_start = 0; /* the next fast-forward starts over */
 
    audio_st->resampler->process(
          audio_st->resampler_data, &src_data);
