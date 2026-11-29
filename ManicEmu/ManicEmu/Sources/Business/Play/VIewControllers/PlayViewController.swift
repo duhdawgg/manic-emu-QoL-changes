@@ -2358,6 +2358,11 @@ extension PlayViewController {
                 // Jitless Flycast underruns below 90ms; 90 is the floor that still boots smoothly.
                 "audio_latency": isJitlessFlycast ? "90" : "200",
                 "audio_sync": "true",
+                // Fast-forward keeps its sound, compressed to real time (higher pitch). Without
+                // this the core makes sound faster than it can play, the overflow is dropped,
+                // and the cuts crackle. (Measured per game speed in RetroArch's audio_driver.c.)
+                "audio_fastforward_speedup": "true",
+                "audio_fastforward_mute": "false",
                 "input_auto_game_focus": "1"
             ])
             if manicGame.isN64ParaLLEl {
