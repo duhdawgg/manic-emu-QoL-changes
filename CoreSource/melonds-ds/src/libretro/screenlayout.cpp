@@ -404,8 +404,23 @@ retro_game_geometry MelonDsDs::ScreenLayoutData::Geometry(RenderMode renderer) c
 
 #if defined(HAVE_OPENGL) || defined(HAVE_OPENGLES)
     if (renderer == RenderMode::OpenGl) {
-        geometry.max_width = MaxOpenGlRenderedWidth();
-        geometry.max_height = MaxOpenGlRenderedHeight();
+        if (Layout() == ScreenLayout::Custom) {
+            // The OpenGL renderer draws into the frontend's framebuffer, which is created once
+            // from these maximums and can't grow later (SET_GEOMETRY ignores them), so they must
+            // cover every custom layout the frontend may send while the game runs: Manic sends
+            // device pixels and swaps width and height when the device rotates. RetroArch makes
+            // the framebuffer a square, rounded up to a power of two, so the usual worst case
+            // (2868 px, the tallest iPhone screen; 3840 px for 4K AirPlay) needs 4096 anyway.
+            // The upscaling factor doesn't matter here: custom rects are in output pixels.
+            // (The generic maximum below, 8198 px, would become a 16384x16384 framebuffer:
+            // about 1 GB, which a phone can't allocate.)
+            const unsigned maxSize = std::max({MAX_CUSTOM_OPENGL_BUFFER_SIZE, customBufferWidth, customBufferHeight});
+            geometry.max_width = maxSize;
+            geometry.max_height = maxSize;
+        } else {
+            geometry.max_width = MaxOpenGlRenderedWidth();
+            geometry.max_height = MaxOpenGlRenderedHeight();
+        }
     }
 #endif
     static_assert(MaxSoftwareRenderedWidth() > 0);

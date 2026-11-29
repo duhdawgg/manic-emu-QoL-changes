@@ -71,6 +71,7 @@ constexpr array<unsigned, 18> GetPositionIndexes(MelonDsDs::ScreenLayout layout)
         case ScreenLayout::TurnRight:
         case ScreenLayout::UpsideDown:
         case ScreenLayout::LeftRight:
+        case ScreenLayout::Custom: // corners 0-3 are the top screen's rect, 4-7 the bottom's
             for (unsigned i = 0; i < VERTEXES_PER_SCREEN; ++i) {
                 indexes[i] = topPositionIndexes[i];
                 indexes[i + VERTEXES_PER_SCREEN] = bottomPositionIndexes[i];
@@ -180,6 +181,17 @@ MelonDsDs::OpenGLRenderState::OpenGLRenderState() {
 #endif
 
     if (!glsm_ctl(GLSM_CTL_STATE_CONTEXT_INIT, &params)) {
+        throw opengl_not_initialized_exception();
+    }
+
+    // glsm always asks the frontend for a depth buffer, but the frontend's framebuffer only
+    // receives the final 2D pass that places the two screens (melonDS renders 3D into its own
+    // framebuffers). Ask again without one: the frontend's framebuffer can be as large as
+    // 4096x4096, so this saves up to 32 MB and the bandwidth to write it back every frame.
+    // (SET_HW_RENDER only records the request; the framebuffer is created after loading.)
+    hw_render.depth = false;
+    hw_render.stencil = false;
+    if (!retro::set_hw_render(hw_render)) {
         throw opengl_not_initialized_exception();
     }
 
@@ -420,6 +432,16 @@ void MelonDsDs::OpenGLRenderState::Render(
 
     glViewport(0, 0, screenLayout.BufferWidth(), screenLayout.BufferHeight());
 
+    // Clear the whole output every frame, like the software renderer does. Areas outside the
+    // screens would otherwise keep stale pixels after a layout change (the frontend may also
+    // rotate between several framebuffers), and on tile-based GPUs (every iPhone/iPad) a full
+    // clear also saves loading the previous frame's contents from memory.
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDepthMask(GL_TRUE);
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
     glActiveTexture(GL_TEXTURE0);
 
     renderer.BindOutputTexture(nds.GPU.FrontBuffer);
@@ -547,6 +569,10 @@ void MelonDsDs::OpenGLRenderState::InitVertices(const ScreenLayoutData& screenLa
         case ScreenLayout::UpsideDown:
         case ScreenLayout::TopBottom:
         case ScreenLayout::LeftRight:
+        case ScreenLayout::Custom:
+            // Custom layout (the one Manic uses): each screen is drawn into its own rect, given in
+            // output pixels. A screen with a zero-sized rect (single-screen mode) is a degenerate
+            // quad and draws nothing, the same as the software renderer's CopyScaled.
             for (unsigned i = 0; i < VERTEXES_PER_SCREEN; ++i) {
                 // Top screen
                 screen_vertices[i] = {

@@ -377,6 +377,9 @@ namespace MelonDsDs {
         });
     }
 
+    /// Largest output, per side, of the custom layout in OpenGL mode (see Geometry()).
+    constexpr unsigned MAX_CUSTOM_OPENGL_BUFFER_SIZE = 4096;
+
     constexpr unsigned MaxOpenGlRenderedWidth() noexcept {
         using namespace config::screen;
         unsigned scale = config::video::MAX_OPENGL_SCALE;
