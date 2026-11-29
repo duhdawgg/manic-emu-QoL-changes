@@ -30,8 +30,9 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- Last good build: **build-12** (commit 576c11e). IPA verified: contains exactly the Azahar,
-  melonDS DS and mGBA frameworks, byte-identical to `Cores/`.
+- Last good build: **build-26** (commit 47dbbc6, UI cleanup). IPA verified: exactly the
+  Azahar, melonDS DS and mGBA frameworks (+ hidden Citra), byte-identical to `Cores/`;
+  `Azahar.opt`/`3DS.ini` identical to the repo; System.core 45 MB. Served by SideStore.
 
 ## Gotchas already solved (don't undo)
 - **R.swift on Xcode 26+:** when the R.swift plugin and the app both use RswiftResources, Xcode
