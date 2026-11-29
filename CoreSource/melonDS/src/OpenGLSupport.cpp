@@ -212,8 +212,7 @@ bool CompilerShader(GLuint& id, const std::string& source, const std::string& na
         Log(LogLevel::Debug, "shader source:\n--\n%s\n--\n", source.c_str());
         delete[] log;
 
-        glDeleteShader(id);
-
+        // (the caller deletes the shader)
         return false;
     }
 
@@ -258,6 +257,12 @@ bool LinkProgram(GLuint& result, GLuint* ids, int numIds)
 
 bool CompileComputeProgram(GLuint& result, const std::string& source, const std::string& name)
 {
+#ifdef MELONDS_GLES
+    // Compute shaders need OpenGL ES 3.1; the compute renderer isn't built for OpenGL ES.
+    Log(LogLevel::Error, "OpenGL: compute shaders aren't supported on OpenGL ES 3.0 (%s)\n", name.c_str());
+    result = 0;
+    return false;
+#endif
     result = glCreateProgram();
 
     /*u64 sourceHash = XXH64(source.data(), source.size(), 0);
@@ -315,6 +320,43 @@ error:
     return linkingSucess;
 }
 
+void ResizeTextureKeepingContents(GLuint& tex, int oldW, int oldH, int newW, int newH,
+    GLenum internalFormat, GLenum format, GLenum type)
+{
+    GLuint newTex;
+    glGenTextures(1, &newTex);
+    glBindTexture(GL_TEXTURE_2D, newTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, newW, newH, 0, format, type, NULL);
+
+    if (tex && oldW > 0 && oldH > 0)
+    {
+        GLuint fbs[2];
+        glGenFramebuffers(2, fbs);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, fbs[0]);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        glReadBuffer(GL_COLOR_ATTACHMENT0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbs[1]);
+        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, newTex, 0);
+        GLenum colorOnly = GL_COLOR_ATTACHMENT0;
+        glDrawBuffers(1, &colorOnly);
+        if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE &&
+            glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
+        {
+            glDisable(GL_SCISSOR_TEST);
+            glBlitFramebuffer(0, 0, oldW, oldH, 0, 0, newW, newH, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDeleteFramebuffers(2, fbs);
+    }
+
+    glDeleteTextures(1, &tex);
+    tex = newTex;
+}
+
 bool CompileVertexFragmentProgram(GLuint& result,
     const std::string& vs, const std::string& fs,
     const std::string& name,
@@ -341,10 +383,14 @@ bool CompileVertexFragmentProgram(GLuint& result,
     {
         glBindAttribLocation(result, target.Location, target.Name);
     }
+#ifndef MELONDS_GLES
+    // OpenGL ES has no glBindFragDataLocation; there the shaders declare their output
+    // locations themselves (see OUT() in kShaderHeader).
     for (const AttributeTarget& target : fragmentOutAttrs)
     {
         glBindFragDataLocation(result, target.Location, target.Name);
     }
+#endif
 
     linkingSucess = LinkProgram(result, shaders, 2);
 

@@ -19,7 +19,20 @@
 #ifndef GPU3D_OPENGL_SHADERS_H
 #define GPU3D_OPENGL_SHADERS_H
 
-#define kShaderHeader "#version 140"
+// kShaderHeader (GLSL version, precision and the OUT() macro) comes from OpenGLSupport.h.
+//
+// These shaders are written to compile both as desktop GLSL 1.40 and as GLSL ES 3.00:
+// no implicit int/float conversions, explicit precision, and fragment outputs declared
+// with OUT(location).
+//
+// Render targets (see GLRenderer):
+//   location 0: color
+//   location 1: opaque polygon ID (R, polyID / 63)
+//   location 2: edge flag (R, 0 or 1)
+//   location 3: fog flag (R, 0 or 1)
+// The three attribute targets are separate attachments so that each one can be
+// enabled or disabled per draw with glDrawBuffers (OpenGL ES 3.0 has no glColorMaski).
+// Their alpha is always 1, so that blending, when enabled, writes the new value as-is.
 
 namespace melonDS
 {
@@ -42,16 +55,17 @@ uniform uvec4 uColor;
 uniform uint uOpaquePolyID;
 uniform uint uFogFlag;
 
-out vec4 oColor;
-out vec4 oAttr;
+OUT(0) vec4 oColor;
+OUT(1) vec4 oPolyID;
+OUT(2) vec4 oEdge;
+OUT(3) vec4 oFog;
 
 void main()
 {
     oColor = vec4(uColor).bgra / 31.0;
-    oAttr.r = float(uOpaquePolyID) / 63.0;
-    oAttr.g = 0;
-    oAttr.b = float(uFogFlag);
-    oAttr.a = 1;
+    oPolyID = vec4(float(uOpaquePolyID) / 63.0, 0.0, 0.0, 1.0);
+    oEdge = vec4(0.0, 0.0, 0.0, 1.0);
+    oFog = vec4(float(uFogFlag), 0.0, 0.0, 1.0);
 }
 )";
 
@@ -71,7 +85,12 @@ void main()
 const char* kFinalPassEdgeFS = kShaderHeader R"(
 
 uniform sampler2D DepthBuffer;
-uniform sampler2D AttrBuffer;
+uniform sampler2D PolyIDBuffer;
+uniform sampler2D EdgeBuffer;
+
+// The rear (clear) plane, used for neighbors outside the screen, like the software renderer.
+uniform int uClearPolyID;
+uniform float uClearDepth;
 
 layout(std140) uniform uConfig
 {
@@ -85,54 +104,52 @@ layout(std140) uniform uConfig
     int uFogShift;
 };
 
-out vec4 oColor;
+OUT(0) vec4 oColor;
 
-// make up for crapo zbuffer precision
-bool isless(float a, float b)
+int DecodePolyID(float v)
 {
-    return a < b;
-
-    // a < b
-    float diff = a - b;
-    return diff < (256.0 / 16777216.0);
+    // Round, don't truncate: 8-bit storage turns some IDs into x.98, which would truncate down.
+    return int(v * 63.0 + 0.5);
 }
 
-bool isgood(vec4 attr, float depth, int refPolyID, float refDepth)
+bool IsGood(ivec2 coord, int refPolyID, float refDepth)
 {
-    int polyid = int(attr.r * 63.0);
+    int polyid;
+    float depth;
 
-    if (polyid != refPolyID && isless(refDepth, depth))
-        return true;
+    if (coord.x < 0 || coord.y < 0 || coord.x >= int(uScreenSize.x) || coord.y >= int(uScreenSize.y))
+    {
+        // Outside the screen: compare against the rear plane, like the software renderer.
+        // (Reading outside a texture with texelFetch is undefined on OpenGL ES.)
+        polyid = uClearPolyID;
+        depth = uClearDepth;
+    }
+    else
+    {
+        polyid = DecodePolyID(texelFetch(PolyIDBuffer, coord, 0).r);
+        depth = texelFetch(DepthBuffer, coord, 0).r;
+    }
 
-    return false;
+    return polyid != refPolyID && refDepth < depth;
 }
 
 void main()
 {
     ivec2 coord = ivec2(gl_FragCoord.xy);
-    int scale = 1;//int(uScreenSize.x / 256);
+    // Compare against the neighbor one DS pixel away, so outlines stay 1 DS pixel thick
+    // at any internal resolution.
+    int scale = max(int(uScreenSize.x) / 256, 1);
 
-    vec4 ret = vec4(0,0,0,0);
-    vec4 depth = texelFetch(DepthBuffer, coord, 0);
-    vec4 attr = texelFetch(AttrBuffer, coord, 0);
+    vec4 ret = vec4(0.0, 0.0, 0.0, 0.0);
+    float depth = texelFetch(DepthBuffer, coord, 0).r;
+    int polyid = DecodePolyID(texelFetch(PolyIDBuffer, coord, 0).r);
 
-    int polyid = int(attr.r * 63.0);
-
-    if (attr.g != 0)
+    if (texelFetch(EdgeBuffer, coord, 0).r > 0.5)
     {
-        vec4 depthU = texelFetch(DepthBuffer, coord + ivec2(0,-scale), 0);
-        vec4 attrU = texelFetch(AttrBuffer, coord + ivec2(0,-scale), 0);
-        vec4 depthD = texelFetch(DepthBuffer, coord + ivec2(0,scale), 0);
-        vec4 attrD = texelFetch(AttrBuffer, coord + ivec2(0,scale), 0);
-        vec4 depthL = texelFetch(DepthBuffer, coord + ivec2(-scale,0), 0);
-        vec4 attrL = texelFetch(AttrBuffer, coord + ivec2(-scale,0), 0);
-        vec4 depthR = texelFetch(DepthBuffer, coord + ivec2(scale,0), 0);
-        vec4 attrR = texelFetch(AttrBuffer, coord + ivec2(scale,0), 0);
-
-        if (isgood(attrU, depthU.r, polyid, depth.r) ||
-            isgood(attrD, depthD.r, polyid, depth.r) ||
-            isgood(attrL, depthL.r, polyid, depth.r) ||
-            isgood(attrR, depthR.r, polyid, depth.r))
+        if (IsGood(coord + ivec2(0,-scale), polyid, depth) ||
+            IsGood(coord + ivec2(0, scale), polyid, depth) ||
+            IsGood(coord + ivec2(-scale,0), polyid, depth) ||
+            IsGood(coord + ivec2( scale,0), polyid, depth))
         {
             // mark this pixel!
 
@@ -142,7 +159,7 @@ void main()
             if ((uDispCnt & (1<<4)) != 0)
                 ret.a = 0.5;
             else
-                ret.a = 1;
+                ret.a = 1.0;
         }
     }
 
@@ -153,7 +170,7 @@ void main()
 const char* kFinalPassFogFS = kShaderHeader R"(
 
 uniform sampler2D DepthBuffer;
-uniform sampler2D AttrBuffer;
+uniform sampler2D FogBuffer;
 
 layout(std140) uniform uConfig
 {
@@ -167,7 +184,7 @@ layout(std140) uniform uConfig
     int uFogShift;
 };
 
-out vec4 oColor;
+OUT(0) vec4 oColor;
 
 vec4 CalculateFog(float depth)
 {
@@ -204,11 +221,10 @@ void main()
 {
     ivec2 coord = ivec2(gl_FragCoord.xy);
 
-    vec4 ret = vec4(0,0,0,0);
-    vec4 depth = texelFetch(DepthBuffer, coord, 0);
-    vec4 attr = texelFetch(AttrBuffer, coord, 0);
+    vec4 ret = vec4(0.0, 0.0, 0.0, 0.0);
+    float depth = texelFetch(DepthBuffer, coord, 0).r;
 
-    if (attr.b != 0) ret = CalculateFog(depth.r);
+    if (texelFetch(FogBuffer, coord, 0).r > 0.5) ret = CalculateFog(depth);
 
     oColor = ret;
 }
@@ -243,7 +259,9 @@ flat out ivec3 fPolygonAttr;
 const char* kRenderFSCommon = R"(
 
 uniform usampler2D TexMem;
-uniform sampler2D TexPalMem;
+// Texture palette memory, one BGR555 color per texel (R16UI). Decoded here because
+// OpenGL ES has no GL_UNSIGNED_SHORT_1_5_5_5_REV texture format.
+uniform usampler2D TexPalMem;
 
 layout(std140) uniform uConfig
 {
@@ -261,8 +279,16 @@ smooth in vec4 fColor;
 smooth in vec2 fTexcoord;
 flat in ivec3 fPolygonAttr;
 
-out vec4 oColor;
-out vec4 oAttr;
+OUT(0) vec4 oColor;
+OUT(1) vec4 oPolyID;
+OUT(2) vec4 oEdge;
+OUT(3) vec4 oFog;
+
+vec4 PalFetch(int addr)
+{
+    uint c = texelFetch(TexPalMem, ivec2(addr&0x3FF, addr>>10), 0).r;
+    return vec4(float(c & 0x1Fu), float((c >> 5) & 0x1Fu), float((c >> 10) & 0x1Fu), 31.0) / 31.0;
+}
 
 int TexcoordWrap(int c, int maxc, int mode)
 {
@@ -290,7 +316,7 @@ vec4 TextureFetch_A3I5(ivec2 addr, ivec4 st, int wrapmode)
     pixel.r &= 0x1F;
 
     addr.y = (addr.y << 3) + pixel.r;
-    vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+    vec4 color = PalFetch(addr.y);
 
     return vec4(color.rgb, float(pixel.a)/31.0);
 }
@@ -306,9 +332,9 @@ vec4 TextureFetch_I2(ivec2 addr, ivec4 st, int wrapmode, float alpha0)
     pixel.r &= 0x03;
 
     addr.y = (addr.y << 2) + pixel.r;
-    vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+    vec4 color = PalFetch(addr.y);
 
-    return vec4(color.rgb, (pixel.r>0)?1:alpha0);
+    return vec4(color.rgb, (pixel.r>0)?1.0:alpha0);
 }
 
 vec4 TextureFetch_I4(ivec2 addr, ivec4 st, int wrapmode, float alpha0)
@@ -322,9 +348,9 @@ vec4 TextureFetch_I4(ivec2 addr, ivec4 st, int wrapmode, float alpha0)
     else                 pixel.r &= 0x0F;
 
     addr.y = (addr.y << 3) + pixel.r;
-    vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+    vec4 color = PalFetch(addr.y);
 
-    return vec4(color.rgb, (pixel.r>0)?1:alpha0);
+    return vec4(color.rgb, (pixel.r>0)?1.0:alpha0);
 }
 
 vec4 TextureFetch_I8(ivec2 addr, ivec4 st, int wrapmode, float alpha0)
@@ -336,9 +362,9 @@ vec4 TextureFetch_I8(ivec2 addr, ivec4 st, int wrapmode, float alpha0)
     ivec4 pixel = ivec4(texelFetch(TexMem, ivec2(addr.x&0x3FF, addr.x>>10), 0));
 
     addr.y = (addr.y << 3) + pixel.r;
-    vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+    vec4 color = PalFetch(addr.y);
 
-    return vec4(color.rgb, (pixel.r>0)?1:alpha0);
+    return vec4(color.rgb, (pixel.r>0)?1.0:alpha0);
 }
 
 vec4 TextureFetch_Compressed(ivec2 addr, ivec4 st, int wrapmode)
@@ -365,35 +391,35 @@ vec4 TextureFetch_Compressed(ivec2 addr, ivec4 st, int wrapmode)
 
     if (val == 0)
     {
-        vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+        vec4 color = PalFetch(addr.y);
         return vec4(color.rgb, 1.0);
     }
     else if (val == 1)
     {
         addr.y++;
-        vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+        vec4 color = PalFetch(addr.y);
         return vec4(color.rgb, 1.0);
     }
     else if (val == 2)
     {
         if (palinfo == 1)
         {
-            vec4 color0 = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+            vec4 color0 = PalFetch(addr.y);
             addr.y++;
-            vec4 color1 = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+            vec4 color1 = PalFetch(addr.y);
             return vec4((color0.rgb + color1.rgb) / 2.0, 1.0);
         }
         else if (palinfo == 3)
         {
-            vec4 color0 = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+            vec4 color0 = PalFetch(addr.y);
             addr.y++;
-            vec4 color1 = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+            vec4 color1 = PalFetch(addr.y);
             return vec4((color0.rgb*5.0 + color1.rgb*3.0) / 8.0, 1.0);
         }
         else
         {
             addr.y += 2;
-            vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+            vec4 color = PalFetch(addr.y);
             return vec4(color.rgb, 1.0);
         }
     }
@@ -402,14 +428,14 @@ vec4 TextureFetch_Compressed(ivec2 addr, ivec4 st, int wrapmode)
         if (palinfo == 2)
         {
             addr.y += 3;
-            vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+            vec4 color = PalFetch(addr.y);
             return vec4(color.rgb, 1.0);
         }
         else if (palinfo == 3)
         {
-            vec4 color0 = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+            vec4 color0 = PalFetch(addr.y);
             addr.y++;
-            vec4 color1 = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+            vec4 color1 = PalFetch(addr.y);
             return vec4((color0.rgb*3.0 + color1.rgb*5.0) / 8.0, 1.0);
         }
         else
@@ -431,7 +457,7 @@ vec4 TextureFetch_A5I3(ivec2 addr, ivec4 st, int wrapmode)
     pixel.r &= 0x07;
 
     addr.y = (addr.y << 3) + pixel.r;
-    vec4 color = texelFetch(TexPalMem, ivec2(addr.y&0x3FF, addr.y>>10), 0);
+    vec4 color = PalFetch(addr.y);
 
     return vec4(color.rgb, float(pixel.a)/31.0);
 }
@@ -481,116 +507,6 @@ vec4 TextureLookup_Nearest(vec2 st)
     else                return TextureFetch_Direct    (vramaddr, st_full, wrapmode);
 }
 
-vec4 TextureLookup_Linear(vec2 texcoord)
-{
-    ivec2 intpart = ivec2(texcoord);
-    vec2 fracpart = fract(texcoord);
-
-    int attr = int(fPolygonAttr.y);
-    int paladdr = int(fPolygonAttr.z);
-
-    float alpha0;
-    if ((attr & (1<<29)) != 0) alpha0 = 0.0;
-    else                       alpha0 = 1.0;
-
-    int tw = 8 << ((attr >> 20) & 0x7);
-    int th = 8 << ((attr >> 23) & 0x7);
-    ivec4 st_full = ivec4(intpart, tw, th);
-
-    ivec2 vramaddr = ivec2((attr & 0xFFFF) << 3, paladdr);
-    int wrapmode = (attr >> 16);
-
-    vec4 A, B, C, D;
-    int type = (attr >> 26) & 0x7;
-    if (type == 5)
-    {
-        A = TextureFetch_Compressed(vramaddr, st_full                 , wrapmode);
-        B = TextureFetch_Compressed(vramaddr, st_full + ivec4(1,0,0,0), wrapmode);
-        C = TextureFetch_Compressed(vramaddr, st_full + ivec4(0,1,0,0), wrapmode);
-        D = TextureFetch_Compressed(vramaddr, st_full + ivec4(1,1,0,0), wrapmode);
-    }
-    else if (type == 2)
-    {
-        A = TextureFetch_I2(vramaddr, st_full                 , wrapmode, alpha0);
-        B = TextureFetch_I2(vramaddr, st_full + ivec4(1,0,0,0), wrapmode, alpha0);
-        C = TextureFetch_I2(vramaddr, st_full + ivec4(0,1,0,0), wrapmode, alpha0);
-        D = TextureFetch_I2(vramaddr, st_full + ivec4(1,1,0,0), wrapmode, alpha0);
-    }
-    else if (type == 3)
-    {
-        A = TextureFetch_I4(vramaddr, st_full                 , wrapmode, alpha0);
-        B = TextureFetch_I4(vramaddr, st_full + ivec4(1,0,0,0), wrapmode, alpha0);
-        C = TextureFetch_I4(vramaddr, st_full + ivec4(0,1,0,0), wrapmode, alpha0);
-        D = TextureFetch_I4(vramaddr, st_full + ivec4(1,1,0,0), wrapmode, alpha0);
-    }
-    else if (type == 4)
-    {
-        A = TextureFetch_I8(vramaddr, st_full                 , wrapmode, alpha0);
-        B = TextureFetch_I8(vramaddr, st_full + ivec4(1,0,0,0), wrapmode, alpha0);
-        C = TextureFetch_I8(vramaddr, st_full + ivec4(0,1,0,0), wrapmode, alpha0);
-        D = TextureFetch_I8(vramaddr, st_full + ivec4(1,1,0,0), wrapmode, alpha0);
-    }
-    else if (type == 1)
-    {
-        A = TextureFetch_A3I5(vramaddr, st_full                 , wrapmode);
-        B = TextureFetch_A3I5(vramaddr, st_full + ivec4(1,0,0,0), wrapmode);
-        C = TextureFetch_A3I5(vramaddr, st_full + ivec4(0,1,0,0), wrapmode);
-        D = TextureFetch_A3I5(vramaddr, st_full + ivec4(1,1,0,0), wrapmode);
-    }
-    else if (type == 6)
-    {
-        A = TextureFetch_A5I3(vramaddr, st_full                 , wrapmode);
-        B = TextureFetch_A5I3(vramaddr, st_full + ivec4(1,0,0,0), wrapmode);
-        C = TextureFetch_A5I3(vramaddr, st_full + ivec4(0,1,0,0), wrapmode);
-        D = TextureFetch_A5I3(vramaddr, st_full + ivec4(1,1,0,0), wrapmode);
-    }
-    else
-    {
-        A = TextureFetch_Direct(vramaddr, st_full                 , wrapmode);
-        B = TextureFetch_Direct(vramaddr, st_full + ivec4(1,0,0,0), wrapmode);
-        C = TextureFetch_Direct(vramaddr, st_full + ivec4(0,1,0,0), wrapmode);
-        D = TextureFetch_Direct(vramaddr, st_full + ivec4(1,1,0,0), wrapmode);
-    }
-
-    float fx = fracpart.x;
-    vec4 AB;
-    if (A.a < (0.5/31.0) && B.a < (0.5/31.0))
-        AB = vec4(0);
-    else
-    {
-        //if (A.a < (0.5/31.0) || B.a < (0.5/31.0))
-        //    fx = step(0.5, fx);
-
-        AB = mix(A, B, fx);
-    }
-
-    fx = fracpart.x;
-    vec4 CD;
-    if (C.a < (0.5/31.0) && D.a < (0.5/31.0))
-        CD = vec4(0);
-    else
-    {
-        //if (C.a < (0.5/31.0) || D.a < (0.5/31.0))
-        //    fx = step(0.5, fx);
-
-        CD = mix(C, D, fx);
-    }
-
-    fx = fracpart.y;
-    vec4 ret;
-    if (AB.a < (0.5/31.0) && CD.a < (0.5/31.0))
-        ret = vec4(0);
-    else
-    {
-        //if (AB.a < (0.5/31.0) || CD.a < (0.5/31.0))
-        //    fx = step(0.5, fx);
-
-        ret = mix(AB, CD, fx);
-    }
-
-    return ret;
-}
-
 vec4 FinalColor()
 {
     vec4 col;
@@ -602,7 +518,7 @@ vec4 FinalColor()
         if ((uDispCnt & (1<<1)) == 0)
         {
             // toon
-            vec3 tooncolor = uToonColors[int(vcol.r * 31)].rgb;
+            vec3 tooncolor = uToonColors[int(vcol.r * 31.0)].rgb;
             vcol.rgb = tooncolor;
         }
         else
@@ -620,7 +536,6 @@ vec4 FinalColor()
     else
     {
         vec4 tcol = TextureLookup_Nearest(fTexcoord);
-        //vec4 tcol = TextureLookup_Linear(fTexcoord);
 
         if ((blendmode & 1) != 0)
         {
@@ -639,12 +554,22 @@ vec4 FinalColor()
     {
         if ((uDispCnt & (1<<1)) != 0)
         {
-            vec3 tooncolor = uToonColors[int(vcol.r * 31)].rgb;
+            vec3 tooncolor = uToonColors[int(vcol.r * 31.0)].rgb;
             col.rgb = min(col.rgb + tooncolor, 1.0);
         }
     }
 
     return col.bgra;
+}
+
+// Attribute outputs for an opaque pixel: polygon ID, edge-marking flag, fog flag.
+// The edge flag is cleared here; GLRenderer sets it afterwards along the inside of each
+// opaque polygon's outline (the kRenderFS_ZE/WE shaders), like the hardware does.
+void WriteOpaqueAttr()
+{
+    oPolyID = vec4(float((fPolygonAttr.x >> 24) & 0x3F) / 63.0, 0.0, 0.0, 1.0);
+    oEdge = vec4(0.0, 0.0, 0.0, 1.0);
+    oFog = vec4(float((fPolygonAttr.x >> 15) & 0x1), 0.0, 0.0, 1.0);
 }
 )";
 
@@ -659,7 +584,7 @@ void main()
     vec4 fpos;
     fpos.xy = (((vec2(vPosition.xy) ) * 2.0) / uScreenSize) - 1.0;
     fpos.z = (float(vPosition.z << zshift) / 8388608.0) - 1.0;
-    fpos.w = float(vPosition.w) / 65536.0f;
+    fpos.w = float(vPosition.w) / 65536.0;
     fpos.xyz *= fpos.w;
 
     fColor = vec4(vColor) / vec4(255.0,255.0,255.0,31.0);
@@ -682,7 +607,7 @@ void main()
     vec4 fpos;
     fpos.xy = (((vec2(vPosition.xy) ) * 2.0) / uScreenSize) - 1.0;
     fZ = float(vPosition.z << zshift) / 16777216.0;
-    fpos.w = float(vPosition.w) / 65536.0f;
+    fpos.w = float(vPosition.w) / 65536.0;
     fpos.xy *= fpos.w;
 
     fColor = vec4(vColor) / vec4(255.0,255.0,255.0,31.0);
@@ -699,13 +624,10 @@ const char* kRenderFS_ZO = R"(
 void main()
 {
     vec4 col = FinalColor();
-    if (col.a < 30.5/31) discard;
+    if (col.a < 30.5/31.0) discard;
 
     oColor = col;
-    oAttr.r = float((fPolygonAttr.x >> 24) & 0x3F) / 63.0;
-    oAttr.g = 0;
-    oAttr.b = float((fPolygonAttr.x >> 15) & 0x1);
-    oAttr.a = 1;
+    WriteOpaqueAttr();
 }
 )";
 
@@ -716,13 +638,10 @@ smooth in float fZ;
 void main()
 {
     vec4 col = FinalColor();
-    if (col.a < 30.5/31) discard;
+    if (col.a < 30.5/31.0) discard;
 
     oColor = col;
-    oAttr.r = float((fPolygonAttr.x >> 24) & 0x3F) / 63.0;
-    oAttr.g = 0;
-    oAttr.b = float((fPolygonAttr.x >> 15) & 0x1);
-    oAttr.a = 1;
+    WriteOpaqueAttr();
     gl_FragDepth = fZ;
 }
 )";
@@ -732,10 +651,9 @@ const char* kRenderFS_ZE = R"(
 void main()
 {
     vec4 col = FinalColor();
-    if (col.a < 30.5/31) discard;
+    if (col.a < 30.5/31.0) discard;
 
-    oAttr.g = 1;
-    oAttr.a = 1;
+    oEdge = vec4(1.0, 0.0, 0.0, 1.0);
 }
 )";
 
@@ -746,10 +664,9 @@ smooth in float fZ;
 void main()
 {
     vec4 col = FinalColor();
-    if (col.a < 30.5/31) discard;
+    if (col.a < 30.5/31.0) discard;
 
-    oAttr.g = 1;
-    oAttr.a = 1;
+    oEdge = vec4(1.0, 0.0, 0.0, 1.0);
     gl_FragDepth = fZ;
 }
 )";
@@ -759,12 +676,12 @@ const char* kRenderFS_ZT = R"(
 void main()
 {
     vec4 col = FinalColor();
-    if (col.a < 0.5/31) discard;
-    if (col.a >= 30.5/31) discard;
+    if (col.a < 0.5/31.0) discard;
+    if (col.a >= 30.5/31.0) discard;
 
     oColor = col;
-    oAttr.b = 0;
-    oAttr.a = 1;
+    // Only written where the polygon doesn't keep fog (see the fog draw-buffer state).
+    oFog = vec4(0.0, 0.0, 0.0, 1.0);
 }
 )";
 
@@ -775,12 +692,11 @@ smooth in float fZ;
 void main()
 {
     vec4 col = FinalColor();
-    if (col.a < 0.5/31) discard;
-    if (col.a >= 30.5/31) discard;
+    if (col.a < 0.5/31.0) discard;
+    if (col.a >= 30.5/31.0) discard;
 
     oColor = col;
-    oAttr.b = 0;
-    oAttr.a = 1;
+    oFog = vec4(0.0, 0.0, 0.0, 1.0);
     gl_FragDepth = fZ;
 }
 )";
@@ -789,7 +705,7 @@ const char* kRenderFS_ZSM = R"(
 
 void main()
 {
-    oColor = vec4(0,0,0,1);
+    oColor = vec4(0.0, 0.0, 0.0, 1.0);
 }
 )";
 
@@ -799,7 +715,7 @@ smooth in float fZ;
 
 void main()
 {
-    oColor = vec4(0,0,0,1);
+    oColor = vec4(0.0, 0.0, 0.0, 1.0);
     gl_FragDepth = fZ;
 }
 )";

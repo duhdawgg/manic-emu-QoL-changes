@@ -113,7 +113,9 @@ if (HAVE_OPENGLES31)
 elseif (HAVE_OPENGLES32)
     target_include_directories(libretro-common PUBLIC SYSTEM ${OpenGLES_V32_INCLUDE_DIR})
 else()
-    target_include_directories(libretro-common PUBLIC SYSTEM ${OpenGLES_V3_INCLUDE_DIR})
+    if (OpenGLES_V3_INCLUDE_DIR) # empty for the iOS framework
+        target_include_directories(libretro-common PUBLIC SYSTEM ${OpenGLES_V3_INCLUDE_DIR})
+    endif ()
 endif()
 
 if (NOT HAVE_STRL)

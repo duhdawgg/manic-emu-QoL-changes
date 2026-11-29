@@ -12,6 +12,10 @@ on:
         description: "Build with the OpenGL ES renderer (needed for upscaling)"
         type: boolean
         default: false
+      commit:
+        description: "Commit the built core to the branch (off: build and check only)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -60,7 +64,14 @@ jobs:
         env:
           MSG: ${{ github.event.head_commit.message }}
           GL_INPUT: ${{ github.event.inputs.opengl }}
+          COMMIT_INPUT: ${{ github.event.inputs.commit }}
+          EVENT: ${{ github.event_name }}
         run: |
+          # Commit the core: always for [melonds] pushes; for manual runs, as chosen.
+          COMMIT=true
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$COMMIT_INPUT" != "true" ]; then COMMIT=false; fi
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "Commit the core: $COMMIT"
           # OpenGL renderer: workflow input, or "[melonds-gl]" in the commit's first line.
           GL=OFF
           if [ "$GL_INPUT" = "true" ]; then GL=ON; fi
@@ -94,9 +105,11 @@ jobs:
           cmake --build build --config Release -j "$(sysctl -n hw.ncpu)" 2>&1 | tee -a "$GITHUB_WORKSPACE/melonds.log"
 
       - name: Package framework
+        id: package
         if: steps.build.outcome == 'success'
         run: |
           set -e
+          exec > >(tee "$GITHUB_WORKSPACE/package.log") 2>&1
           LIB=$(find CoreSource/melonds-ds/build -path "*melondsds.libretro.framework/melondsds.libretro" -type f | head -1)
           echo "Built: $LIB"
           [ -n "$LIB" ] || { echo "error: built core not found"; exit 1; }
@@ -105,6 +118,23 @@ jobs:
           [ "$SIZE" -gt 1000000 ] || { echo "error: core is suspiciously small"; exit 1; }
           nm -gU "$LIB" | grep -q " _retro_run$" || { echo "error: core has no retro_run"; exit 1; }
           strings "$LIB" | grep -q "^melonds_render_mode$" || { echo "error: core options missing"; exit 1; }
+          if [ "${{ steps.opts.outputs.gl }}" = "ON" ]; then
+            # The OpenGL ES renderer may only use core OpenGL ES 3.0 (what iOS has): every GL
+            # function the core imports must be declared in the SDK's ES3 header.
+            otool -L "$LIB" | grep -q "OpenGLES.framework" || { echo "error: OpenGL ES build doesn't link OpenGLES.framework"; exit 1; }
+            SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+            grep -ohE "GL_APIENTRY gl[A-Za-z0-9]+" "$SDK/System/Library/Frameworks/OpenGLES.framework/Headers/ES3/gl.h" | awk '{print $2}' | sort -u > /tmp/es3.txt
+            echo "Functions in the SDK's OpenGL ES 3.0 header: $(wc -l < /tmp/es3.txt)"
+            [ "$(wc -l < /tmp/es3.txt)" -gt 200 ] || { echo "error: couldn't read the SDK's OpenGL ES 3.0 header"; exit 1; }
+            # "nm -u" prints "_glFoo" (or "U _glFoo" with some nm versions).
+            nm -u "$LIB" | sed -nE 's/^[[:space:]]*(U[[:space:]]+)?_(gl[A-Z][A-Za-z0-9]*)$/\2/p' | sort -u > /tmp/glimports.txt
+            echo "OpenGL functions imported: $(wc -l < /tmp/glimports.txt)"
+            cp /tmp/glimports.txt "$GITHUB_WORKSPACE/gl-imports.txt"
+            [ "$(wc -l < /tmp/glimports.txt)" -gt 50 ] || { echo "error: couldn't read the core's OpenGL imports"; exit 1; }
+            MISSING=$(comm -23 /tmp/glimports.txt /tmp/es3.txt)
+            if [ -n "$MISSING" ]; then echo "error: not in OpenGL ES 3.0: $MISSING"; exit 1; fi
+            echo "All of them are core OpenGL ES 3.0."
+          fi
           FW=Cores/melondsds.libretro.framework
           cp "$LIB" "$FW/melondsds.libretro"
           install_name_tool -id @rpath/melondsds.libretro.framework/melondsds.libretro "$FW/melondsds.libretro"
@@ -113,8 +143,15 @@ jobs:
           otool -L "$FW/melondsds.libretro" | head -5
           lipo -info "$FW/melondsds.libretro"
 
-      - name: Commit framework
+      - name: Upload built core
         if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: melondsds-libretro-gl-${{ steps.opts.outputs.gl }}
+          path: Cores/melondsds.libretro.framework/melondsds.libretro
+
+      - name: Commit framework
+        if: steps.build.outcome == 'success' && steps.opts.outputs.commit == 'true'
         run: |
           git config user.name ci
           git config user.email ci@users.noreply.github.com
@@ -126,7 +163,7 @@ jobs:
       # Pushes made with the workflow token don't start other workflows, so when the commit
       # also asked for [build], start the IPA build now that the new core is on the branch.
       - name: Start IPA build
-        if: steps.build.outcome == 'success' && needs.check.outputs.ipa == 'true'
+        if: steps.build.outcome == 'success' && steps.opts.outputs.commit == 'true' && needs.check.outputs.ipa == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run build-ipa.yml --ref "${GITHUB_REF_NAME}"
@@ -144,7 +181,12 @@ jobs:
             echo "run: ${GITHUB_RUN_NUMBER}"
             echo "opengl: ${{ steps.opts.outputs.gl }}"
             echo "result: ${{ steps.build.outcome }}"
+            echo "package: ${{ steps.package.outcome }}"
+            echo "committed: ${{ steps.opts.outputs.commit }}"
           } > melonds/latest.txt
+          for f in package.log gl-imports.txt; do
+            if [ -f "$GITHUB_WORKSPACE/$f" ]; then cp "$GITHUB_WORKSPACE/$f" "melonds/$f"; else rm -f "melonds/$f"; fi
+          done
           if [ -f "$GITHUB_WORKSPACE/melonds.log" ]; then
             grep -E "error:|Error|CMake Error|FAILED" "$GITHUB_WORKSPACE/melonds.log" | head -300 > melonds/errors.txt || true
             tail -300 "$GITHUB_WORKSPACE/melonds.log" > melonds/tail.txt

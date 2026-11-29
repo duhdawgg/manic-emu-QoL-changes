@@ -19,6 +19,8 @@
 #include "GPU3D_OpenGL.h"
 
 #include <assert.h>
+#include <algorithm>
+#include <cmath>
 #include <stdio.h>
 #include <string.h>
 #include "NDS.h"
@@ -28,12 +30,13 @@
 namespace melonDS
 {
 
+using Platform::Log;
+using Platform::LogLevel;
+
 bool GLRenderer::BuildRenderShader(u32 flags, const std::string& vs, const std::string& fs)
 {
     char shadername[32];
     snprintf(shadername, sizeof(shadername), "RenderShader%02X", flags);
-
-    int headerlen = strlen(kShaderHeader);
 
     std::string vsbuf;
     vsbuf += kShaderHeader;
@@ -50,7 +53,7 @@ bool GLRenderer::BuildRenderShader(u32 flags, const std::string& vs, const std::
         vsbuf, fsbuf,
         shadername,
         {{"vPosition", 0}, {"vColor", 1}, {"vTexcoord", 2}, {"vPolygonAttr", 3}},
-        {{"oColor", 0}, {"oAttr", 1}});
+        {{"oColor", 0}, {"oPolyID", 1}, {"oEdge", 2}, {"oFog", 3}});
 
     if (!ret) return false;
 
@@ -110,14 +113,19 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_STENCIL_TEST);
 
+#ifdef MELONDS_GLES
+    glDepthRangef(0, 1);
+    glClearDepthf(1.0f);
+#else
     glDepthRange(0, 1);
     glClearDepth(1.0);
+#endif
 
     if (!OpenGL::CompileVertexFragmentProgram(result->ClearShaderPlain,
             kClearVS, kClearFS,
             "ClearShader",
             {{"vPosition", 0}},
-            {{"oColor", 0}, {"oAttr", 1}}))
+            {{"oColor", 0}, {"oPolyID", 1}, {"oEdge", 2}, {"oFog", 3}}))
         return nullptr;
 
     result->ClearUniformLoc[0] = glGetUniformLocation(result->ClearShaderPlain, "uColor");
@@ -167,11 +175,16 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
     GLuint uni_id = glGetUniformBlockIndex(result->FinalPassEdgeShader, "uConfig");
     glUniformBlockBinding(result->FinalPassEdgeShader, uni_id, 0);
 
+    // Texture units for the final passes: 0 depth, 1 polygon ID, 2 edge flag, 3 fog flag.
     glUseProgram(result->FinalPassEdgeShader);
     uni_id = glGetUniformLocation(result->FinalPassEdgeShader, "DepthBuffer");
     glUniform1i(uni_id, 0);
-    uni_id = glGetUniformLocation(result->FinalPassEdgeShader, "AttrBuffer");
+    uni_id = glGetUniformLocation(result->FinalPassEdgeShader, "PolyIDBuffer");
     glUniform1i(uni_id, 1);
+    uni_id = glGetUniformLocation(result->FinalPassEdgeShader, "EdgeBuffer");
+    glUniform1i(uni_id, 2);
+    result->FinalPassEdgeClearPolyIDLoc = glGetUniformLocation(result->FinalPassEdgeShader, "uClearPolyID");
+    result->FinalPassEdgeClearDepthLoc = glGetUniformLocation(result->FinalPassEdgeShader, "uClearDepth");
 
     uni_id = glGetUniformBlockIndex(result->FinalPassFogShader, "uConfig");
     glUniformBlockBinding(result->FinalPassFogShader, uni_id, 0);
@@ -179,8 +192,8 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
     glUseProgram(result->FinalPassFogShader);
     uni_id = glGetUniformLocation(result->FinalPassFogShader, "DepthBuffer");
     glUniform1i(uni_id, 0);
-    uni_id = glGetUniformLocation(result->FinalPassFogShader, "AttrBuffer");
-    glUniform1i(uni_id, 1);
+    uni_id = glGetUniformLocation(result->FinalPassFogShader, "FogBuffer");
+    glUniform1i(uni_id, 3);
 
 
     memset(&result->ShaderConfig, 0, sizeof(ShaderConfig));
@@ -228,11 +241,29 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
     glEnableVertexAttribArray(3); // attrib
     glVertexAttribIPointer(3, 3, GL_UNSIGNED_INT, 7*4, (void*)(4*4));
 
+    // edge-marking bands: same layout, own buffer, no index buffer
+    glGenBuffers(1, &result->EdgeBandBufferID);
+    glBindBuffer(GL_ARRAY_BUFFER, result->EdgeBandBufferID);
+    glBufferData(GL_ARRAY_BUFFER, 7*4*6, nullptr, GL_STREAM_DRAW);
+    glGenVertexArrays(1, &result->EdgeBandArrayID);
+    glBindVertexArray(result->EdgeBandArrayID);
+    glEnableVertexAttribArray(0); // position
+    glVertexAttribIPointer(0, 4, GL_UNSIGNED_SHORT, 7*4, (void*)(0));
+    glEnableVertexAttribArray(1); // color
+    glVertexAttribIPointer(1, 4, GL_UNSIGNED_BYTE, 7*4, (void*)(2*4));
+    glEnableVertexAttribArray(2); // texcoords
+    glVertexAttribIPointer(2, 2, GL_SHORT, 7*4, (void*)(3*4));
+    glEnableVertexAttribArray(3); // attrib
+    glVertexAttribIPointer(3, 3, GL_UNSIGNED_INT, 7*4, (void*)(4*4));
+    result->EdgeBandVertices.reserve(7 * 6 * 4096);
+
+    glBindVertexArray(result->VertexArrayID);
     glGenBuffers(1, &result->IndexBufferID);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, result->IndexBufferID);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(IndexBuffer), nullptr, GL_DYNAMIC_DRAW);
 
     glGenFramebuffers(1, &result->MainFramebuffer);
+    glGenFramebuffers(1, &result->FinalPassFramebuffer);
     glGenFramebuffers(1, &result->DownscaleFramebuffer);
 
     // color buffers
@@ -243,17 +274,19 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
     glGenTextures(1, &result->DepthBufferTex);
     SetupDefaultTexParams(result->DepthBufferTex);
 
-    // attribute buffer
-    // R: opaque polyID (for edgemarking)
-    // G: edge flag
-    // B: fog flag
-    glGenTextures(1, &result->AttrBufferTex);
-    SetupDefaultTexParams(result->AttrBufferTex);
+    // attribute buffers (separate targets so each can be masked on its own)
+    // opaque polyID (for edgemarking), edge flag, fog flag
+    glGenTextures(1, &result->PolyIDBufferTex);
+    SetupDefaultTexParams(result->PolyIDBufferTex);
+    glGenTextures(1, &result->EdgeBufferTex);
+    SetupDefaultTexParams(result->EdgeBufferTex);
+    glGenTextures(1, &result->FogBufferTex);
+    SetupDefaultTexParams(result->FogBufferTex);
 
     // downscale framebuffer for display capture (always 256x192)
     glGenTextures(1, &result->DownScaleBufferTex);
     SetupDefaultTexParams(result->DownScaleBufferTex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 256, 192, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 256, 192, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 
     glEnable(GL_BLEND);
     glBlendEquationSeparate(GL_FUNC_ADD, GL_MAX);
@@ -268,6 +301,7 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, 1024, 512, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, NULL);
+    // TexMem/TexPalMem are uploaded from GPU::VRAMFlat_Texture/TexPal, changed rows only
 
     glActiveTexture(GL_TEXTURE1);
     glGenTextures(1, &result->TexPalMemID);
@@ -276,7 +310,9 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB5_A1, 1024, 48, 0, GL_RGBA, GL_UNSIGNED_SHORT_1_5_5_5_REV, NULL);
+    // one BGR555 color per texel, decoded in the shader
+    // (OpenGL ES has no GL_UNSIGNED_SHORT_1_5_5_5_REV)
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R16UI, 1024, 48, 0, GL_RED_INTEGER, GL_UNSIGNED_SHORT, NULL);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
@@ -291,10 +327,13 @@ GLRenderer::~GLRenderer()
     glDeleteTextures(1, &TexPalMemID);
 
     glDeleteFramebuffers(1, &MainFramebuffer);
+    glDeleteFramebuffers(1, &FinalPassFramebuffer);
     glDeleteFramebuffers(1, &DownscaleFramebuffer);
     glDeleteTextures(1, &ColorBufferTex);
     glDeleteTextures(1, &DepthBufferTex);
-    glDeleteTextures(1, &AttrBufferTex);
+    glDeleteTextures(1, &PolyIDBufferTex);
+    glDeleteTextures(1, &EdgeBufferTex);
+    glDeleteTextures(1, &FogBufferTex);
     glDeleteTextures(1, &DownScaleBufferTex);
 
     glDeleteVertexArrays(1, &VertexArrayID);
@@ -303,18 +342,26 @@ GLRenderer::~GLRenderer()
     glDeleteBuffers(1, &ClearVertexBufferID);
 
     glDeleteBuffers(1, &ShaderConfigUBO);
+    glDeleteBuffers(1, &IndexBufferID);
+    glDeleteBuffers(1, &PixelbufferID);
+    glDeleteVertexArrays(1, &EdgeBandArrayID);
+    glDeleteBuffers(1, &EdgeBandBufferID);
 
     for (int i = 0; i < 16; i++)
     {
         if (!RenderShader[i]) continue;
         glDeleteProgram(RenderShader[i]);
     }
+    glDeleteProgram(ClearShaderPlain);
+    glDeleteProgram(FinalPassEdgeShader);
+    glDeleteProgram(FinalPassFogShader);
 }
 
 void GLRenderer::Reset(GPU& gpu)
 {
     // This is where the compositor's Reset() method would be called,
     // except there's no such method right now.
+    TextureVRAMNeedsFullUpload = true;
 }
 
 void GLRenderer::SetBetterPolygons(bool betterpolygons) noexcept
@@ -337,35 +384,270 @@ void GLRenderer::SetRenderSettings(bool betterpolygons, int scale) noexcept
     ScaleFactor = scale;
     BetterPolygons = betterpolygons;
 
+    int oldW = ScreenW, oldH = ScreenH;
     ScreenW = 256 * scale;
     ScreenH = 192 * scale;
 
-    glBindTexture(GL_TEXTURE_2D, ColorBufferTex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ScreenW, ScreenH, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    // Sized formats that are valid (and color-renderable) on both OpenGL 3.x and OpenGL ES 3.0.
+    // The color buffer keeps its picture (scaled): melonDS renders 3D a frame ahead, so
+    // without this the frame after a resolution change would have no 3D.
+    if (oldW != ScreenW || oldH != ScreenH)
+        OpenGL::ResizeTextureKeepingContents(ColorBufferTex, oldW, oldH, ScreenW, ScreenH, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
 
     glBindTexture(GL_TEXTURE_2D, DepthBufferTex);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, ScreenW, ScreenH, 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, NULL);
-    glBindTexture(GL_TEXTURE_2D, AttrBufferTex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, ScreenW, ScreenH, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+
+    for (GLuint tex : {PolyIDBufferTex, EdgeBufferTex, FogBufferTex})
+    {
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, ScreenW, ScreenH, 0, GL_RED, GL_UNSIGNED_BYTE, NULL);
+    }
+
+    GLenum colorOnly[1] = {GL_COLOR_ATTACHMENT0};
 
     glBindFramebuffer(GL_FRAMEBUFFER, DownscaleFramebuffer);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, DownScaleBufferTex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, DownScaleBufferTex, 0);
+    glDrawBuffers(1, colorOnly);
 
-    GLenum fbassign[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glBindFramebuffer(GL_FRAMEBUFFER, FinalPassFramebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ColorBufferTex, 0);
+    glDrawBuffers(1, colorOnly);
+    if (GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER); status != GL_FRAMEBUFFER_COMPLETE)
+        Log(LogLevel::Error, "GLRenderer: final pass framebuffer incomplete (0x%04X)\n", status);
 
     glBindFramebuffer(GL_FRAMEBUFFER, MainFramebuffer);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, ColorBufferTex, 0);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, DepthBufferTex, 0);
-    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, AttrBufferTex, 0);
-    glDrawBuffers(2, fbassign);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ColorBufferTex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, PolyIDBufferTex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, EdgeBufferTex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, FogBufferTex, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, DepthBufferTex, 0);
+    CurDrawBufferMask = ~0u;
+    SetDrawBuffers(true, true, true, true);
+    if (GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER); status != GL_FRAMEBUFFER_COMPLETE)
+        Log(LogLevel::Error, "GLRenderer: main framebuffer incomplete (0x%04X)\n", status);
 
     glBindBuffer(GL_PIXEL_PACK_BUFFER, PixelbufferID);
     glBufferData(GL_PIXEL_PACK_BUFFER, 256*192*4, NULL, GL_DYNAMIC_READ);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
     //glLineWidth(scale);
     //glLineWidth(1.5);
+
+    if (!PipelinesWarmedUp)
+    {
+        WarmUpPipelines();
+        PipelinesWarmedUp = true;
+    }
+}
+
+void GLRenderer::SetDrawBuffers(bool color, bool polyID, bool edge, bool fog)
+{
+    u32 mask = (color ? 1 : 0) | (polyID ? 2 : 0) | (edge ? 4 : 0) | (fog ? 8 : 0);
+    if (mask == CurDrawBufferMask)
+        return;
+
+    // Draw buffer i may only name GL_COLOR_ATTACHMENTi or GL_NONE (OpenGL ES 3.0 rule).
+    GLenum buffers[4] =
+    {
+        color  ? (GLenum)GL_COLOR_ATTACHMENT0 : (GLenum)GL_NONE,
+        polyID ? (GLenum)GL_COLOR_ATTACHMENT1 : (GLenum)GL_NONE,
+        edge   ? (GLenum)GL_COLOR_ATTACHMENT2 : (GLenum)GL_NONE,
+        fog    ? (GLenum)GL_COLOR_ATTACHMENT3 : (GLenum)GL_NONE,
+    };
+    glDrawBuffers(4, buffers);
+    CurDrawBufferMask = mask;
+}
+
+
+// Uploads the rows of a VRAM-backed texture whose 512-byte dirty granules changed.
+// Rows are coalesced into runs, so a full change is one call. The bound GL_TEXTURE_2D is used.
+template <u32 Size>
+static void UploadDirtyRows(NonStupidBitField<Size>& dirty, bool full,
+    u32 rowBytes, u32 numRows, u32 rowTexels, GLenum format, GLenum type, const u8* src)
+{
+    const u32 granulesPerRow = rowBytes / VRAMDirtyGranularity;
+    u32 runStart = 0, runLen = 0;
+    auto flush = [&]()
+    {
+        if (runLen)
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, runStart, rowTexels, runLen, format, type, src + runStart * rowBytes);
+        runLen = 0;
+    };
+
+    if (full)
+    {
+        runStart = 0;
+        runLen = numRows;
+        flush();
+        return;
+    }
+
+    for (auto it = dirty.Begin(); it != dirty.End(); it++) // ascending order
+    {
+        u32 row = *it / granulesPerRow;
+        if (row >= numRows)
+            break;
+        if (runLen && row < runStart + runLen)
+            continue; // another granule of a row we already have
+        if (runLen && row == runStart + runLen)
+        {
+            runLen++;
+            continue;
+        }
+        flush();
+        runStart = row;
+        runLen = 1;
+    }
+    flush();
+}
+
+void GLRenderer::UploadTextureVRAM(GPU& gpu)
+{
+    // Same tracking the software renderer uses: brings GPU::VRAMFlat_Texture/TexPal up to
+    // date (including banks mapped to the same slot, which the hardware ORs together) and
+    // reports which 512-byte granules changed. Most frames upload nothing.
+    auto textureDirty = gpu.VRAMDirty_Texture.DeriveState(gpu.VRAMMap_Texture, gpu);
+    auto texPalDirty = gpu.VRAMDirty_TexPal.DeriveState(gpu.VRAMMap_TexPal, gpu);
+    gpu.MakeVRAMFlat_TextureCoherent(textureDirty);
+    gpu.MakeVRAMFlat_TexPalCoherent(texPalDirty);
+
+    // texture VRAM: 512 KB as 1024x512 R8UI (1 KB per row)
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, TexMemID);
+    UploadDirtyRows(textureDirty, TextureVRAMNeedsFullUpload,
+        1024, 512, 1024, GL_RED_INTEGER, GL_UNSIGNED_BYTE, gpu.VRAMFlat_Texture);
+
+    // palette VRAM: 6 x 16 KB as 1024x48 R16UI (2 KB per row)
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, TexPalMemID);
+    UploadDirtyRows(texPalDirty, TextureVRAMNeedsFullUpload,
+        2048, 48, 1024, GL_RED_INTEGER, GL_UNSIGNED_SHORT, gpu.VRAMFlat_TexPal);
+
+    TextureVRAMNeedsFullUpload = false;
+}
+
+void GLRenderer::WarmUpPipelines()
+{
+    // Every shader with every blend and render-target combination RenderFrame uses, so the
+    // driver builds those pipelines now. The targets are cleared at the start of every
+    // frame, so what these draws leave behind doesn't matter.
+    struct Blend
+    {
+        bool Enable;
+        GLenum EqRGB, EqAlpha, SrcRGB, DstRGB, SrcAlpha, DstAlpha;
+    };
+    const Blend off {false, GL_FUNC_ADD, GL_FUNC_ADD, GL_ONE, GL_ZERO, GL_ONE, GL_ZERO};
+    const Blend translucent[2] =
+    {
+        {true, GL_FUNC_ADD, GL_MAX, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE}, // alpha blending on
+        {true, GL_FUNC_ADD, GL_MAX, GL_ONE, GL_ZERO, GL_ONE, GL_ONE},                      // alpha blending off
+    };
+    auto apply = [](const Blend& b)
+    {
+        if (b.Enable)
+        {
+            glEnable(GL_BLEND);
+            glBlendEquationSeparate(b.EqRGB, b.EqAlpha);
+            glBlendFuncSeparate(b.SrcRGB, b.DstRGB, b.SrcAlpha, b.DstAlpha);
+        }
+        else
+            glDisable(GL_BLEND);
+    };
+    auto drawPolys = []()
+    {
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glDrawArrays(GL_LINES, 0, 2);
+    };
+
+    glBindFramebuffer(GL_FRAMEBUFFER, MainFramebuffer);
+    glViewport(0, 0, ScreenW, ScreenH);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_NEVER); // nothing needs to land
+    glDepthMask(GL_FALSE);
+    glEnable(GL_STENCIL_TEST);
+    glStencilMask(0);
+
+    glBindBuffer(GL_ARRAY_BUFFER, VertexBufferID);
+    glBindVertexArray(VertexArrayID);
+    for (u32 wbuffer : {0u, (u32)RenderFlag_WBuffer})
+    {
+        // opaque polygons (and the opaque part of translucent ones)
+        UseRenderShader(wbuffer);
+        apply(off);
+        for (bool fog : {false, true})
+        {
+            SetDrawBuffers(true, true, true, fog);
+            drawPolys();
+        }
+
+        // translucent polygons, blended or (against a transparent background) not
+        UseRenderShader(wbuffer | RenderFlag_Trans);
+        for (const Blend& b : {off, translucent[0], translucent[1]})
+        {
+            apply(b);
+            for (bool fog : {false, true})
+            {
+                SetDrawBuffers(true, false, false, fog);
+                drawPolys();
+            }
+        }
+        // shadow polygons' stencil pass
+        apply(off);
+        SetDrawBuffers(false, false, false, false);
+        drawPolys();
+
+        // shadow masks
+        UseRenderShader(wbuffer | RenderFlag_ShadowMask);
+        apply(off);
+        SetDrawBuffers(false, false, false, false);
+        drawPolys();
+
+        // edge-marking bands
+        UseRenderShader(wbuffer | RenderFlag_Edge);
+        apply(off);
+        SetDrawBuffers(false, false, true, false);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    glBindBuffer(GL_ARRAY_BUFFER, ClearVertexBufferID);
+    glBindVertexArray(ClearVertexArrayID);
+
+    glUseProgram(ClearShaderPlain);
+    apply(off);
+    SetDrawBuffers(true, true, true, true);
+    glDrawArrays(GL_TRIANGLES, 0, 2*3);
+
+    // fog/edge passes
+    glBindFramebuffer(GL_FRAMEBUFFER, FinalPassFramebuffer);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+
+    glUseProgram(FinalPassEdgeShader);
+    apply({true, GL_FUNC_ADD, GL_FUNC_ADD, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE});
+    glDrawArrays(GL_TRIANGLES, 0, 2*3);
+
+    glUseProgram(FinalPassFogShader);
+    apply({true, GL_FUNC_ADD, GL_FUNC_ADD, GL_ZERO, GL_ONE, GL_CONSTANT_COLOR, GL_ONE_MINUS_SRC_ALPHA});
+    glDrawArrays(GL_TRIANGLES, 0, 2*3);
+    apply({true, GL_FUNC_ADD, GL_FUNC_ADD, GL_CONSTANT_COLOR, GL_ONE_MINUS_SRC_ALPHA, GL_CONSTANT_COLOR, GL_ONE_MINUS_SRC_ALPHA});
+    glDrawArrays(GL_TRIANGLES, 0, 2*3);
+
+    // back to the state New() leaves
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_STENCIL_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+    glStencilMask(0xFF);
+    glEnable(GL_BLEND);
+    glBlendEquationSeparate(GL_FUNC_ADD, GL_MAX);
+    CurShaderID = -1;
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
 
@@ -417,15 +699,6 @@ void GLRenderer::SetupPolygon(GLRenderer::RendererPolygon* rp, Polygon* polygon)
 
 u32* GLRenderer::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u32 vtxattr, u32* vptr) const
 {
-    u32 z = poly->FinalZ[vid];
-    u32 w = poly->FinalW[vid];
-
-    u32 alpha = (poly->Attr >> 16) & 0x1F;
-
-    // Z should always fit within 16 bits, so it's okay to do this
-    u32 zshift = 0;
-    while (z > 0xFFFF) { z >>= 1; zshift++; }
-
     u32 x, y;
     if (ScaleFactor > 1)
     {
@@ -437,6 +710,21 @@ u32* GLRenderer::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u3
         x = vtx->FinalPosition[0];
         y = vtx->FinalPosition[1];
     }
+    return SetupVertexAt(poly, vid, vtx, vtxattr, vptr, x, y);
+}
+
+u32* GLRenderer::SetupVertexAt(const Polygon* poly, int vid, const Vertex* vtx, u32 vtxattr, u32* vptr, u32 x, u32 y) const
+{
+    u32 z = poly->FinalZ[vid];
+    u32 w = poly->FinalW[vid];
+
+    u32 alpha = (poly->Attr >> 16) & 0x1F;
+    // alpha 0 is a wireframe polygon: its edges are drawn opaque (see BuildPolygons)
+    if (alpha == 0) alpha = 31;
+
+    // Z should always fit within 16 bits, so it's okay to do this
+    u32 zshift = 0;
+    while (z > 0xFFFF) { z >>= 1; zshift++; }
 
     // correct nearly-vertical edges that would look vertical on the DS
     /*{
@@ -498,7 +786,9 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
 
         u32 alpha = (polyattr >> 16) & 0x1F;
 
-        u32 vtxattr = polyattr & 0x1F00C8F0;
+        // polygon ID is bits 24-29 (this used to be 0x1F00C8F0, which dropped bit 29 and gave
+        // polygons 32-63 the IDs 0-31, so their edge-marking colors were wrong)
+        u32 vtxattr = polyattr & 0x3F00C8F0;
         if (poly->FacingView) vtxattr |= (1<<8);
         if (poly->WBuffer)    vtxattr |= (1<<9);
 
@@ -530,6 +820,19 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
                 vidx++;
                 nout++;
                 if (nout >= 2) break;
+            }
+        }
+        else if (alpha == 0) // wireframe: only the outline is drawn, opaque
+        {
+            rp->PrimType = GL_LINES;
+
+            for (u32 j = 0; j < poly->NumVertices; j++)
+            {
+                vptr = SetupVertex(poly, j, poly->Vertices[j], vtxattr, vptr);
+                IndexBuffer[iidx++] = vidx;
+                IndexBuffer[iidx++] = (j + 1 < poly->NumVertices) ? vidx + 1 : vidx_first;
+                rp->NumIndices += 2;
+                vidx++;
             }
         }
         else if (poly->NumVertices == 3) // regular triangle
@@ -698,6 +1001,86 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
     NumEdgeIndices = eidx - EdgeIndicesOffset;
 }
 
+void GLRenderer::BuildEdgeBands(int npolys)
+{
+    // Hardware edge marking flags the pixels on the outline of each opaque polygon (not the
+    // ones around transparent texels inside it); the final pass then colors flagged pixels
+    // whose neighbor has another polygon ID and lies behind. Flag a band 1 DS pixel wide
+    // along the inside of every outline, so outlines stay 1 DS pixel thick at any scale.
+    EdgeBandVertices.clear();
+    const float width = (float)ScaleFactor;
+    const float maxX = (float)ScreenW, maxY = (float)ScreenH;
+
+    for (int i = 0; i < npolys; i++)
+    {
+        const Polygon* poly = PolygonList[i].PolyData;
+        if (poly->IsShadowMask || poly->IsShadow) continue;
+        u32 alpha = (poly->Attr >> 16) & 0x1F;
+        if (alpha != 31 && alpha != 0) continue; // translucent polygons don't set edge flags
+        u32 n = poly->NumVertices;
+        if (n < 2) continue;
+        // lines and wireframe polygons are drawn as GL lines; their flags come from drawing
+        // the same lines again in the edge pass (RenderSceneChunk), which hits exactly
+        // the pixels they cover
+        if (poly->Type == 1 || alpha == 0) continue;
+
+        u32 vtxattr = poly->Attr & 0x3F00C8F0;
+        if (poly->FacingView) vtxattr |= (1<<8);
+        if (poly->WBuffer)    vtxattr |= (1<<9);
+
+        float px[10], py[10], cx = 0, cy = 0;
+        for (u32 j = 0; j < n; j++)
+        {
+            const Vertex* vtx = poly->Vertices[j];
+            if (ScaleFactor > 1)
+            {
+                px[j] = (float)((vtx->HiresPosition[0] * ScaleFactor) >> 4);
+                py[j] = (float)((vtx->HiresPosition[1] * ScaleFactor) >> 4);
+            }
+            else
+            {
+                px[j] = (float)vtx->FinalPosition[0];
+                py[j] = (float)vtx->FinalPosition[1];
+            }
+            cx += px[j]; cy += py[j];
+        }
+        cx /= n; cy /= n;
+
+        for (u32 j = 0; j < n; j++)
+        {
+            u32 k = (j + 1) % n;
+            float dx = px[k] - px[j], dy = py[k] - py[j];
+            float len = sqrtf(dx*dx + dy*dy);
+            if (len < 0.001f) continue;
+
+            // normal pointing into the polygon (DS polygons are convex)
+            float nx = -dy / len, ny = dx / len;
+            if ((cx - (px[j] + px[k]) * 0.5f) * nx + (cy - (py[j] + py[k]) * 0.5f) * ny < 0)
+            {
+                nx = -nx; ny = -ny;
+            }
+
+            auto clampx = [&](float v) { return (u32)std::clamp(v + 0.5f, 0.0f, maxX); };
+            auto clampy = [&](float v) { return (u32)std::clamp(v + 0.5f, 0.0f, maxY); };
+            u32 ax = (u32)px[j], ay = (u32)py[j], bx = (u32)px[k], by = (u32)py[k];
+            u32 aix = clampx(px[j] + nx * width), aiy = clampy(py[j] + ny * width);
+            u32 bix = clampx(px[k] + nx * width), biy = clampy(py[k] + ny * width);
+
+            size_t at = EdgeBandVertices.size();
+            EdgeBandVertices.resize(at + 6*7);
+            u32* vptr = &EdgeBandVertices[at];
+            vptr = SetupVertexAt(poly, j, poly->Vertices[j], vtxattr, vptr, ax, ay);
+            vptr = SetupVertexAt(poly, k, poly->Vertices[k], vtxattr, vptr, bx, by);
+            vptr = SetupVertexAt(poly, k, poly->Vertices[k], vtxattr, vptr, bix, biy);
+            vptr = SetupVertexAt(poly, j, poly->Vertices[j], vtxattr, vptr, ax, ay);
+            vptr = SetupVertexAt(poly, k, poly->Vertices[k], vtxattr, vptr, bix, biy);
+            vptr = SetupVertexAt(poly, j, poly->Vertices[j], vtxattr, vptr, aix, aiy);
+        }
+    }
+
+    NumEdgeBandVertices = EdgeBandVertices.size() / 7;
+}
+
 int GLRenderer::RenderSinglePolygon(int i) const
 {
     const RendererPolygon* rp = &PolygonList[i];
@@ -754,7 +1137,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
     u32 flags = 0;
     if (gpu3d.RenderPolygonRAM[0]->WBuffer) flags |= RenderFlag_WBuffer;
 
-    if (h != 192) glScissor(0, y<<ScaleFactor, 256<<ScaleFactor, h<<ScaleFactor);
+    if (h != 192) glScissor(0, y*ScaleFactor, 256*ScaleFactor, h*ScaleFactor); // ScaleFactor is a multiplier, not a shift
 
     GLboolean fogenable = (gpu3d.RenderDispCnt & (1<<7)) ? GL_TRUE : GL_FALSE;
 
@@ -767,7 +1150,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
     UseRenderShader(flags);
     glLineWidth(1.0);
 
-    glColorMaski(1, GL_TRUE, GL_TRUE, fogenable, GL_FALSE);
+    SetDrawBuffers(true, true, true, fogenable);
 
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);
@@ -803,8 +1186,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
         UseRenderShader(flags | RenderFlag_Edge);
         glLineWidth(1.5);
 
-        glColorMaski(0, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-        glColorMaski(1, GL_FALSE, GL_TRUE, GL_FALSE, GL_FALSE);
+        SetDrawBuffers(false, false, true, false);
 
         glDepthFunc(GL_ALWAYS);
         glDepthMask(GL_FALSE);
@@ -855,8 +1237,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                     UseRenderShader(flags | RenderFlag_ShadowMask);
 
                     glDisable(GL_BLEND);
-                    glColorMaski(0, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-                    glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+                    SetDrawBuffers(false, false, false, false);
                     glDepthMask(GL_FALSE);
 
                     glDepthFunc(GL_LESS);
@@ -883,8 +1264,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                         UseRenderShader(flags);
 
                         glDisable(GL_BLEND);
-                        glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-                        glColorMaski(1, GL_TRUE, GL_TRUE, fogenable, GL_FALSE);
+                        SetDrawBuffers(true, true, true, fogenable);
 
                         glStencilFunc(GL_ALWAYS, polyid, 0xFF);
                         glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
@@ -908,8 +1288,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                         if (polyid != clrpolyid) { i++; continue; }
 
                         glEnable(GL_BLEND);
-                        glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-                        glColorMaski(1, GL_FALSE, GL_FALSE, transfog, GL_FALSE);
+                        SetDrawBuffers(true, false, false, transfog);
 
                         glStencilFunc(GL_EQUAL, 0xFE, 0xFF);
                         glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
@@ -922,8 +1301,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                     }
                     else
                     {
-                        glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-                        glColorMaski(1, GL_FALSE, GL_FALSE, transfog, GL_FALSE);
+                        SetDrawBuffers(true, false, false, transfog);
 
                         glStencilFunc(GL_EQUAL, 0xFF, 0xFE);
                         glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
@@ -961,8 +1339,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                 UseRenderShader(flags | RenderFlag_ShadowMask);
 
                 glDisable(GL_BLEND);
-                glColorMaski(0, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-                glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+                SetDrawBuffers(false, false, false, false);
                 glDepthMask(GL_FALSE);
 
                 glDepthFunc(GL_LESS);
@@ -988,8 +1365,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                     UseRenderShader(flags);
 
                     glDisable(GL_BLEND);
-                    glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-                    glColorMaski(1, GL_TRUE, GL_TRUE, fogenable, GL_FALSE);
+                    SetDrawBuffers(true, true, true, fogenable);
 
                     glStencilFunc(GL_ALWAYS, polyid, 0xFF);
                     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
@@ -1009,8 +1385,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                 if (rp->PolyData->IsShadow)
                 {
                     glDisable(GL_BLEND);
-                    glColorMaski(0, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-                    glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+                    SetDrawBuffers(false, false, false, false);
                     glDepthMask(GL_FALSE);
                     glStencilFunc(GL_EQUAL, polyid, 0x3F);
                     glStencilOp(GL_KEEP, GL_KEEP, GL_ZERO);
@@ -1019,8 +1394,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                     RenderSinglePolygon(i);
 
                     glEnable(GL_BLEND);
-                    glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-                    glColorMaski(1, GL_FALSE, GL_FALSE, transfog, GL_FALSE);
+                    SetDrawBuffers(true, false, false, transfog);
 
                     glStencilFunc(GL_EQUAL, 0xC0|polyid, 0x80);
                     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
@@ -1034,8 +1408,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
                 else
                 {
                     glEnable(GL_BLEND);
-                    glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-                    glColorMaski(1, GL_FALSE, GL_FALSE, transfog, GL_FALSE);
+                    SetDrawBuffers(true, false, false, transfog);
 
                     glStencilFunc(GL_NOTEQUAL, 0x40|polyid, 0x7F);
                     glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
@@ -1052,10 +1425,45 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
         }
     }
 
+    if (gpu3d.RenderDispCnt & (1<<5))
+    {
+        // edge marking, part 1: flag the outline bands (see BuildEdgeBands). Depth isn't
+        // tested: a flag only turns into an outline where the neighbor has another polygon
+        // ID and lies behind, which a hidden polygon's band can't cause.
+        UseRenderShader(flags | RenderFlag_Edge);
+        SetDrawBuffers(false, false, true, false);
+        glDisable(GL_BLEND);
+        glDepthFunc(GL_ALWAYS);
+        glDepthMask(GL_FALSE);
+        glStencilFunc(GL_ALWAYS, 0, 0);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        glStencilMask(0);
+
+        if (NumEdgeBandVertices)
+        {
+            glBindVertexArray(EdgeBandArrayID);
+            glDrawArrays(GL_TRIANGLES, 0, NumEdgeBandVertices);
+            glBindVertexArray(VertexArrayID);
+        }
+
+        // lines and wireframe polygons: flag the pixels they cover
+        for (int i = 0; i < NumFinalPolys; )
+        {
+            const RendererPolygon* rp = &PolygonList[i];
+            if (rp->PrimType == GL_LINES && !rp->PolyData->IsShadowMask && !rp->PolyData->IsShadow &&
+                (((rp->PolyData->Attr >> 16) & 0x1F) == 31 || ((rp->PolyData->Attr >> 16) & 0x1F) == 0))
+                i += RenderPolygonBatch(i);
+            else
+                i++;
+        }
+    }
+
     if (gpu3d.RenderDispCnt & 0x00A0) // fog/edge enabled
     {
-        glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        // Draw into a framebuffer that only has the color buffer, so that sampling the
+        // depth and attribute buffers below isn't a feedback loop (undefined on OpenGL ES,
+        // and it breaks on tile-based GPUs).
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, FinalPassFramebuffer);
 
         glEnable(GL_BLEND);
         glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
@@ -1069,7 +1477,11 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, DepthBufferTex);
         glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, AttrBufferTex);
+        glBindTexture(GL_TEXTURE_2D, PolyIDBufferTex);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, EdgeBufferTex);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, FogBufferTex);
 
         glBindBuffer(GL_ARRAY_BUFFER, ClearVertexBufferID);
         glBindVertexArray(ClearVertexArrayID);
@@ -1077,9 +1489,12 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
         if (gpu3d.RenderDispCnt & (1<<5))
         {
             // edge marking
-            // TODO: depth/polyid values at screen edges
+            // neighbors outside the screen use the rear plane's polygon ID and depth
 
             glUseProgram(FinalPassEdgeShader);
+            glUniform1i(FinalPassEdgeClearPolyIDLoc, (gpu3d.RenderClearAttr1 >> 24) & 0x3F);
+            glUniform1f(FinalPassEdgeClearDepthLoc,
+                (float)(((gpu3d.RenderClearAttr2 & 0x7FFF) * 0x200) + 0x1FF) / 16777216.0f);
 
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
 
@@ -1109,6 +1524,8 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
 
             glDrawArrays(GL_TRIANGLES, 0, 2*3);
         }
+
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, MainFramebuffer);
     }
 }
 
@@ -1119,6 +1536,14 @@ void GLRenderer::RenderFrame(GPU& gpu)
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, MainFramebuffer);
+
+    // The frontend may have changed global state between frames; set what we rely on.
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
 
     ShaderConfig.uScreenSize[0] = ScreenW;
     ShaderConfig.uScreenSize[1] = ScreenH;
@@ -1170,42 +1595,12 @@ void GLRenderer::RenderFrame(GPU& gpu)
     ShaderConfig.uFogOffset = gpu.GPU3D.RenderFogOffset;
     ShaderConfig.uFogShift = gpu.GPU3D.RenderFogShift;
 
+    // Respecify the buffer instead of writing into it: the previous frame's draws may still
+    // be reading it, and overwriting a buffer in use makes mobile drivers stall the CPU.
     glBindBuffer(GL_UNIFORM_BUFFER, ShaderConfigUBO);
-    void* unibuf = glMapBuffer(GL_UNIFORM_BUFFER, GL_WRITE_ONLY);
-    if (unibuf) memcpy(unibuf, &ShaderConfig, sizeof(ShaderConfig));
-    glUnmapBuffer(GL_UNIFORM_BUFFER);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(ShaderConfig), &ShaderConfig, GL_STREAM_DRAW);
 
-    // SUCKY!!!!!!!!!!!!!!!!!!
-    // TODO: detect when VRAM blocks are modified!
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, TexMemID);
-    for (int i = 0; i < 4; i++)
-    {
-        u32 mask = gpu.VRAMMap_Texture[i];
-        u8* vram;
-        if (!mask) continue;
-        else if (mask & (1<<0)) vram = gpu.VRAM_A;
-        else if (mask & (1<<1)) vram = gpu.VRAM_B;
-        else if (mask & (1<<2)) vram = gpu.VRAM_C;
-        else if (mask & (1<<3)) vram = gpu.VRAM_D;
-
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, i*128, 1024, 128, GL_RED_INTEGER, GL_UNSIGNED_BYTE, vram);
-    }
-
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, TexPalMemID);
-    for (int i = 0; i < 6; i++)
-    {
-        // 6 x 16K chunks
-        u32 mask = gpu.VRAMMap_TexPal[i];
-        u8* vram;
-        if (!mask) continue;
-        else if (mask & (1<<4)) vram = &gpu.VRAM_E[(i&3)*0x4000];
-        else if (mask & (1<<5)) vram = gpu.VRAM_F;
-        else if (mask & (1<<6)) vram = gpu.VRAM_G;
-
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, i*8, 1024, 8, GL_RGBA, GL_UNSIGNED_SHORT_1_5_5_5_REV, vram);
-    }
+    UploadTextureVRAM(gpu);
 
     glDisable(GL_SCISSOR_TEST);
     glEnable(GL_DEPTH_TEST);
@@ -1214,8 +1609,8 @@ void GLRenderer::RenderFrame(GPU& gpu)
     glViewport(0, 0, ScreenW, ScreenH);
 
     glDisable(GL_BLEND);
-    glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glColorMaski(1, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    CurDrawBufferMask = ~0u;
+    SetDrawBuffers(true, true, true, true);
     glDepthMask(GL_TRUE);
     glStencilMask(0xFF);
 
@@ -1274,13 +1669,28 @@ void GLRenderer::RenderFrame(GPU& gpu)
         NumOpaqueFinalPolys = firsttrans;
 
         BuildPolygons(&PolygonList[0], npolys);
+
+        // Orphan, then fill (see the uniform buffer above).
         glBindBuffer(GL_ARRAY_BUFFER, VertexBufferID);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(VertexBuffer), nullptr, GL_STREAM_DRAW);
         glBufferSubData(GL_ARRAY_BUFFER, 0, NumVertices*7*4, VertexBuffer);
 
         // bind to access the index buffer
         glBindVertexArray(VertexArrayID);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(IndexBuffer), nullptr, GL_STREAM_DRAW);
         glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, NumIndices * 2, IndexBuffer);
         glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, EdgeIndicesOffset * 2, NumEdgeIndices * 2, IndexBuffer + EdgeIndicesOffset);
+
+        NumEdgeBandVertices = 0;
+        if (gpu.GPU3D.RenderDispCnt & (1<<5))
+        {
+            BuildEdgeBands(npolys);
+            if (NumEdgeBandVertices)
+            {
+                glBindBuffer(GL_ARRAY_BUFFER, EdgeBandBufferID);
+                glBufferData(GL_ARRAY_BUFFER, EdgeBandVertices.size() * 4, EdgeBandVertices.data(), GL_STREAM_DRAW);
+            }
+        }
 
         RenderSceneChunk(gpu.GPU3D, 0, 192);
     }
@@ -1296,12 +1706,22 @@ void GLRenderer::PrepareCaptureFrame()
     glBindFramebuffer(GL_READ_FRAMEBUFFER, MainFramebuffer);
     glReadBuffer(GL_COLOR_ATTACHMENT0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, DownscaleFramebuffer);
-    glDrawBuffer(GL_COLOR_ATTACHMENT0);
     glBlitFramebuffer(0, 0, ScreenW, ScreenH, 0, 0, 256, 192, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 
+    // GL_RGBA/GL_UNSIGNED_BYTE is the one readback format every OpenGL ES driver supports
+    // (GL_BGRA isn't); GetLine() swaps red and blue.
     glBindBuffer(GL_PIXEL_PACK_BUFFER, PixelbufferID);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, DownscaleFramebuffer);
-    glReadPixels(0, 0, 256, 192, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glReadPixels(0, 0, 256, 192, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+
+    // Start the GPU on it now; GetLine() maps the result shortly after.
+    glFlush();
 }
 
 void GLRenderer::Blit(const GPU& gpu)
@@ -1321,9 +1741,18 @@ u32* GLRenderer::GetLine(int line)
     if (line == 0)
     {
         glBindBuffer(GL_PIXEL_PACK_BUFFER, PixelbufferID);
-        u8* data = (u8*)glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY);
-        if (data) memcpy(&Framebuffer[stride*0], data, 4*stride*192);
+        const u32* data = (const u32*)glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, 4*stride*192, GL_MAP_READ_BIT);
+        if (data)
+        {
+            // RGBA in memory -> the BGRA order the rest of this function expects
+            for (int i = 0; i < stride*192; i++)
+            {
+                u32 c = data[i];
+                Framebuffer[i] = (c & 0xFF00FF00) | ((c & 0xFF) << 16) | ((c >> 16) & 0xFF);
+            }
+        }
         glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     }
 
     u64* ptr = (u64*)&Framebuffer[stride * line];
