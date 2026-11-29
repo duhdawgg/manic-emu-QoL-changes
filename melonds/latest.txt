@@ -1,4 +1,6 @@
-commit: 19c60c41db36ccbc60bd3ec582d7c833dd38c4ee
-run: 16
-opengl: OFF
-result: success
+commit: a371aea8b3601ee823947f93c04e4ad41e929506
+run: 26
+opengl: ON
+result: failure
+package: skipped
+committed: false
