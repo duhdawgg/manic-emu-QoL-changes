@@ -160,6 +160,14 @@ void Vertex::DoSavestate(Savestate* file) noexcept
     file->VarArray(HiresPosition, sizeof(HiresPosition));
 }
 
+std::unique_ptr<Renderer3D> GPU3D::ExchangeRenderer(std::unique_ptr<Renderer3D>&& replacement) noexcept
+{
+    std::unique_ptr<Renderer3D> old = std::move(CurrentRenderer);
+    CurrentRenderer = std::move(replacement);
+    CurrentRenderer->Reset(NDS.GPU);
+    return old;
+}
+
 void GPU3D::SetCurrentRenderer(std::unique_ptr<Renderer3D>&& renderer) noexcept
 {
     CurrentRenderer = std::move(renderer);

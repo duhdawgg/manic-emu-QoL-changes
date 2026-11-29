@@ -19,6 +19,7 @@
 #define MELONDSDS_RENDER_OPENGL_HPP
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <optional>
 
@@ -81,13 +82,21 @@ namespace MelonDsDs {
         GLuint vao = 0;
         GLuint vbo = 0;
 
-        struct {
-            vec2 uScreenSize;
-            uint32_t u3DScale;
-            uint32_t uFilterMode;
-            vec4 cursorPos;
-            bool cursorVisible;
-        } GL_ShaderConfig {};
+        // Must match the std140 layout of uConfig in glsl/melondsds.vert/.frag.
+        // A GLSL bool is 4 bytes in std140, and the block is padded to 16 bytes; a buffer
+        // smaller than the block is undefined behavior on OpenGL ES.
+        struct ShaderConfig {
+            vec2 uScreenSize;        // offset 0
+            uint32_t u3DScale;       // offset 8
+            uint32_t uFilterMode;    // offset 12
+            vec4 cursorPos;          // offset 16
+            uint32_t cursorVisible;  // offset 32 (bool)
+            uint32_t _pad[3];        // offset 36
+        };
+        static_assert(sizeof(ShaderConfig) == 48);
+        static_assert(offsetof(ShaderConfig, cursorPos) == 16);
+        static_assert(offsetof(ShaderConfig, cursorVisible) == 32);
+        ShaderConfig GL_ShaderConfig {};
 
         GLuint ubo = 0;
 

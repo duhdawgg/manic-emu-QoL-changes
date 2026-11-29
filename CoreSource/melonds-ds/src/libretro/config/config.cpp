@@ -823,7 +823,7 @@ static void MelonDsDs::config::ParseVideoOptions(CoreConfig& config) noexcept {
         config.SetScreenFilter(*value);
     } else {
         retro::warn("Failed to get value for {}; defaulting to {}", OPENGL_FILTERING, values::NEAREST);
-        config.SetScreenFilter(*value);
+        config.SetScreenFilter(ScreenFilter::Nearest); // was *value: dereferencing the empty optional
     }
 
 #if defined(HAVE_THREADS) && defined(HAVE_THREADED_RENDERER)

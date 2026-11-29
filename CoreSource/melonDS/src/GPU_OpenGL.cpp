@@ -201,21 +201,23 @@ void GLCompositor::SetScaleFactor(int scale) noexcept
     if (scale == Scale)
         return;
 
+    int oldW = ScreenW, oldH = ScreenH;
     Scale = scale;
     ScreenW = 256 * scale;
     ScreenH = (384+2) * scale;
 
     for (int i = 0; i < 2; i++)
     {
+        // keep the picture (scaled), so the screen isn't blank right after a resolution change
+        OpenGL::ResizeTextureKeepingContents(CompScreenOutputTex[i], oldW, oldH, ScreenW, ScreenH, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
         glBindTexture(GL_TEXTURE_2D, CompScreenOutputTex[i]);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ScreenW, ScreenH, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
         // fill the padding
         u8* zeroPixels = (u8*) calloc(1, ScreenW*2*scale*4);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 192*scale, ScreenW, 2*scale, GL_RGBA, GL_UNSIGNED_BYTE, zeroPixels);
 
         GLenum fbassign[] = {GL_COLOR_ATTACHMENT0};
         glBindFramebuffer(GL_FRAMEBUFFER, CompScreenOutputFB[i]);
-        glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, CompScreenOutputTex[i], 0);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, CompScreenOutputTex[i], 0);
         glDrawBuffers(1, fbassign);
         free(zeroPixels);
     }
@@ -225,10 +227,12 @@ void GLCompositor::SetScaleFactor(int scale) noexcept
 
 void GLCompositor::Stop(const GPU& gpu) noexcept
 {
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glClearColor(0, 0, 0, 0);
     for (int i = 0; i < 2; i++)
     {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CompScreenOutputFB[gpu.FrontBuffer]);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CompScreenOutputFB[i]); // was [gpu.FrontBuffer], clearing one buffer twice
 
         glClear(GL_COLOR_BUFFER_BIT);
     }
@@ -245,7 +249,7 @@ void GLCompositor::RenderFrame(const GPU& gpu, Renderer3D& renderer) noexcept
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_STENCIL_TEST);
     glDisable(GL_BLEND);
-    glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 
     glViewport(0, 0, ScreenW, ScreenH);
 

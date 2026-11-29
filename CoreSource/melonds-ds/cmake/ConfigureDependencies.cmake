@@ -18,7 +18,7 @@ if (HAVE_OPENGL OR HAVE_OPENGLES)
         target_include_directories(core SYSTEM PRIVATE "${OpenGLES_V2_INCLUDE_DIR}")
     endif ()
 
-    if (HAVE_OPENGLES3)
+    if (HAVE_OPENGLES3 AND OpenGLES_V3_INCLUDE_DIR) # empty for the iOS framework
         target_include_directories(core SYSTEM PRIVATE "${OpenGLES_V3_INCLUDE_DIR}")
     endif ()
 

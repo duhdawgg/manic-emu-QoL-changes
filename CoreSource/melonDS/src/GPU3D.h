@@ -120,6 +120,10 @@ public:
     [[nodiscard]] Renderer3D& GetCurrentRenderer() noexcept { return *CurrentRenderer; }
     [[nodiscard]] const Renderer3D& GetCurrentRenderer() const noexcept { return *CurrentRenderer; }
     void SetCurrentRenderer(std::unique_ptr<Renderer3D>&& renderer) noexcept;
+    // Installs `replacement` and returns the renderer that was in use, so it can be moved to
+    // another console (melonDS DS keeps its OpenGL renderer across a reset this way, instead
+    // of building a new one and recompiling every shader).
+    [[nodiscard]] std::unique_ptr<Renderer3D> ExchangeRenderer(std::unique_ptr<Renderer3D>&& replacement) noexcept;
 
     u8 Read8(u32 addr) noexcept;
     u16 Read16(u32 addr) noexcept;

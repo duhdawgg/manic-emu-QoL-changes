@@ -64,11 +64,18 @@ else ()
 endif ()
 option(ENABLE_OPENGL "Enable OpenGL support. Not supported on all platforms; defaults to OFF in such case." ${DEFAULT_ENABLE_OPENGL})
 set(ENABLE_OGLRENDERER ${ENABLE_OPENGL})
-set(OPENGL_PROFILE ${DEFAULT_OPENGL_PROFILE} CACHE STRING "OpenGL profile to use if OpenGL is enabled. Valid values are 'OpenGL', 'OpenGLES2', 'OpenGLES3', 'OpenGLES31', and 'OpenGLES32'.")
-set_property(CACHE OPENGL_PROFILE PROPERTY STRINGS OpenGL OpenGLES2 OpenGLES3)
+set(OPENGL_PROFILE ${DEFAULT_OPENGL_PROFILE} CACHE STRING "OpenGL profile to use if OpenGL is enabled. Valid values are 'OpenGL', 'OpenGLES3', 'OpenGLES31', and 'OpenGLES32'.")
+set_property(CACHE OPENGL_PROFILE PROPERTY STRINGS OpenGL OpenGLES3 OpenGLES31 OpenGLES32)
+
+# The OpenGL renderer runs on desktop OpenGL 3.2+ or OpenGL ES 3.0+.
+# On OpenGL ES it uses only core ES 3.0 features (see MELONDS_GLES in melonDS's OpenGLSupport.h).
+if (ENABLE_OPENGL AND (OPENGL_PROFILE STREQUAL "OpenGLES2"))
+    message(FATAL_ERROR "melonDS's OpenGL renderer needs OpenGL ES 3.0 or newer; use OPENGL_PROFILE=OpenGLES3")
+endif()
 
 if (ENABLE_OPENGL AND (NOT OPENGL_PROFILE STREQUAL "OpenGL"))
-    message(FATAL_ERROR "melonDS does not support OpenGL ES yet")
+    # Tells melonDS's own CMakeLists to leave out the compute renderer (it needs OpenGL 4.3).
+    set(MELONDS_OPENGL_ES ON)
 endif()
 
 if (ANDROID)

@@ -47,6 +47,17 @@ if (ENABLE_OPENGL)
         # Built-in support for finding OpenGL ES isn't available until CMake 3.27,
         # so we use an external module.
         find_package(OpenGLES OPTIONAL_COMPONENTS V2)
+    elseif (OPENGL_PROFILE STREQUAL "OpenGLES3" AND IOS)
+        # iOS ships OpenGL ES as a framework (<OpenGLES/ES3/gl.h>), which FindOpenGLES
+        # (looking for <GLES3/gl3.h>) can't find. Without this, OpenGL was silently turned off.
+        find_library(OPENGLES_FRAMEWORK OpenGLES REQUIRED)
+        if (NOT TARGET OpenGLES::OpenGLESv3)
+            add_library(OpenGLES::OpenGLESv3 INTERFACE IMPORTED)
+            set_target_properties(OpenGLES::OpenGLESv3 PROPERTIES INTERFACE_LINK_LIBRARIES "${OPENGLES_FRAMEWORK}")
+        endif ()
+        set(OpenGLES_V3_FOUND ON)
+        set(OpenGLES_V3_INCLUDE_DIR "") # framework headers need no include path
+        message(STATUS "Using the iOS OpenGLES framework: ${OPENGLES_FRAMEWORK}")
     elseif (OPENGL_PROFILE STREQUAL "OpenGLES3")
         find_package(OpenGLES OPTIONAL_COMPONENTS V3)
     elseif (OPENGL_PROFILE STREQUAL "OpenGLES31")
@@ -96,8 +107,10 @@ if (ENABLE_OPENGL)
     if (HAVE_OPENGL OR HAVE_OPENGLES)
         set(ENABLE_OGLRENDERER ON)
     else()
-        set(ENABLE_OGLRENDERER OFF CACHE BOOL "Enable OpenGL renderer" FORCE)
-        set(ENABLE_OPENGL OFF CACHE BOOL "Enable OpenGL renderer" FORCE)
+        # ENABLE_OPENGL was requested but no OpenGL could be found. Fail instead of quietly
+        # building a core without the OpenGL renderer (melonDS has already been configured
+        # with its OpenGL sources at this point, so a silent fallback can't be clean anyway).
+        message(FATAL_ERROR "ENABLE_OPENGL is on, but OpenGL profile '${OPENGL_PROFILE}' wasn't found.")
     endif()
 else()
     set(ENABLE_OGLRENDERER OFF CACHE BOOL "Enable OpenGL renderer" FORCE)
@@ -152,8 +165,8 @@ endif()
 
 function(add_common_definitions TARGET)
     if (APPLE)
-        target_compile_definitions(${TARGET} PUBLIC GL_SILENCE_DEPRECATION)
-        # macOS has deprecated OpenGL, and its headers spit out a lot of warnings
+        target_compile_definitions(${TARGET} PUBLIC GL_SILENCE_DEPRECATION GLES_SILENCE_DEPRECATION)
+        # macOS and iOS have deprecated OpenGL (ES), and their headers spit out a lot of warnings
     endif()
 
     if (IOS)
@@ -230,6 +243,15 @@ function(add_common_definitions TARGET)
 
     if (HAVE_OPENGLES3)
         target_compile_definitions(${TARGET} PUBLIC HAVE_OPENGLES3 HAVE_OPENGLES_3)
+    endif ()
+
+    if (HAVE_OPENGLES3 OR HAVE_OPENGLES31 OR HAVE_OPENGLES32)
+        # CORE makes glsm (libretro-common) bind a private vertex array while it resets vertex
+        # attributes at the start and end of every frame. Without it (the old OpenGL ES
+        # behavior), that reset disables the attributes of whatever vertex array is bound:
+        # the core's screen quad, the compositor's or the 3D renderer's, so nothing is drawn.
+        # Vertex arrays are core in OpenGL ES 3.0. (CORE is only used by glsm.c.)
+        target_compile_definitions(${TARGET} PUBLIC CORE)
     endif ()
 
     if (HAVE_OPENGLES31)

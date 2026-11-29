@@ -17,9 +17,13 @@
 #ifdef HAVE_OPENGLES
 #include "glsym_private.h"
 
-
-void glDrawBuffer(GLenum buf)
+// libretro-common's glsm.c wraps glBindFragDataLocation (rglBindFragDataLocation) and, on
+// OpenGL ES 3, calls it through an implicit declaration. OpenGL ES has no such function,
+// so that leaves an import iOS's OpenGLES framework can't satisfy (a link error on iOS,
+// a missing symbol at load time elsewhere). Nothing calls rglBindFragDataLocation: the
+// renderer's shaders declare their output locations themselves. This no-op satisfies it.
+extern "C" void glBindFragDataLocation(GLuint program, GLuint colorNumber, const GLchar* name)
 {
-    glDrawBuffers(1, &buf);
+    (void)program; (void)colorNumber; (void)name;
 }
 #endif

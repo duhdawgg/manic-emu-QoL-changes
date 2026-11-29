@@ -233,6 +233,13 @@ void MelonDsDs::CoreState::Reset() {
 
     std::vector<melonDS::ARCode> cheats = std::move(Console->AREngine.Cheats);
 
+    // Keep the OpenGL renderer for the new console. Building a new one recompiles every
+    // shader, which stalls the reset noticeably. (It doesn't depend on the old console.)
+    std::unique_ptr<melonDS::Renderer3D> keptRenderer;
+    if (Console->GPU.GetRenderer3D().Accelerated) {
+        keptRenderer = Console->GPU.GPU3D.ExchangeRenderer(std::make_unique<melonDS::SoftRenderer>());
+    }
+
     Console = nullptr;
     melonDS::NDS::Current = nullptr;
     Console = CreateConsole(
@@ -244,6 +251,10 @@ void MelonDsDs::CoreState::Reset() {
     );
     retro_assert(Console != nullptr);
     melonDS::NDS::Current = Console.get();
+    if (keptRenderer) {
+        Console->GPU.SetRenderer3D(std::move(keptRenderer)); // resets it (textures re-upload)
+        _renderState.RequestRefresh();
+    }
     // TODO: Don't throw out the NDS object (unless changing console type), customize it instead
     if (!ndsSram.empty()) {
         Console->SetNDSSave(ndsSram.data(), ndsSram.size());

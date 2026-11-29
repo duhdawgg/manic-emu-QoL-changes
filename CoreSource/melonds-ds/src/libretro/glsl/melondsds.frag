@@ -1,4 +1,5 @@
-#version 140
+// No #version line: the core prepends melonDS's kShaderHeader, which picks
+// desktop GLSL 1.40 or GLSL ES 3.00 (see OpenGLSupport.h).
 layout(std140) uniform uConfig
 {
     vec2 uScreenSize;
@@ -9,7 +10,7 @@ layout(std140) uniform uConfig
 };
 uniform sampler2D ScreenTex;
 smooth in vec2 fTexcoord;
-out vec4 oColor;
+OUT(0) vec4 oColor;
 void main()
 {
     vec4 pixel = texture(ScreenTex, fTexcoord);

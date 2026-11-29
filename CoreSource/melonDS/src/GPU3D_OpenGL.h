@@ -19,6 +19,7 @@
 #pragma once
 
 #ifdef OGLRENDERER_ENABLED
+#include <vector>
 #include "GPU3D.h"
 #include "GPU_OpenGL.h"
 #include "OpenGLSupport.h"
@@ -80,11 +81,25 @@ private:
     void UseRenderShader(u32 flags);
     void SetupPolygon(RendererPolygon* rp, Polygon* polygon) const;
     u32* SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u32 vtxattr, u32* vptr) const;
+    u32* SetupVertexAt(const Polygon* poly, int vid, const Vertex* vtx, u32 vtxattr, u32* vptr, u32 x, u32 y) const;
     void BuildPolygons(RendererPolygon* polygons, int npolys);
+    // Builds the edge-marking bands: a strip 1 DS pixel wide along the inside of every opaque
+    // polygon's outline (see the final pass).
+    void BuildEdgeBands(int npolys);
     int RenderSinglePolygon(int i) const;
     int RenderPolygonBatch(int i) const;
     int RenderPolygonEdgeBatch(int i) const;
     void RenderSceneChunk(const GPU3D& gpu3d, int y, int h);
+
+    // Enables or disables each render target for the following draws. This is how the
+    // renderer masks writes per target; OpenGL ES 3.0 has no glColorMaski.
+    void SetDrawBuffers(bool color, bool polyID, bool edge, bool fog);
+    // Uploads the texture and palette VRAM that changed since the last frame.
+    void UploadTextureVRAM(GPU& gpu);
+    // Draws every shader with every blend/target state it's used with, offscreen, so that
+    // drivers that finish compiling pipelines on first draw (Apple's) do it at boot
+    // instead of the first time a game uses an effect.
+    void WarmUpPipelines();
 
     enum
     {
@@ -102,6 +117,8 @@ private:
 
     GLuint FinalPassEdgeShader {};
     GLuint FinalPassFogShader {};
+    GLint FinalPassEdgeClearPolyIDLoc = -1;
+    GLint FinalPassEdgeClearDepthLoc = -1;
 
     // std140 compliant structure
     struct
@@ -150,15 +167,28 @@ private:
     GLuint TexMemID {};
     GLuint TexPalMemID {};
 
+    // edge-marking bands (same vertex layout as VertexBuffer, drawn as plain triangles)
+    GLuint EdgeBandBufferID {}, EdgeBandArrayID {};
+    std::vector<u32> EdgeBandVertices;
+    u32 NumEdgeBandVertices {};
+
     int ScaleFactor {};
     bool BetterPolygons {};
     int ScreenW {}, ScreenH {};
 
-    GLuint ColorBufferTex {}, DepthBufferTex {}, AttrBufferTex {};
+    // Attribute buffers (all R8, one value per pixel):
+    // opaque polygon ID (for edge marking), edge-marking candidate flag, fog flag.
+    GLuint ColorBufferTex {}, DepthBufferTex {};
+    GLuint PolyIDBufferTex {}, EdgeBufferTex {}, FogBufferTex {};
     GLuint DownScaleBufferTex {};
     GLuint PixelbufferID {};
 
-    GLuint MainFramebuffer {}, DownscaleFramebuffer {};
+    // MainFramebuffer has every target; FinalPassFramebuffer only has the color buffer,
+    // so the fog/edge passes can sample depth and attributes without a feedback loop.
+    GLuint MainFramebuffer {}, FinalPassFramebuffer {}, DownscaleFramebuffer {};
+    u32 CurDrawBufferMask = ~0u;
+    bool TextureVRAMNeedsFullUpload = true;
+    bool PipelinesWarmedUp = false;
     u32 Framebuffer[256*192] {};
 };
 }

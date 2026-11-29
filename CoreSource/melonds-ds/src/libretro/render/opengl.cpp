@@ -21,6 +21,7 @@
 
 #include <GPU3D_OpenGL.h>
 #include <NDS.h>
+#include <OpenGLSupport.h>
 
 #include <gfx/gl_capabilities.h>
 #include <glsm/glsm.h>
@@ -135,6 +136,17 @@ extern retro_hw_render_callback hw_render;
 
 static const char* const SHADER_PROGRAM_NAME = "melonDS DS Shader Program";
 
+// Debug labels need glObjectLabel (OpenGL 4.3 / ES 3.2 / KHR_debug), which OpenGL ES 3.0
+// (and iOS) doesn't have; on ES builds labels are skipped.
+static void LabelObject(bool debugAvailable, GLenum identifier, GLuint name, const char* label) noexcept {
+#ifndef MELONDS_GLES
+    if (debugAvailable)
+        glObjectLabel(identifier, name, -1, label);
+#else
+    (void)debugAvailable; (void)identifier; (void)name; (void)label;
+#endif
+}
+
 
 std::unique_ptr<MelonDsDs::OpenGLRenderState> MelonDsDs::OpenGLRenderState::New() noexcept {
     ZoneScopedN(TracyFunction);
@@ -152,7 +164,8 @@ MelonDsDs::OpenGLRenderState::OpenGLRenderState() {
     glsm_ctx_params_t params = {};
 
     // MelonDS needs at least OpenGL 3.2 for OpenGL renderer
-    // (it doesn't use the legacy fixed-function pipeline)
+    // (it doesn't use the legacy fixed-function pipeline).
+    // On OpenGL ES builds glsm requests an OpenGL ES 3.0 context instead and ignores these.
     params.context_type = RETRO_HW_CONTEXT_OPENGL_CORE;
     params.major = 3;
     params.minor = 2;
@@ -290,10 +303,11 @@ void MelonDsDs::OpenGLRenderState::SetUpCoreOpenGlState(const CoreConfig& config
 
     // TODO: Check gl_check_capability for GL_CAPS_VAO and GL_CAPS_FBO
 
+    // The shader files have no #version line; kShaderHeader picks desktop GLSL or GLSL ES.
     bool shaderCompiled = melonDS::OpenGL::CompileVertexFragmentProgram(
         _screenProgram,
-        embedded_melondsds_vertex_shader,
-        embedded_melondsds_fragment_shader,
+        std::string(kShaderHeader) + embedded_melondsds_vertex_shader,
+        std::string(kShaderHeader) + embedded_melondsds_fragment_shader,
         SHADER_PROGRAM_NAME,
         {
             {"vPosition", 0},
@@ -307,10 +321,7 @@ void MelonDsDs::OpenGLRenderState::SetUpCoreOpenGlState(const CoreConfig& config
     if (!shaderCompiled)
         throw shader_compilation_failed_exception("Failed to compile and link melonDS DS screen shader program.");
 
-    if (_openGlDebugAvailable) {
-        // TODO: Fall back to glLabelObjectEXT if glObjectLabel isn't available
-        glObjectLabel(GL_PROGRAM, _screenProgram, -1, SHADER_PROGRAM_NAME);
-    }
+    LabelObject(_openGlDebugAvailable, GL_PROGRAM, _screenProgram, SHADER_PROGRAM_NAME);
 
     GLuint uConfigBlockIndex = glGetUniformBlockIndex(_screenProgram, "uConfig");
     glUniformBlockBinding(_screenProgram, uConfigBlockIndex, 16); // TODO: Where does 16 come from? It's not a size.
@@ -323,24 +334,18 @@ void MelonDsDs::OpenGLRenderState::SetUpCoreOpenGlState(const CoreConfig& config
 
     glGenBuffers(1, &ubo);
     glBindBuffer(GL_UNIFORM_BUFFER, ubo);
-    if (_openGlDebugAvailable) {
-        glObjectLabel(GL_BUFFER, ubo, -1, "melonDS DS Shader Config UBO");
-    }
+    LabelObject(_openGlDebugAvailable, GL_BUFFER, ubo, "melonDS DS Shader Config UBO");
     glBufferData(GL_UNIFORM_BUFFER, sizeof(GL_ShaderConfig), &GL_ShaderConfig, GL_STATIC_DRAW);
     glBindBufferBase(GL_UNIFORM_BUFFER, 16, ubo);
 
     glGenBuffers(1, &vbo);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    if (_openGlDebugAvailable) {
-        glObjectLabel(GL_BUFFER, vbo, -1, "melonDS DS Screen Vertex Buffer");
-    }
+    LabelObject(_openGlDebugAvailable, GL_BUFFER, vbo, "melonDS DS Screen Vertex Buffer");
     glBufferData(GL_ARRAY_BUFFER, sizeof(screen_vertices), nullptr, GL_STATIC_DRAW);
 
     glGenVertexArrays(1, &vao);
     glBindVertexArray(vao);
-    if (_openGlDebugAvailable) {
-        glObjectLabel(GL_VERTEX_ARRAY, vao, -1, "melonDS DS Screen VAO");
-    }
+    LabelObject(_openGlDebugAvailable, GL_VERTEX_ARRAY, vao, "melonDS DS Screen VAO");
     glEnableVertexAttribArray(0); // position
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * 4, (void *) nullptr);
     glEnableVertexAttribArray(1); // texcoord
@@ -349,14 +354,12 @@ void MelonDsDs::OpenGLRenderState::SetUpCoreOpenGlState(const CoreConfig& config
     glGenTextures(1, &screen_framebuffer_texture);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, screen_framebuffer_texture);
-    if (_openGlDebugAvailable) {
-        glObjectLabel(GL_TEXTURE, screen_framebuffer_texture, -1, "melonDS DS Screen Texture");
-    }
-    GLint filter = config.ScreenFilter() == ScreenFilter::Linear ? GL_LINEAR : GL_NEAREST;
+    LabelObject(_openGlDebugAvailable, GL_TEXTURE, screen_framebuffer_texture, "melonDS DS Screen Texture");
+    // Integer textures can't be filtered (a linear filter makes them incomplete).
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8UI, NDS_SCREEN_WIDTH * 3 + 1, NDS_SCREEN_HEIGHT * 2, 0, GL_RGBA_INTEGER, GL_UNSIGNED_BYTE, nullptr);
 
     _needsRefresh = true;
@@ -387,6 +390,10 @@ void MelonDsDs::OpenGLRenderState::Render(
     if (_needsRefresh) {
         InitFrameState(nds, config, screenLayout);
         _needsRefresh = false;
+        // InitFrameState -> GLRenderer::SetRenderSettings leaves framebuffer 0 bound.
+        // Rebind the frontend's, or this frame is drawn into framebuffer 0, which doesn't
+        // exist on iOS (GL error and a blank frame on every resolution change).
+        glBindFramebuffer(GL_FRAMEBUFFER, current_fbo);
     }
 
     if (!nds.IsLidClosed() && input.CursorVisible()) {
@@ -396,15 +403,14 @@ void MelonDsDs::OpenGLRenderState::Render(
         GL_ShaderConfig.cursorPos[1] = (((float) touch.y - cursorSize) / (NDS_SCREEN_WIDTH * 1.5f)) + 0.5f;
         GL_ShaderConfig.cursorPos[2] = ((float) touch.x + cursorSize) / NDS_SCREEN_WIDTH;
         GL_ShaderConfig.cursorPos[3] = (((float) touch.y + cursorSize) / ((float) NDS_SCREEN_WIDTH * 1.5f)) + 0.5f;
-        GL_ShaderConfig.cursorVisible = true;
+        GL_ShaderConfig.cursorVisible = 1;
     } else {
-        GL_ShaderConfig.cursorVisible = false;
+        GL_ShaderConfig.cursorVisible = 0;
     }
 
+    // Respecify rather than map: no glMapBuffer on OpenGL ES, and no stall on a buffer in use.
     glBindBuffer(GL_UNIFORM_BUFFER, ubo);
-    void *unibuf = glMapBuffer(GL_UNIFORM_BUFFER, GL_WRITE_ONLY);
-    if (unibuf) memcpy(unibuf, &GL_ShaderConfig, sizeof(GL_ShaderConfig));
-    glUnmapBuffer(GL_UNIFORM_BUFFER);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(GL_ShaderConfig), &GL_ShaderConfig, GL_STREAM_DRAW);
 
     glUseProgram(_screenProgram);
 
@@ -437,6 +443,25 @@ void MelonDsDs::OpenGLRenderState::Render(
     }
 
     glFlush();
+
+    // Hand the frontend a clean state. glsm only resets what went through its wrappers, and
+    // the renderer calls OpenGL directly. On OpenGL ES a leftover vertex array or buffer
+    // binding breaks the frontend's own drawing (client-side arrays need VAO 0), and a
+    // leftover pixel buffer breaks its screenshots (save-state thumbnails).
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glBindBuffer(GL_UNIFORM_BUFFER, 0);
+    glUseProgram(0);
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDepthMask(GL_TRUE);
+    glStencilMask(0xFF);
+    glActiveTexture(GL_TEXTURE0);
 
     glsm_ctl(GLSM_CTL_STATE_UNBIND, nullptr);
 
@@ -494,10 +519,9 @@ void MelonDsDs::OpenGLRenderState::InitFrameState(melonDS::NDS& nds, const CoreC
     GL_ShaderConfig.u3DScale = screenLayout.Scale();
     GL_ShaderConfig.cursorPos = vec4(-1);
 
+    // Respecify rather than map: no glMapBuffer on OpenGL ES, and no stall on a buffer in use.
     glBindBuffer(GL_UNIFORM_BUFFER, ubo);
-    void *unibuf = glMapBuffer(GL_UNIFORM_BUFFER, GL_WRITE_ONLY);
-    if (unibuf) memcpy(unibuf, &GL_ShaderConfig, sizeof(GL_ShaderConfig));
-    glUnmapBuffer(GL_UNIFORM_BUFFER);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(GL_ShaderConfig), &GL_ShaderConfig, GL_STREAM_DRAW);
 
     InitVertices(screenLayout);
 

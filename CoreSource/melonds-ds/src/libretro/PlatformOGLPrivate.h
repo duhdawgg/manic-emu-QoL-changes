@@ -62,24 +62,13 @@
 #endif
 
 #ifdef HAVE_OPENGLES
-#define GL_UNSIGNED_SHORT_1_5_5_5_REV GL_UNSIGNED_SHORT_1_5_5_5_REV_EXT
-#define GL_WRITE_ONLY GL_WRITE_ONLY_OES
-#define GL_BGRA GL_BGRA_EXT
-#define glBindFragDataLocation glBindFragDataLocationEXT
-#define glClearDepth glClearDepthf
-#define glColorMaski glColorMaskiEXT
-#define glDepthRange glDepthRangef
-#define glFramebufferTexture glFramebufferTextureEXT
-#define glMapBuffer glMapBufferOES
-
-#ifndef GL_READ_ONLY
-#define GL_READ_ONLY 0x88B8
+// The OpenGL renderer uses only core OpenGL ES 3.0 on ES builds (see MELONDS_GLES in
+// melonDS's OpenGLSupport.h). Desktop-only calls are deliberately NOT aliased to extension
+// functions here: on iOS those extensions don't exist, so any such call would resolve to a
+// null pointer at runtime. Leaving them undeclared makes any new use a compile error instead.
+#ifndef MELONDS_GLES
+#define MELONDS_GLES 1
 #endif
-
-RETRO_BEGIN_DECLS
-void glDrawBuffer(GLenum buf);
-RETRO_END_DECLS
-
 #endif
 
 #endif //MELONDS_DS_PLATFORMOGLPRIVATE_H
