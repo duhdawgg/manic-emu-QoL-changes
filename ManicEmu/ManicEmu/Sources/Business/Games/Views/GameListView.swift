@@ -845,14 +845,7 @@ extension GameListView: UICollectionViewDataSource {
     private func sortDatasKeys() -> [GameType] {
         var predefinedOrder = System.allGameTypes
         predefinedOrder.append(.unknown)
-        predefinedOrder.insert(.chm, at: predefinedOrder.firstIndex(of: .gb)!)
-        predefinedOrder.insert(.win95, at: predefinedOrder.firstIndex(of: .dos)!)
-        predefinedOrder.insert(.win98, at: predefinedOrder.firstIndex(of: .win95)!)
-        predefinedOrder.insert(.turbografx_16, at: predefinedOrder.firstIndex(of: .pce)!)
-        predefinedOrder.insert(.turbografx_cd, at: predefinedOrder.firstIndex(of: .turbografx_16)!)
-        predefinedOrder.insert(.supergrafx, at: predefinedOrder.firstIndex(of: .turbografx_cd)!)
-        predefinedOrder.insert(.ngpc, at: predefinedOrder.firstIndex(of: .ngp)!)
-        predefinedOrder.insert(.ws, at: predefinedOrder.firstIndex(of: .wsc)! + 1)
+        predefinedOrder.insertVirtualGameTypes()
         let sortedKeys: [GameType] = predefinedOrder.filter { (isSearchMode ? searchDatas : normalDatas).keys.contains($0) }
         return sortedKeys
     }

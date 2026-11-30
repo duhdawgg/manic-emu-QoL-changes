@@ -58,6 +58,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - melonDS CI must copy `build/**/melondsds.libretro.framework/melondsds.libretro` (it once
   grabbed a 120 KB dependency dylib; now there are size/symbol/option checks).
 - CMake 4 on runners needs `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`.
+- **Library crash with removed systems:** the game list's system order
+  (`GameListView.sortDatasKeys`, `GameListLandscapeView.predefinedGameTypeOrder`) force-unwrapped
+  the index of DOS/PCE/NGP/WSC to place their virtual types, so the app crashed on every launch
+  as soon as the library had any game (crash report: `GameListView.sortDatasKeys()`). Now
+  `Array<GameType>.insertVirtualGameTypes()` skips systems that aren't registered. Code that
+  looks up a removed system must handle it missing.
 - **Don't edit the 3DS settings files** (`System.core/Azahar.opt` and friends) unless the owner
   asks. Known: `citra_shaders_accurate_mul` is `enabled` (what Azahar used before the key
   rename); upstream Manic meant `disabled`. Owner chose to leave it.

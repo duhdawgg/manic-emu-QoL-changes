@@ -522,14 +522,7 @@ class GameListLandscapeView: BaseView {
     private static func predefinedGameTypeOrder() -> [GameType] {
         var order = System.allGameTypes
         order.append(.unknown)
-        order.insert(.chm, at: order.firstIndex(of: .gb)!)
-        order.insert(.win95, at: order.firstIndex(of: .dos)!)
-        order.insert(.win98, at: order.firstIndex(of: .win95)!)
-        order.insert(.turbografx_16, at: order.firstIndex(of: .pce)!)
-        order.insert(.turbografx_cd, at: order.firstIndex(of: .turbografx_16)!)
-        order.insert(.supergrafx, at: order.firstIndex(of: .turbografx_cd)!)
-        order.insert(.ngpc, at: order.firstIndex(of: .ngp)!)
-        order.insert(.ws, at: order.firstIndex(of: .wsc)! + 1)
+        order.insertVirtualGameTypes()
         return order
     }
     
