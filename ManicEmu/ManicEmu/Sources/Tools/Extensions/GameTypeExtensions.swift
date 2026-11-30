@@ -10,6 +10,31 @@
 
 import RealmSwift
 
+extension Array where Element == GameType {
+    /// Puts the virtual game types (CHM, Windows 95/98, TurboGrafx, SuperGrafx, Neo Geo
+    /// Pocket Color, WonderSwan) next to the system they belong to, in the game list's order.
+    /// QoL build: most of those systems aren't registered any more, so a type whose system
+    /// isn't in the list is skipped. (This used to force-unwrap the system's index, which
+    /// crashed the game list, on every launch, as soon as the library had a game.)
+    mutating func insertVirtualGameTypes() {
+        let placements: [(type: GameType, system: GameType, offset: Int)] = [
+            (.chm, .gb, 0),
+            (.win95, .dos, 0),
+            (.win98, .win95, 0),
+            (.turbografx_16, .pce, 0),
+            (.turbografx_cd, .turbografx_16, 0),
+            (.supergrafx, .turbografx_cd, 0),
+            (.ngpc, .ngp, 0),
+            (.ws, .wsc, 1),
+        ]
+        for placement in placements {
+            if let index = self.firstIndex(of: placement.system) {
+                self.insert(placement.type, at: index + placement.offset)
+            }
+        }
+    }
+}
+
 ///通过文件名后缀生成GameType
 extension GameType {
     static var multiPlatformFileExtensions = ["chd", "iso", "bin", "cue", "m3u", "pbp", "ccd", "zip", "7z", "elf", "dol", "rvz", "wad", "prg"]
