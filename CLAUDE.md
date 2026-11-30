@@ -33,16 +33,19 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `build-N` release (so ipa-signer ignores it). Tags only count in a commit's **first line**.
 - Build number (CFBundleVersion) = 1000 + the IPA workflow's run number (checked after the
   build). The app only unpacks its bundled `System.core` (shaders, keymaps, skins, default
-  configs) again when version or build number go up; before this every QoL build was 2.0.2
-  build 5, so updates installed over an older QoL build kept the old files. Exceptions:
-  `Libretro/config/Azahar/Azahar.opt` is only copied if missing (so the Azahar.opt key fix
-  below reached fresh installs only), and files the user added are never deleted.
+  configs) again when its version or build number goes up. SideStore's copy also gets version
+  2.0.N from ipa-signer (see Installing), which does the same; the build number covers IPAs
+  installed any other way (the IPA itself says 2.0.2). Exceptions: `Libretro/config/Azahar/
+  Azahar.opt` is only copied if missing (so the Azahar.opt key fix below reached fresh installs
+  only), and files the user added are never deleted.
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- Last good build: **build-26** (commit 47dbbc6, UI cleanup). IPA verified: exactly the
-  Azahar, melonDS DS and mGBA frameworks (+ hidden Citra), byte-identical to `Cores/`;
-  `Azahar.opt`/`3DS.ini` identical to the repo; System.core 45 MB. Served by SideStore.
+- Last good build: **build-40** (commit dd174b3) = build-26 (47dbbc6, UI cleanup) + the library
+  crash fix below. IPA verified: exactly the Azahar, melonDS DS and mGBA frameworks (+ hidden
+  Citra), byte-identical to `Cores/`. Tested on the owner's iPhone 17 Pro (iOS 27.2): Pokémon X
+  (.cci) imports and plays; JIT works with Settings > System > JIT > Built-in Debugger and a
+  remote (RPPairing) pairing file from idevice_pair, with LocalDevVPN connected.
 
 ## Gotchas already solved (don't undo)
 - **R.swift on Xcode 26+:** when the R.swift plugin and the app both use RswiftResources, Xcode
@@ -85,7 +88,9 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. It checks hourly for new
 `build-N` releases here and signs them, using a read-only token, so this repo can stay private.
-Keep the release naming (`build-N`, one `.ipa` asset). ipa-signer also hosts the SideStore
+Keep the release naming (`build-N`, one `.ipa` asset). The SideStore copy of build N gets version
+2.0.N (SideStore only offers updates when the version goes up; Manic reads the version as the
+number 20N when deciding to refresh System.core and to run migrations). ipa-signer also hosts the SideStore
 source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), since this repo is private.
 
 ## Done
