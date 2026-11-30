@@ -155,6 +155,9 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 - (BOOL)setShader:(NSString *_Nullable)path;
 /// Applies this display shader (nil: none) right after the next game load (see apple_platform.h).
 - (void)setShaderAfterNextLoad:(NSString *_Nullable)path;
+/// Frames the running game produced per second since the previous call (FPS counter).
+/// -1 until there are two samples to compare.
+- (double)framesPerSecond;
 - (NSArray<ShaderParameter *> *_Nullable)loadParameters;
 - (void)updateParameterWith:(NSString *_Nonnull)identifier
                       value:(float)value

@@ -141,6 +141,11 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
   - Fast-forward audio for every core: RetroArch's speedup (now on) was rewritten to measure the
     game speed over time windows instead of single flushes, and to start each fast-forward at the
     target speed. No overflow (the crackle) or gaps in any tested scenario.
+  - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
+    the top corner of the game screen, refreshed twice a second from RetroArch's frame count
+    (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused.
+    The owner dropped the "higher FPS cap" idea (games run at their native rate; above it is
+    fast-forward; the app is also limited to 60 Hz: no `CADisableMinimumFrameDurationOnPhone`).
 
 ## Findings that drive the next work
 - **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so

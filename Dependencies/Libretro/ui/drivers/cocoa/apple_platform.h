@@ -140,6 +140,9 @@ UINavigationControllerDelegate> {
 /// driver exists. A reload can switch video drivers (e.g. DS between Vulkan and OpenGL), and a
 /// driver only takes shaders it can run, so this can't be applied before the reload.
 - (void)setShaderAfterNextLoad:(NSString *_Nullable)path;
+/// Frames the running game produced per second since the previous call (for an FPS
+/// counter: poll it at a steady interval). -1 until there are two samples to compare.
+- (double)framesPerSecond;
 - (void)appendShader:(NSString *_Nonnull)path prepend:(BOOL)prepend;
 - (id _Nullable)loadParameters;
 - (void)updateParameterWith:(NSString *_Nonnull)identifier

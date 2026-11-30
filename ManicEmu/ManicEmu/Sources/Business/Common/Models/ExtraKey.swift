@@ -109,4 +109,6 @@ enum ExtraKey: String {
     case rommServiceId
     /// Play-time milliseconds already pushed to RomM; only the local delta is sent next time.
     case rommPlayDurationPushed
+    /// Settings > Play > FPS Counter: show the game's frames per second while playing.
+    case fpsCounter
 }
