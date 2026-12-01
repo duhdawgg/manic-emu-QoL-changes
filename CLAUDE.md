@@ -83,7 +83,9 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   2x+) is kept and loaded right after the start (`CoreState::_pendingSavestate`).
 - **Tests (Linux):** `CoreSource/tests/gl/run.sh` (both GL builds, test ROMs, layouts, save
   states, software scaling; needs Mesa + arm-none-eabi-gcc) and `CoreSource/tests/audio/run.sh`
-  (fast-forward audio). Run them after touching melonDS or the audio driver.
+  (fast-forward audio: the time-stretcher's pitch, clicks, lengths and memory safety, and the
+  real fast-forward block of `audio_driver.c` in buffer scenarios). Run them after touching
+  melonDS or the audio driver.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. It checks hourly for new
@@ -145,7 +147,18 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     to 7.5 ms, emulation included); output verified identical.
   - Fast-forward audio for every core: RetroArch's speedup (now on) was rewritten to measure the
     game speed over time windows instead of single flushes, and to start each fast-forward at the
-    target speed. No overflow (the crackle) or gaps in any tested scenario.
+    target speed. No overflow (the crackle) or gaps in any tested scenario. **Published as
+    build-47** (branch `claude/ff-audio` = main + that commit; IPA checked against build-40:
+    only the audio code and the setting changed); waiting for the owner's test, then merge.
+  - Fast-forward audio at its normal pitch (on top of the above): the speedup resampled the audio
+    by the speed, so the pitch rose with it (2 octaves at 4x). Now it's time-stretched instead
+    (`Dependencies/Libretro/audio/audio_ff_stretch.h`, included only by `audio_driver.c`, so no
+    Xcode project change): WSOLA with SoundTouch's settings (40 ms slices, 15 ms search, 8 ms
+    crossfade at 2x+), slices copied out as their input arrives and placed so the output never
+    waits for input. Each flush hands out exactly input / speed, the amounts resampling gave, so
+    the output buffer behaves exactly as in build-47 (same levels in every simulated scenario);
+    leftovers are paid or dropped when fast-forward ends, with a crossfade back into normal audio.
+    If it can't allocate, it falls back to the old resampling.
   - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
     the top corner of the game screen, refreshed twice a second from RetroArch's frame count
     (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused.
@@ -169,7 +182,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
    Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style).
 2. DS upscaling: code done (see above). Ship with `[melonds-gl][build]` in a commit's first line
    (rebuilds the DS core with OpenGL ES, commits it, then builds the IPA).
-3. Fast-forward audio: code done (`audio_driver.c` + one Manic setting); needs its own build.
+3. Fast-forward audio: crackle fix in build-47 (owner testing); normal-pitch fast-forward done,
+   needs its own build (on top of build-47's branch).
 4. Better texture filtering; async shader compilation (Azahar rebuild).
 5. Pokémon Omega Ruby compatibility on Azahar.
 

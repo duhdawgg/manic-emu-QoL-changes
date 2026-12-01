@@ -20,6 +20,7 @@
 #include <math.h>
 
 #include "audio_driver.h"
+#include "audio_ff_stretch.h"
 
 #include <string/stdstring.h>
 #include <encodings/utf.h>
@@ -291,6 +292,9 @@ static bool audio_driver_deinit_internal(bool audio_enable)
    audio_st->input_data = NULL;
    audio_st->data_ptr   = 0;
 
+   audio_ff_stretch_free(audio_st->ff_stretch);
+   audio_st->ff_stretch = NULL;
+
 #ifdef HAVE_REWIND
    if (audio_st->rewind_buf)
       memalign_free(audio_st->rewind_buf);
@@ -488,19 +492,22 @@ static void audio_driver_flush(
 
    if (is_fastforward && config_get_ptr()->bools.audio_fastforward_speedup)
    {
-      /* Fast-forward with sound: compress the audio by the emulation speed, so it
-       * plays in real time (at a higher pitch) instead of overflowing the output
-       * buffer, which drops samples and crackles.
+      /* Fast-forward with sound: shorten the audio by the emulation speed, so it
+       * plays in real time instead of overflowing the output buffer, which drops
+       * samples and crackles. It keeps its pitch: slices of it play at normal
+       * speed and what lies between them is skipped (audio_ff_stretch.h).
+       * (Resampling it instead raised the pitch by the speed: 2 octaves at 4x.)
        *
        * The speed is measured over windows of wall-clock time. (Timing single
-       * flushes, as before, wobbles the pitch: cores deliver audio in bursts, one or
-       * many per frame.) Each fast-forward starts from the speed the frame limiter
+       * flushes, as before, wobbles: cores deliver audio in bursts, one or many
+       * per frame.) Each fast-forward starts from the speed the frame limiter
        * aims for, so the first flushes are already right, instead of starting from
        * zero or from a stale value left by the previous one, which under- or
        * over-filled the buffer for a moment (a gap or a crackle). The first window
        * is short and replaces that guess (the device may not reach the target);
-       * after that, small differences are blended in slowly (steady pitch) and big
+       * after that, small differences are blended in slowly (steady) and big
        * ones, a real change of speed, are taken at once (no drained buffer). */
+      double speed;
       const retro_time_t now = cpu_features_get_time_usec();
 
       if (!audio_st->ff_window_start)
@@ -543,12 +550,34 @@ static void audio_driver_flush(
       }
 
       audio_st->ff_last_flush = now;
-      /* Never stretch (a fast-forward slower than real time would just be
+      /* Never lengthen (a fast-forward slower than real time would just be
        * a slow game), and stay within what the output buffer was sized for. */
-      src_data.ratio /= MAX(1.0, MIN(AUDIO_MAX_RATIO, audio_st->ff_speed));
+      speed = MAX(1.0, MIN(AUDIO_MAX_RATIO, audio_st->ff_speed));
+
+      if (!audio_st->ff_stretch)
+         audio_st->ff_stretch = audio_ff_stretch_new();
+      if (     audio_st->ff_stretch
+            && audio_ff_stretch_process(audio_st->ff_stretch,
+                  (unsigned)(audio_st->input + 0.5f), speed,
+                  src_data.data_in, src_data.input_frames))
+      {
+         src_data.data_in      = audio_st->ff_stretch->out;
+         src_data.input_frames = audio_st->ff_stretch->out_frames;
+      }
+      else
+         src_data.ratio /= speed; /* (out of memory: speed it up instead) */
    }
    else
+   {
       audio_st->ff_window_start = 0; /* the next fast-forward starts over */
+      if (audio_st->ff_stretch)
+      {
+         /* Crossfades out of the last fast-forward (once). */
+         src_data.data_in      = audio_ff_stretch_end(audio_st->ff_stretch,
+               src_data.data_in, src_data.input_frames);
+         src_data.input_frames = audio_st->ff_stretch->out_frames;
+      }
+   }
 
    audio_st->resampler->process(
          audio_st->resampler_data, &src_data);
