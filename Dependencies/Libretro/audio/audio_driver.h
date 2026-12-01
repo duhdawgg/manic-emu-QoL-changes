@@ -167,6 +167,8 @@ typedef struct audio_driver
    size_t (*buffer_size)(void *data);
 } audio_driver_t;
 
+struct audio_ff_stretch;
+
 typedef struct
 {
    double source_ratio_original;
@@ -257,6 +259,8 @@ typedef struct
    double ff_speed;
    size_t ff_window_frames;
    unsigned ff_measurements;
+   /* Shortens fast-forwarded audio keeping its pitch (audio_ff_stretch.h). */
+   struct audio_ff_stretch *ff_stretch;
 } audio_driver_state_t;
 
 bool audio_driver_enable_callback(void);
