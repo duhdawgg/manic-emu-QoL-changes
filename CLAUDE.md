@@ -46,6 +46,10 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   Citra), byte-identical to `Cores/`. Tested on the owner's iPhone 17 Pro (iOS 27.2): Pokémon X
   (.cci) imports and plays; JIT works with Settings > System > JIT > Built-in Debugger and a
   remote (RPPairing) pairing file from idevice_pair, with LocalDevVPN connected.
+- Out for testing, branch `claude/ff-audio` (= main + fast-forward audio): **build-47** (no
+  crackle) and **build-49** (also normal pitch). IPAs checked against the build before them:
+  only the audio code changed. Run numbers count skipped runs too (that's why no build-48: a
+  push here without a tag used run 48).
 
 ## Gotchas already solved (don't undo)
 - **R.swift on Xcode 26+:** when the R.swift plugin and the app both use RswiftResources, Xcode
@@ -149,7 +153,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     game speed over time windows instead of single flushes, and to start each fast-forward at the
     target speed. No overflow (the crackle) or gaps in any tested scenario. **Published as
     build-47** (branch `claude/ff-audio` = main + that commit; IPA checked against build-40:
-    only the audio code and the setting changed); waiting for the owner's test, then merge.
+    only the audio code and the setting changed).
   - Fast-forward audio at its normal pitch (on top of the above): the speedup resampled the audio
     by the speed, so the pitch rose with it (2 octaves at 4x). Now it's time-stretched instead
     (`Dependencies/Libretro/audio/audio_ff_stretch.h`, included only by `audio_driver.c`, so no
@@ -158,7 +162,9 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     waits for input. Each flush hands out exactly input / speed, the amounts resampling gave, so
     the output buffer behaves exactly as in build-47 (same levels in every simulated scenario);
     leftovers are paid or dropped when fast-forward ends, with a crossfade back into normal audio.
-    If it can't allocate, it falls back to the old resampling.
+    If it can't allocate, it falls back to the old resampling. **Published as build-49** (same
+    branch, on top of build-47). At 4-5x it sounds choppy (short bits of a lot of audio), as in
+    any emulator that does this.
   - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
     the top corner of the game screen, refreshed twice a second from RetroArch's frame count
     (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused.
@@ -177,15 +183,25 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
   libretro core: it needs an Azahar core rebuild (`Daiuno/azahar` fork exists).
 - GBA/GBC/GB are 2D: no internal resolution, only display filters.
 
-## To do (owner's priorities)
-1. UI cleanup: done in two builds (removals, then settings regrouped into Play / Look & Sound /
-   Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style).
-2. DS upscaling: code done (see above). Ship with `[melonds-gl][build]` in a commit's first line
-   (rebuilds the DS core with OpenGL ES, commits it, then builds the IPA).
-3. Fast-forward audio: crackle fix in build-47 (owner testing); normal-pitch fast-forward done,
-   needs its own build (on top of build-47's branch).
-4. Better texture filtering; async shader compilation (Azahar rebuild).
-5. Pokémon Omega Ruby compatibility on Azahar.
+## Next steps (in order)
+Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
+Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style).
+1. **Test build-49** (owner): fast-forward with sound on in a few games of each system: no
+   crackle, normal pitch. If good, merge `claude/ff-audio` into main and make build-49 the last
+   good build. If not, build-47 is the step before (crackle fix only).
+2. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+   "through the app"): the file passes every check the app's parser makes (zip, info.json, all
+   6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
+   when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
+   (imports while a game is open show no message at all, even on failure: `FilesImporter`
+   `silentMode` = `PlayViewController.isGaming`).
+3. **DS upscaling build** (done and tested, see "Built and checked" above): its own build with
+   `[melonds-gl][build]` in a commit's first line (rebuilds the DS core with OpenGL ES, commits
+   it, then builds the IPA). Its commits are mixed with the FPS counter's on this branch, so
+   cherry-pick them onto main (after step 1's merge) on a new branch first.
+4. **FPS counter build** (Settings > Play > FPS Counter, done, see above): its own build.
+5. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
+6. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
