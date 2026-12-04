@@ -1,6 +1,6 @@
-commit: 0ef197ff05a108d7947ca73c75d0f18f5bbda2cd
-run: 34
-opengl: OFF
+commit: 2dc3fe7a032577b4a09d5fb3136147efa1ea82e1
+run: 50
+opengl: ON
 result: success
 package: success
-committed: false
+committed: true
