@@ -30,14 +30,20 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- Last good build: **build-40** (commit dd174b3) = build-26 (47dbbc6, UI cleanup) + the library
-  crash fix below. IPA verified: exactly the Azahar, melonDS DS and mGBA frameworks (+ hidden
-  Citra), byte-identical to `Cores/`. Tested on the owner's iPhone 17 Pro (iOS 27.2): Pokémon X
-  (.cci) imports and plays; JIT works with Settings > System > JIT > Built-in Debugger and a
-  remote (RPPairing) pairing file from idevice_pair, with LocalDevVPN connected.
-- Out for testing, branch `claude/ff-audio` (= main + fast-forward audio, below): **build-47**
-  (no crackle) and **build-49** (also normal pitch). IPAs checked against the build before
-  them: only the audio code changed. Run numbers count skipped runs too (that's why no 48).
+- Last good build: **build-49** (commit 00fff7d5, from branch `claude/ff-audio`, merged into
+  main) = build-40 + fast-forward audio (no crackle, normal pitch; build-47 was the crackle fix
+  alone). Tested on the owner's iPhone 17 Pro. IPAs checked against the build before them: only
+  the audio code changed. Run numbers count skipped runs too (that's why there's no build-48).
+- Before it, build-40 (commit dd174b3) = build-26 (47dbbc6, UI cleanup) + the library crash fix
+  below. IPA verified: exactly the Azahar, melonDS DS and mGBA frameworks (+ hidden Citra),
+  byte-identical to `Cores/`. Tested on the owner's iPhone 17 Pro (iOS 27.2): Pokémon X (.cci)
+  imports and plays; JIT works with Settings > System > JIT > Built-in Debugger and a remote
+  (RPPairing) pairing file from idevice_pair, with LocalDevVPN connected.
+- A build job cancelled with "The job was not acquired by Runner of type hosted" means GitHub's
+  `xcode-27` Macs were all busy (often 18:00-21:00 UTC; build-49 needed 9 tries): re-run the
+  failed job, which keeps the run number and so the release name. Only `xcode-27` and
+  `xcode-27-xlarge` have the iOS 27 SDK (`macos-26`/`macos-latest` stop at Xcode 26.6), and
+  `-xlarge` is billed per minute: ask the owner before using it.
 
 ## Gotchas already solved (don't undo)
 - **R.swift on Xcode 26+:** when the R.swift plugin and the app both use RswiftResources, Xcode
@@ -115,7 +121,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     visible), skin import (.manicskin/.deltaskin/.gammaskin/.playcase), PlayCase skins for
     GB/GBC/GBA/DS, Nimbus (3DS Pretendo installer), RetroAchievements, AirPlay.
   - Removing a Swift file: also remove it from `project.pbxproj` (every target's build phase).
-- Fast-forward audio, every core (branch `claude/ff-audio`, see Building):
+- Fast-forward audio, every core (builds 47 and 49):
   - No crackle (build-47): the speedup measures the game speed over time windows instead of
     single flushes, and starts each fast-forward at the target speed.
   - Normal pitch (build-49): resampling by the speed raised the pitch with it (2 octaves at 4x);
@@ -139,23 +145,21 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
 
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
-Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style).
-1. **Test build-49** (owner): fast-forward with sound on in a few games of each system: no
-   crackle, normal pitch. If good, merge `claude/ff-audio` into main and make build-49 the last
-   good build. If not, build-47 is the step before (crackle fix only).
-2. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
+fast-forward audio (build-49, tested).
+1. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure).
-3. **DS upscaling build:** done and tested on `claude/modest-galileo-eeyepu` (GLES 3.0 port of
+2. **DS upscaling build:** done and tested on `claude/modest-galileo-eeyepu` (GLES 3.0 port of
    melonDS's GL renderer, DS Resolution 1x-4x, shader twins at 2x-4x, faster 1x). Its own build:
    `[melonds-gl][build]` in a commit's first line (rebuilds the DS core with OpenGL ES, commits
    it, then builds the IPA). Its commits are mixed with the FPS counter's on that branch, so
    cherry-pick them onto main first.
-4. **FPS counter build** (Settings > Play > FPS Counter): done on that branch too; its own build.
-5. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
-6. Pokémon Omega Ruby compatibility on Azahar.
+3. **FPS counter build** (Settings > Play > FPS Counter): done on that branch too; its own build.
+4. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
+5. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
