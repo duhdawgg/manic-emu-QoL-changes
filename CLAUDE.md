@@ -27,6 +27,17 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `Cores/melondsds.libretro.framework`. `[melonds-gl]` turns the OpenGL ES renderer on.
   If the message has both `[melonds]` and `[build]`, the IPA build is started by the melonDS
   workflow after the new core is committed (so it never ships the old core).
+- Manual runs without side effects: `build-melonds.yml` with `commit` off builds and checks the
+  core (OpenGL ES builds: every GL import must be in the iOS SDK's ES 3.0 header) and uploads it
+  as an artifact only; `build-ipa.yml` with `publish` off compile-checks the app without making a
+  `build-N` release (so ipa-signer ignores it). Tags only count in a commit's **first line**.
+- Build number (CFBundleVersion) = 1000 + the IPA workflow's run number (checked after the
+  build). The app only unpacks its bundled `System.core` (shaders, keymaps, skins, default
+  configs) again when its version or build number goes up. SideStore's copy also gets version
+  2.0.N from ipa-signer (see Installing), which does the same; the build number covers IPAs
+  installed any other way (the IPA itself says 2.0.2). Exceptions: `Libretro/config/Azahar/
+  Azahar.opt` is only copied if missing (so the Azahar.opt key fix below reached fresh installs
+  only), and files the user added are never deleted.
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
@@ -44,6 +55,8 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   failed job, which keeps the run number and so the release name. Only `xcode-27` and
   `xcode-27-xlarge` have the iOS 27 SDK (`macos-26`/`macos-latest` stop at Xcode 26.6), and
   `-xlarge` is billed per minute: ask the owner before using it.
+- Out for testing, branch `claude/ds-upscaling` (= main + DS upscaling, below): the DS
+  upscaling build (`[melonds-gl][build]`: the DS core rebuilt with OpenGL ES, then the IPA).
 
 ## Gotchas already solved (don't undo)
 - **R.swift on Xcode 26+:** when the R.swift plugin and the app both use RswiftResources, Xcode
@@ -69,6 +82,20 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   asks. Known: `citra_shaders_accurate_mul` is `enabled` (what Azahar used before the key
   rename); upstream Manic meant `disabled`. Owner chose to leave it.
 
+- **melonDS DS OpenGL (iOS):** only core OpenGL ES 3.0 functions, no extension aliases (they're
+  null pointers on iOS). glsm needs `CORE` defined for GLES3 or it breaks other VAOs (black
+  screen). `glBindFragDataLocation` is declared in `glsym_private.h` (Apple clang rejects implicit
+  declarations; Linux GCC 13 only warns) with a no-op in `glsym_private.cpp`.
+- **melonDS DS + Manic's custom layout** (the only layout Manic uses): the OpenGL screen pass must
+  handle `ScreenLayout::Custom` (it drew nothing before). In OpenGL mode the max output for the
+  custom layout is 4096: RetroArch makes its framebuffer a power-of-two square of the max, and the
+  generic max (8198) meant 16384x16384, about 1.5 GB. The frontend framebuffer has no depth.
+- **melonDS DS save states in OpenGL mode:** the console only starts on the first frame, and
+  starting it resets it, so a state loaded earlier (Manic's reload-keeping-state, resuming at
+  2x+) is kept and loaded right after the start (`CoreState::_pendingSavestate`).
+- **Tests (Linux), DS:** `CoreSource/tests/gl/run.sh`: both GL builds (ES must match desktop
+  GL pixel for pixel), test ROMs, Manic's layouts and live changes, save states, software scaling.
+  Needs Mesa (EGL, llvmpipe) and arm-none-eabi-gcc. Run it after touching melonDS.
 - **Fast-forward audio (RetroArch fork):** `audio_fastforward_speedup` must stay on (Manic sets
   it in `PlayViewController`), or fast-forward overflows the output buffer and crackles. The
   speed is measured over time windows in `audio_driver_flush`; the audio is time-stretched in
@@ -121,6 +148,23 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     visible), skin import (.manicskin/.deltaskin/.gammaskin/.playcase), PlayCase skins for
     GB/GBC/GBA/DS, Nimbus (3DS Pretendo installer), RetroAchievements, AirPlay.
   - Removing a Swift file: also remove it from `project.pbxproj` (every target's build phase).
+- DS upscaling (branch `claude/ds-upscaling`, out for testing; the DS core in `Cores/` is the
+  OpenGL ES build from this branch's CI):
+  - DS OpenGL ES 3.0 port of melonDS's OpenGL renderer: output pixel-identical to desktop OpenGL
+    at 1x/2x/4x; iOS core verified in CI (arm64, OpenGLES.framework, 136 imports, all ES 3.0).
+  - DS Resolution option: 1x = software renderer (as now), 2x-4x = OpenGL at that scale. Scale
+    changes are live; switching renderers reloads the game keeping its state.
+  - Display shaders at DS 2x-4x: RetroArch runs its OpenGL video driver there, which only runs
+    GLSL, so the game's slang look is swapped for its GLSL twin (`Shader.glslEquivalent`: the 9
+    built-in looks ship in both kinds; RetroArch's downloaded GLSL pack mirrors the slang one).
+    Looks without a twin (saved custom tweaks) show no shader at 2x-4x and the layout uses device
+    pixels. The twin goes on after the renderer-switch reload (`setShaderAfterNextLoad`, applied at
+    the end of `loadGame` in the RetroArch fork). All 28 built-in GLSL passes compile as OpenGL ES
+    (`adaptive-sharpen-pass1.glsl`, used by Cartoon, had `##` token pasting, which ES lacks).
+  - DS 1x (software) speedup: Manic's device-pixel layout was scaled with a division per pixel
+    and fully cleared every frame; now a column table, row copies, and a clear only on layout
+    changes. About half the frame time at device resolution on the Linux test machine (16 ms
+    to 7.5 ms, emulation included); output verified identical.
 - Fast-forward audio, every core (builds 47 and 49):
   - No crackle (build-47): the speedup measures the game speed over time windows instead of
     single flushes, and starts each fast-forward at the target speed.
@@ -131,13 +175,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     choppy (short bits of a lot of audio), as in any emulator that does this.
 
 ## Findings that drive the next work
-- **DS upscaling:** done and tested on `claude/modest-galileo-eeyepu` (see Next steps); its
-  CLAUDE.md has the details. What it took: melonDS DS's iOS build disables OpenGL, and only the
-  GL renderer can upscale. The renderer targets desktop GL 3.1 (`#version 140`); iOS has GLES 3.0. Biggest
-  blocker: `glColorMaski` (26 uses, not in ES 3.0); a likely route is
-  `GL_EXT_shader_framebuffer_fetch` (Apple GPUs) to apply masks in the shader. Also needed:
-  `glMapBuffer` → `glMapBufferRange`, `glBindFragDataLocation` → layout qualifiers, and the
-  2D compositor shaders. The app also sends DeSmuME's resolution key for DS, which melonDS ignores.
+- **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so
+  quads with very different corner colors shade differently than on hardware. Its "Improved
+  Polygon Splitting" option fixes that but adds texture seams (upstream behavior), so it stays
+  off (users can turn it on per game). At 2x-4x the frontend framebuffer is 4096x4096 (device
+  pixels, either orientation); if fast-forward at 2x-4x is slow on the phone, a smaller output
+  is the first thing to try. Not yet tried on a device: 2x-4x frame pacing, AirPlay.
 - **3DS shaders:** disk shader cache (preloading) is already on by default. Background
   (async) shader compilation exists in Azahar's settings but isn't exposed through the
   libretro core: it needs an Azahar core rebuild (`Daiuno/azahar` fork exists).
@@ -147,17 +190,16 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
 fast-forward audio (build-49, tested).
-1. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+1. **Test the DS upscaling build** (owner): DS games at Resolution 2x-4x (in-game menu): sharper
+   3D, no glitches, smooth; changing the resolution while playing; a display shader at 2x-4x;
+   save and load states; 1x still as before. If good, merge `claude/ds-upscaling` into main.
+2. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure).
-2. **DS upscaling build:** done and tested on `claude/modest-galileo-eeyepu` (GLES 3.0 port of
-   melonDS's GL renderer, DS Resolution 1x-4x, shader twins at 2x-4x, faster 1x). Its own build:
-   `[melonds-gl][build]` in a commit's first line (rebuilds the DS core with OpenGL ES, commits
-   it, then builds the IPA). Its commits are mixed with the FPS counter's on that branch, so
-   cherry-pick them onto main first.
-3. **FPS counter build** (Settings > Play > FPS Counter): done on that branch too; its own build.
+3. **FPS counter build** (Settings > Play > FPS Counter): done on `claude/modest-galileo-eeyepu`
+   (commit e92838ec); cherry-pick onto main after the DS build is merged; its own build.
 4. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
 5. Pokémon Omega Ruby compatibility on Azahar.
 
