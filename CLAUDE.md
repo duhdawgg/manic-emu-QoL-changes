@@ -49,12 +49,27 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   below. IPA verified: exactly the Azahar, melonDS DS and mGBA frameworks (+ hidden Citra),
   byte-identical to `Cores/`. Tested on the owner's iPhone 17 Pro (iOS 27.2): Pokémon X (.cci)
   imports and plays; JIT works with Settings > System > JIT > Built-in Debugger and a remote
-  (RPPairing) pairing file from idevice_pair, with LocalDevVPN connected.
-- A build job cancelled with "The job was not acquired by Runner of type hosted" means GitHub's
-  `xcode-27` Macs were all busy (often 18:00-21:00 UTC; build-49 needed 9 tries): re-run the
-  failed job, which keeps the run number and so the release name. Only `xcode-27` and
-  `xcode-27-xlarge` have the iOS 27 SDK (`macos-26`/`macos-latest` stop at Xcode 26.6), and
-  `-xlarge` is billed per minute: ask the owner before using it.
+  (RPPairing) pairing file from idevice_pair, with LocalDevVPN connected (see "JIT on the phone").
+- Out for testing: **build-55** (commit c8171879 on `claude/ds-upscaling`, not on main yet) =
+  build-49 + DS upscaling (see "DS upscaling" under Done). It's the first IPA with a melonDS DS
+  core built by our CI: builds 40-49 shipped Manic's original melonDS DS binary. Compared with
+  that binary, ours has all 73 of its core options (+2 for OpenGL), the ARM64 JIT and the same
+  melonDS 0.9.5 save-state code; it links OpenGLES and no longer links IOKit/CoreFoundation (the
+  original imported nothing from them). IPA checked against build-49: only the app, Libretro, the
+  DS core, System.core (the GLSL fix) and Info.plist (build 1055) changed. Assets.car and
+  RealmSwift differ only in ordering (same entries; every stub calls the same function). The
+  SideStore copy (2.0.55) matches the release except the version numbers.
+- A build job cancelled with "The job was not acquired by Runner of type hosted" (with the notice
+  "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
+  times") means GitHub had no free Mac. Since early Nov 2026 this hits every macOS arm64 label
+  (macos-latest, macos-15, xcode-27), worst in the afternoon and evening UTC (GitHub community
+  discussion #211885; GitHub hasn't answered). Re-run the failed job (`rerun-failed-jobs`), which
+  keeps the run number and so the release name. Each try waits about 15 minutes, and GitHub allows
+  50 re-runs per run (after that, start a new run). build-49 needed 9 tries; build-55's DS core
+  needed 25 (16:00-22:15 UTC), then its IPA build got a Mac at once. Only `xcode-27` (and
+  `xcode-27-xlarge`) have the iOS 27 SDK (`macos-26`/`macos-latest` stop at Xcode 26.6). Larger
+  (`-xlarge`) runners are only for organizations on GitHub Team/Enterprise plans, so this
+  personal account can't use them.
 
 ## Gotchas already solved (don't undo)
 - **R.swift on Xcode 26+:** when the R.swift plugin and the app both use RswiftResources, Xcode
@@ -98,11 +113,40 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. It checks hourly for new
-`build-N` releases here and signs them, using a read-only token, so this repo can stay private.
+`build-N` releases here and signs them, using a read-only token, so this repo could be private
+(it is public as of Dec 2026, which also makes GitHub's standard runners free for it).
 Keep the release naming (`build-N`, one `.ipa` asset). The SideStore copy of build N gets version
 2.0.N (SideStore only offers updates when the version goes up; Manic reads the version as the
 number 20N when deciding to refresh System.core and to run migrations). ipa-signer also hosts the SideStore
-source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), since this repo is private.
+source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
+- ipa-signer's repack sets 2.0.N / build N in the app's and JITEnabler.appex's Info.plist, and
+  garbles one non-ASCII file name (HXPhotoPicker's sample music `天外来物`; our CI zip has no
+  UTF-8 flag). Harmless, and the same in every build so far.
+- SideStore sign-in (Apple has returned 503 since Nov 20 for SideStore 0.7.0 and older), what
+  worked for the owner: User Customizations: On-Device Anisette off, Reset adi.pb. Anisette
+  Servers: `mac-ani.jkcoxson.com`, auto-rotation off. Anisette Client Configuration: Client Info
+  `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`, User Agent
+  `akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0`, then Save Overrides (never Reset to Defaults: it
+  puts "macOS;" back). Also needed: the RemoteRP pairing file set as preferred in SideStore
+  (Lockdown gave "early eof") and a certificate activated under Certificate Management.
+
+## JIT on the phone (iPhone 17 Pro: A19 with TXM, iOS 27.2, free Apple ID)
+- Works (Pokémon X noticeably smoother on build 40): Settings > System > JIT > JIT Method:
+  Built-in Debugger > Import Pairing File with the RemoteRP file idevice_pair made
+  (`PairingFile_RemoteRP.plist`, in On My iPhone > SideStore; Manic says lockdown files fail).
+  Then LocalDevVPN on, Prepare JIT, Enable JIT on Launch.
+- Needs Wi-Fi (any network, no internet needed; another device's hotspot works), or the VPN
+  connected on cellular and then Airplane Mode; cellular alone fails. On TXM devices the
+  debugger stays attached for the whole game (`Dependencies/StikJIT/Resources/universal.js`,
+  driven by `StikJITHostCoordinator`), so the VPN has to stay up while playing.
+- No JIT without the VPN on iOS 27 (TrollStore is dead; StikDebug uses the same debugger + VPN
+  method). A tunnel inside Manic (a NEPacketTunnelProvider extension instead of LocalDevVPN) needs
+  the Network Extension entitlement, which free Apple IDs can't get: it would need the $99
+  account plus ipa-signer turning on NETWORK_EXTENSIONS for the app and extension IDs. The owner
+  hasn't committed to that; build it only if they do. Free workaround: a Shortcuts automation,
+  App "Manic EMU QoL" Is Opened > Set VPN: Connect LocalDevVPN.
+- The cores' JIT is switched per game at launch from JIT availability (`PlayViewController`):
+  `citra_use_cpu_jit` for 3DS (`Azahar.opt` ships `"disabled"`), `melonds_jit_enable` for DS.
 
 ## Done
 - Full source import; CI IPA build; project trimmed to the three core frameworks + Citra.
@@ -153,7 +197,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     If it can't allocate, it falls back to the old resampling. Shipped in build-49. At 4-5x it
     sounds choppy (short bits of a lot of audio), as in any emulator that does this.
 
-- Built and checked, **not shipped yet** (the shipped DS core is still the software-only one):
+- DS upscaling, in **build-55** (out for testing; not on main yet, it's on `claude/ds-upscaling`):
   - DS OpenGL ES 3.0 port of melonDS's OpenGL renderer: output pixel-identical to desktop OpenGL
     at 1x/2x/4x; iOS core verified in CI (arm64, OpenGLES.framework, 136 imports, all ES 3.0).
   - DS Resolution option: 1x = software renderer (as now), 2x-4x = OpenGL at that scale. Scale
@@ -169,6 +213,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     and fully cleared every frame; now a column table, row copies, and a clear only on layout
     changes. About half the frame time at device resolution on the Linux test machine (16 ms
     to 7.5 ms, emulation included); output verified identical.
+- Built and checked, **not shipped yet** (on this branch only, commit e92838ec):
   - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
     the top corner of the game screen, refreshed twice a second from RetroArch's frame count
     (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused.
@@ -197,11 +242,11 @@ fast-forward audio (build-49, tested).
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-2. **DS upscaling build** (done and tested, see "Built and checked" above): its own build with
-   `[melonds-gl][build]` in a commit's first line (rebuilds the DS core with OpenGL ES, commits
-   it, then builds the IPA). Its commits are mixed with the FPS counter's on this branch, so
-   cherry-pick them onto main on a new branch first (main already has the audio work).
-3. **FPS counter build** (Settings > Play > FPS Counter, done, see above): its own build.
+2. **DS upscaling build**: out for testing as build-55 (`claude/ds-upscaling` = main + the DS
+   commits + the CI's core commit c8171879). When the owner confirms it works, merge
+   `claude/ds-upscaling` into main and make build-55 the last good build.
+3. **FPS counter build** (Settings > Play > FPS Counter, done, see above): its own build, after
+   the DS merge (cherry-pick e92838ec onto main on a new branch).
 4. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
 5. Pokémon Omega Ruby compatibility on Azahar.
 
