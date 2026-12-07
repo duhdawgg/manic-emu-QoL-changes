@@ -221,10 +221,19 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     and fully cleared every frame; now a column table, row copies, and a clear only on layout
     changes. About half the frame time at device resolution on the Linux test machine (16 ms
     to 7.5 ms, emulation included); output verified identical.
-- Built and checked, **not shipped yet** (only on `claude/modest-galileo-eeyepu`, commit e92838ec):
+- Building, **not shipped yet** (branch `claude/fps-counter`, commit 824c2f5a = main 7a5e4cad +
+  the FPS counter files of e92838ec + the game-menu switch; build 64):
   - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
     the top corner of the game screen, refreshed twice a second from RetroArch's frame count
-    (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused.
+    (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused,
+    and the half second in which the game resumes isn't shown (partly paused time).
+  - Same switch in the game menu (`GameOption.fpsCounter`, the enum's last case, next to Hide
+    Controls; game menu only, not the library's): shows/hides the counter at once and closes the
+    menu. Can be a game shortcut like any menu item. The Settings switch follows it.
+  - It counts frames the emulator outputs (60 = full speed), not a game's own rate: a 3DS game
+    drawing at 30 still shows 60. A game-rate readout would need Azahar changes (core rebuild).
+- Done, **not built yet** (branch `claude/fsr-on-hold`, commit 87bc98cb, from main 7a5e4cad; its
+  own build after the FPS counter's): FSR 1 look, see Findings, "DLSS / FSR".
 
 ## Findings that drive the next work
 - **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so
@@ -258,9 +267,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   and `Shader.glslEquivalent` doesn't map that, so edge-smoothing looks (FSR, xBRZ, ScaleFX...)
   show no shader at DS 2x-4x. FSR gains most on 3DS (1x-2x + FSR instead of 3x-4x); DS 4x leaves
   little to upscale; GB/GBA pixel art isn't what FSR is for.
-  **On hold: the owner said (Dec 7) not to build FSR unless they bring it up again.** The started
-  work (an FSR look in both kinds plus a Linux test, never built, not wired into the app) is saved
-  on branch `claude/fsr-on-hold`; its `CoreSource/tests/fsr/README.md` says what's left. Learned:
+  **Done on branch `claude/fsr-on-hold` (owner picked it up again Dec 7), not built yet:** an
+  "FSR" built-in look (slang + GLSL twin); with it the DS/3DS screens are laid out at the game's
+  render size (`PlayViewController.upscalerLayoutScale`) and again on Resolution changes, and
+  `Shader.glslEquivalent` handles the edge-smoothing folders. Linux test
+  `CoreSource/tests/fsr/run.sh`: all checks pass; details in that branch's
+  `CoreSource/tests/fsr/README.md`. Learned:
   RetroArch's OpenGL driver keeps pictures in power-of-two textures, so an FSR pass must read
   texels clamped to the picture (InputSize), not the texture; EASU's 12-tap pattern changes where
   a pixel centre lands exactly on a texel (every 3rd pixel at 3x), so its position must be worked
@@ -272,21 +284,20 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026).
-1. **FPS counter build** (Settings > Play > FPS Counter, done, see above): started Dec 7 as
-   build 59 on branch `claude/fps-counter` (main 7a5e4cad + the FPS counter files of e92838ec).
-   Needed to measure a 120 Hz option.
-2. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+1. **FPS counter build** (see Done): build 64 on `claude/fps-counter` (build 59 was cancelled
+   before it got a Mac, so the owner's game-menu switch could go in). Needed to measure FSR and a
+   120 Hz option.
+2. **FSR build** (see Findings, "DLSS / FSR"): after the FPS build is tested; ask the owner first.
+   Rebase `claude/fsr-on-hold` onto main once the FPS build is merged.
+3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-3. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-4. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
-5. Pokémon Omega Ruby compatibility on Azahar.
-
-On hold until the owner brings it up again: FSR 1 upscaling (branch `claude/fsr-on-hold`; see
-Findings, "DLSS / FSR").
+4. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+5. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
+6. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
