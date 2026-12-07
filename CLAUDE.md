@@ -110,6 +110,11 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - **Tests (Linux), DS:** `CoreSource/tests/gl/run.sh`: both GL builds (ES must match desktop
   GL pixel for pixel), test ROMs, Manic's layouts and live changes, save states, software scaling.
   Needs Mesa (EGL, llvmpipe) and arm-none-eabi-gcc. Run it after touching melonDS.
+- **Tests (Linux), FSR look:** `CoreSource/tests/fsr/run.sh`: both kinds of the look compile
+  (GLSL ES 3.00, SPIR-V) and match a numpy reference pass by pass, through RetroArch's OpenGL
+  path (power-of-two textures, software and OpenGL-core frames) and the slang path; the twins
+  must give identical pictures. Needs Mesa (EGL, llvmpipe) and glslang-tools. Run it after
+  touching the look (edit `gen/core_*.glsl`, then `gen/gen.py`; see its README).
 - **Fast-forward audio (RetroArch fork):** `audio_fastforward_speedup` must stay on (Manic sets
   it in `PlayViewController`), or fast-forward overflows the output buffer and crackles. The
   speed is measured over time windows in `audio_driver_flush`; the audio is time-stretched in
@@ -225,6 +230,14 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
     the top corner of the game screen, refreshed twice a second from RetroArch's frame count
     (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused.
+- Done, **not built yet** (only on `claude/fsr-on-hold`; its own build, after the FPS counter's):
+  - FSR 1 look ("FSR" in the built-in looks, slang + GLSL twin; `CoreSource/tests/fsr/README.md`).
+    With it, `updateDualScreenViews` lays the DS/3DS screens out at the game's render size
+    (`upscalerLayoutScale`: the biggest screen exact, no screen under the console's own
+    resolution, 3DS frame at least 400x480, at most device pixels) and again when the
+    Resolution changes, so FSR does the whole upscale. `Shader.isUpscaler` also covers
+    RetroArch's FSR presets and saved tweaks; `Shader.glslEquivalent` now maps the FSR look and
+    the downloaded pack's `edge-smoothing/*` looks for DS 2x-4x. AirPlay keeps 1.25 px/pt.
 
 ## Findings that drive the next work
 - **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so
@@ -257,7 +270,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   slang's `edge-smoothing/*` folders at its top level (47 of those 93 slang presets exist there)
   and `Shader.glslEquivalent` doesn't map that, so edge-smoothing looks (FSR, xBRZ, ScaleFX...)
   show no shader at DS 2x-4x. FSR gains most on 3DS (1x-2x + FSR instead of 3x-4x); DS 4x leaves
-  little to upscale; GB/GBA pixel art isn't what FSR is for.
+  little to upscale; GB/GBA pixel art isn't what FSR is for. Both catches are handled on
+  `claude/fsr-on-hold` (see Done).
 
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
@@ -265,8 +279,8 @@ Controllers / System / Library / App in `SettingsListView.SectionIndex`, same ar
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026).
 1. **FPS counter build** (Settings > Play > FPS Counter, done, see above): its own build
    (cherry-pick e92838ec onto main on a new branch). Needed to measure FSR and 120 Hz.
-2. **FSR 1 upscaling** (owner asked for "DLSS or FSR"; see Findings): an FSR look whose frame is
-   sized to the game's render size, plus the GLSL mapping for edge-smoothing looks. Its own build.
+2. **FSR 1 upscaling** (owner asked for "DLSS or FSR"; see Findings): done on `claude/fsr-on-hold`
+   (see Done). Its own build after the FPS counter build; check its frame rate with the counter.
 3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
