@@ -258,24 +258,33 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   and `Shader.glslEquivalent` doesn't map that, so edge-smoothing looks (FSR, xBRZ, ScaleFX...)
   show no shader at DS 2x-4x. FSR gains most on 3DS (1x-2x + FSR instead of 3x-4x); DS 4x leaves
   little to upscale; GB/GBA pixel art isn't what FSR is for.
+  **On hold: the owner said (Dec 7) not to build FSR unless they bring it up again.** Learned from
+  a started attempt (not kept): RetroArch's OpenGL driver keeps pictures in power-of-two textures,
+  so an FSR pass must read texels clamped to the picture (InputSize), not the texture; EASU's
+  12-tap pattern changes where a pixel centre lands exactly on a texel (every 3rd pixel at 3x), so
+  its position must be worked out exactly (whole numbers), not from the interpolated texture
+  coordinate (a Linux test showed differences of up to 109 of 255 levels at 3x otherwise); a
+  scale on a preset's last pass makes RetroArch add a copy pass (gl2 and Vulkan), so leave that
+  pass unscaled.
 
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026).
-1. **FPS counter build** (Settings > Play > FPS Counter, done, see above): its own build
-   (cherry-pick e92838ec onto main on a new branch). Needed to measure FSR and 120 Hz.
-2. **FSR 1 upscaling** (owner asked for "DLSS or FSR"; see Findings): an FSR look whose frame is
-   sized to the game's render size, plus the GLSL mapping for edge-smoothing looks. Its own build.
-3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+1. **FPS counter build** (Settings > Play > FPS Counter, done, see above): started Dec 7 as
+   build 59 on branch `claude/fps-counter` (main 7a5e4cad + the FPS counter files of e92838ec).
+   Needed to measure a 120 Hz option.
+2. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-4. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-5. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
-6. Pokémon Omega Ruby compatibility on Azahar.
+3. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+4. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
+5. Pokémon Omega Ruby compatibility on Azahar.
+
+On hold until the owner brings it up again: FSR 1 upscaling (see Findings, "DLSS / FSR").
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
