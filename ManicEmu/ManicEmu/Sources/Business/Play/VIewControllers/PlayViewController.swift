@@ -137,6 +137,8 @@ class PlayViewController: GameViewController {
     ///FPS counter (Settings > Play > FPS Counter): label in the top corner, refreshed twice a second.
     private var fpsLabel: UILabel? = nil
     private var fpsTimer: Timer? = nil
+    ///Whether the game was paused at the counter's previous tick (its next reading is partly paused time).
+    private var fpsPausedAtLastTick = true
     
     private var aiplayScaledDimensions: CGSize = .zero
     /// iOS 27 external-display registration. Held as Any because the type is iOS 27 only.
@@ -2600,12 +2602,16 @@ extension PlayViewController {
             view.bringSubviewToFront(fpsLabel)
         }
         if fpsTimer == nil {
+            fpsPausedAtLastTick = true //the first interval may start while the menu is still open
             fpsTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
                 guard let self, let label = self.fpsLabel else { return }
-                //Measure every tick (so a pause doesn't drag the next reading down), but while
-                //paused nothing runs: keep showing the last rate.
+                //Measure every tick, but show only readings of intervals the game ran all the
+                //way through: while paused (game menu) nothing runs, and the interval in which
+                //it resumed is partly paused time. Meanwhile the last rate stays up.
                 let fps = LibretroCore.sharedInstance().framesPerSecond()
-                guard !self.isPaused else { return }
+                let paused = self.isPaused
+                defer { self.fpsPausedAtLastTick = paused }
+                guard !paused, !self.fpsPausedAtLastTick else { return }
                 label.text = fps < 0 ? "-- FPS" : String(format: "%.0f FPS", fps)
             }
         }

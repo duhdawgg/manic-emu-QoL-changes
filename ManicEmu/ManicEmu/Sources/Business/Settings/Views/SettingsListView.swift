@@ -34,6 +34,7 @@ class SettingsListView: BaseView {
     private var membershipNotification: Any? = nil
     private var iCloudDriveSyncChangeNotification: Any? = nil
     private var iCloudEnableChangeNotification: Any? = nil
+    private var fpsCounterChangeNotification: Any? = nil
     
     var didTapDetailView: ((UIView)->Void)? = nil
     
@@ -128,6 +129,12 @@ class SettingsListView: BaseView {
         iCloudEnableChangeNotification = NotificationCenter.default.addObserver(forName: R.NotificationName.iCloudEnableChange, object: nil, queue: .main) { [weak self] _ in
             self?.reloadCell(for: .init(type: .iCloud))
         }
+        
+        //FPS Counter switched in the game menu: show the new state here too
+        fpsCounterChangeNotification = NotificationCenter.default.addObserver(forName: R.NotificationName.FPSCounterChange, object: nil, queue: .main) { [weak self] notification in
+            guard let self, (notification.object as? SettingsListView) !== self else { return } //not when switched here
+            self.reloadCell(for: .init(type: .fpsCounter))
+        }
     }
     
     @MainActor required init?(coder: NSCoder) {
@@ -143,6 +150,9 @@ class SettingsListView: BaseView {
         }
         if let iCloudEnableChangeNotification {
             NotificationCenter.default.removeObserver(iCloudEnableChangeNotification)
+        }
+        if let fpsCounterChangeNotification {
+            NotificationCenter.default.removeObserver(fpsCounterChangeNotification)
         }
     }
     
@@ -398,7 +408,7 @@ class SettingsListView: BaseView {
                         case .fpsCounter:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.fpsCounter.rawValue, value: value)
-                            NotificationCenter.default.post(name: R.NotificationName.FPSCounterChange, object: nil)
+                            NotificationCenter.default.post(name: R.NotificationName.FPSCounterChange, object: self)
                             
                         case .coverScraping:
                             if isWindowHasEnoughSpaceforIpadMultiColumnLayout {

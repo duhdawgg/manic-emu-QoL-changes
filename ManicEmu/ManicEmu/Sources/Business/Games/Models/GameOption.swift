@@ -86,7 +86,8 @@ enum GameOption: Int, CaseIterable {
          ndsLidToggle,
          editLink,
          skinButtonBinding,
-         bitbop
+         bitbop,
+         fpsCounter //QoL build: shows/hides the FPS counter (same switch as Settings > Play > FPS Counter)
         
     //When adding a new option, make sure to add it at the end; otherwise, it might affect the existing Prefference configurations
     
@@ -238,6 +239,8 @@ enum GameOption: Int, CaseIterable {
                 .symbolImage(R.image.keyboard_iconSymbols())
         case .bitbop:
                 .symbolImage(R.image.bitbop_iconSymbols(), colors: [R.Color.Main])
+        case .fpsCounter:
+                .symbolImage(R.image.show_iconSymbols())
         }
     }
     
@@ -397,6 +400,8 @@ enum GameOption: Int, CaseIterable {
             R.string.localizable.skinButtonBinding()
         case .bitbop:
             R.string.localizable.listenWithBitBop()
+        case .fpsCounter:
+            "FPS Counter"
         }
     }
     
@@ -553,6 +558,7 @@ enum GameOption: Int, CaseIterable {
             .consoleHome,
             .amiibo,
             .hideControls,
+            .fpsCounter,
             .simBlowing,
             .palette,
             .swapDisk,
@@ -924,6 +930,10 @@ enum GameOption: Int, CaseIterable {
                 return .chevron(firstGameValue ? R.string.localizable.on() : R.string.localizable.off())
             }
             
+        case .fpsCounter:
+            //One setting for all games (Settings > Play > FPS Counter)
+            return .switch((Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off)
+            
         case .deadZone:
             if let deadZoneValue = Settings.defalut.getExtraDouble(key: ExtraKey.deadZone.rawValue) {
                 return .chevron("\(deadZoneValue.roundedString(scale: 2, minFraction: 2, maxFraction: 2))")
@@ -1052,6 +1062,7 @@ enum GameOption: Int, CaseIterable {
                 .quit,
                 .ndsLidToggle,
                 .pspJitType,
+                .fpsCounter,
             ]
         case .gameInfo:
             return disableOptionsForScene(.common) + [.rename, .genHomeMenu, .coverScraping]
@@ -1367,6 +1378,11 @@ enum GameOption: Int, CaseIterable {
         
         if game.gameType != .flash {
             allOptions.remove(.skinButtonBinding)
+        }
+        
+        if !game.isLibretroType {
+            //The FPS counter reads RetroArch's frame count
+            allOptions.remove(.fpsCounter)
         }
         
         allOptions.subtract(disableOptionsForScene(scene))
