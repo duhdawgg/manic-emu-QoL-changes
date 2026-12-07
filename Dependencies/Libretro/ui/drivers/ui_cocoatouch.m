@@ -1380,6 +1380,23 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     shaderAfterNextLoad = path;
 }
 
+- (double)framesPerSecond {
+    // RetroArch counts every frame the core hands to the video driver (frame_count), so the
+    // difference between two calls over the time between them is the game's frame rate,
+    // including fast-forward. Called on the main thread, like the runloop that counts.
+    static retro_time_t lastTime = 0;
+    static uint64_t lastCount = 0;
+    video_driver_state_t *video_st = video_state_get_ptr();
+    retro_time_t now = cpu_features_get_time_usec();
+    uint64_t count = video_st ? video_st->frame_count : 0;
+    double fps = -1;
+    if (lastTime > 0 && now > lastTime && count >= lastCount)
+        fps = (double)(count - lastCount) * 1000000.0 / (double)(now - lastTime);
+    lastTime = now;
+    lastCount = count; // also resyncs after the counter restarts (game reloaded)
+    return fps;
+}
+
 - (BOOL)loadGame:(NSString *_Nonnull)gamePath corePath:(NSString *_Nonnull)corePath completion:(void(^ _Nullable)(NSDictionary *_Nullable))completion {
     settings_t *settings = config_get_ptr();
     settings->bools.video_font_enable = false;//禁用通知

@@ -134,6 +134,9 @@ class PlayViewController: GameViewController {
     ///DS (melonDS DS): the renderer the running core was started with ("software" or "opengl").
     ///Changing the resolution within it is live; switching renderers needs a reload.
     private var dsRenderMode: String? = nil
+    ///FPS counter (Settings > Play > FPS Counter): label in the top corner, refreshed twice a second.
+    private var fpsLabel: UILabel? = nil
+    private var fpsTimer: Timer? = nil
     
     private var aiplayScaledDimensions: CGSize = .zero
     /// iOS 27 external-display registration. Held as Any because the type is iOS 27 only.
@@ -333,6 +336,7 @@ class PlayViewController: GameViewController {
         gameUpdateToken = nil
         cheatCodeUpdateToken = nil
         settingsUpdateToken = nil
+        fpsTimer?.invalidate()
         notificationTokens.forEach { NotificationCenter.default.removeObserver($0) }
     }
     
@@ -423,6 +427,9 @@ class PlayViewController: GameViewController {
     
     private func setupNotifications() {
         let center = NotificationCenter.default
+        notificationTokens.append(center.addObserver(forName: R.NotificationName.FPSCounterChange, object: nil, queue: .main) { [weak self] _ in
+            self?.updateFPSCounter()
+        })
         notificationTokens.append(center.addObserver(forName: .externalGameControllerDidConnect, object: nil, queue: .main) { [weak self] notification in
             //手柄连接
             self?.updateExternalGameController()
@@ -2553,6 +2560,54 @@ extension PlayViewController {
         
         if controllerView.isIncludeSwitch {
             controllerView.updateSwitchState(skinSwitchBindDatas)
+        }
+        //FPS counter: on top of the (possibly new) skin
+        updateFPSCounter()
+    }
+    
+    ///Shows or hides the FPS counter (Settings > Play > FPS Counter): the game's frames per
+    ///second, counted by RetroArch (so fast-forward shows its real rate), in the top corner.
+    private func updateFPSCounter() {
+        let enabled = manicGame.isLibretroType && (Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false)
+        guard enabled else {
+            fpsTimer?.invalidate()
+            fpsTimer = nil
+            fpsLabel?.removeFromSuperview()
+            fpsLabel = nil
+            return
+        }
+        if fpsLabel == nil {
+            let label = UILabel()
+            label.font = UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+            label.textColor = .white
+            label.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+            label.textAlignment = .center
+            label.layer.cornerRadius = 6
+            label.layer.masksToBounds = true
+            label.isUserInteractionEnabled = false
+            label.text = "-- FPS"
+            view.addSubview(label)
+            label.snp.makeConstraints { make in
+                make.top.equalTo(view.safeAreaLayoutGuide).offset(4)
+                make.leading.equalTo(view.safeAreaLayoutGuide).offset(8)
+                make.height.equalTo(20)
+                make.width.greaterThanOrEqualTo(64)
+            }
+            fpsLabel = label
+            _ = LibretroCore.sharedInstance().framesPerSecond() //start a fresh measurement
+        }
+        if let fpsLabel {
+            view.bringSubviewToFront(fpsLabel)
+        }
+        if fpsTimer == nil {
+            fpsTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+                guard let self, let label = self.fpsLabel else { return }
+                //Measure every tick (so a pause doesn't drag the next reading down), but while
+                //paused nothing runs: keep showing the last rate.
+                let fps = LibretroCore.sharedInstance().framesPerSecond()
+                guard !self.isPaused else { return }
+                label.text = fps < 0 ? "-- FPS" : String(format: "%.0f FPS", fps)
+            }
         }
     }
     

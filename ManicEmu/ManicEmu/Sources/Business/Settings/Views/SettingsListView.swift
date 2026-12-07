@@ -62,6 +62,7 @@ class SettingsListView: BaseView {
             case .play:
                 datas[section] = [.init(type: .quickGame),
                                   .init(type: .autoSaveState),
+                                  .init(type: .fpsCounter),
                                   .init(type: .globalCoreSwitch)]
             case .lookAndSound:
                 datas[section] = [.init(type: .appearance),
@@ -393,6 +394,11 @@ class SettingsListView: BaseView {
                         case .skinSound:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.skinSoundEffects.rawValue, value: value)
+                            
+                        case .fpsCounter:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.fpsCounter.rawValue, value: value)
+                            NotificationCenter.default.post(name: R.NotificationName.FPSCounterChange, object: nil)
                             
                         case .coverScraping:
                             if isWindowHasEnoughSpaceforIpadMultiColumnLayout {

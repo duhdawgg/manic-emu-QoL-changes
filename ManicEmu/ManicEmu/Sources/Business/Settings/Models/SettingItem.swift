@@ -33,7 +33,8 @@ struct SettingItem {
              userAgreement,
              privacyPolicy,
              coverScraping,
-             resetTips
+             resetTips,
+             fpsCounter
     }
     
     var type: ItemType
@@ -90,6 +91,8 @@ struct SettingItem {
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.rumble.rawValue) ?? false) ? .on : .off))
         case .skinSound:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.skinSoundEffects.rawValue) ?? true) ? .on : .off))
+        case .fpsCounter:
+            return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off))
         default:
             return nil
         }
@@ -104,6 +107,7 @@ struct SettingItem {
                 .respectSilentMode,
                 .rumble,
                 .skinSound,
+                .fpsCounter,
                 .appearance:
             return nil
             
@@ -132,7 +136,7 @@ struct SettingItem {
             [R.Color.Indigo]
         case .quickGame, .iCloud, .clearCache:
             [R.Color.Yellow]
-        case .fullScreenWhenConnectController, .jit, .language:
+        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter:
             [R.Color.Cyan]
         case .bios, .shaders, .userAgreement:
             [R.Color.Magenta]
@@ -191,6 +195,8 @@ struct SettingItem {
             ASIcon.symbolImage(R.image.cover_iconSymbols(), colors: iconColors)
         case .resetTips:
             ASIcon.symbol(.textBubble, colors: iconColors)
+        case .fpsCounter:
+            ASIcon.symbolImage(R.image.show_iconSymbols(), colors: iconColors)
         }
     }
     
@@ -244,6 +250,8 @@ struct SettingItem {
             R.string.localizable.coverScraping()
         case .resetTips:
             R.string.localizable.resetTips()
+        case .fpsCounter:
+            "FPS Counter"
         }
     }
     
@@ -288,6 +296,8 @@ struct SettingItem {
 #endif
         } else if type == .resetTips {
             return R.string.localizable.resetTipsDesc()
+        } else if type == .fpsCounter {
+            return "Shows how many frames per second the game runs at, in the top corner while playing."
         }
         return nil
     }
