@@ -1,16 +1,16 @@
-# FSR 1 look: unfinished, on hold
+# FSR 1 look
 
-The owner put this on hold on Dec 7 2026: don't continue unless they bring it up again. It has
-never been built and is not wired into the app. This branch (`claude/fsr-on-hold`) starts from
-main at 7a5e4cad (build-55).
+AMD FidelityFX Super Resolution 1 as a Manic look: EASU upscales the game picture to the screen,
+then RCAS sharpens it. It shows up as "FSR" in the look list, with the built-in looks.
 
-Don't ship these files as they are. Built-in looks are found by scanning
-`System.core/Libretro/shaders/default/slang`, so the look would show up as "FSR" in the look list
-without the app changes below, and the game screen would get a frame of the wrong size.
+Status (Dec 7 2026): done on branch `claude/fsr-on-hold` (from main at 7a5e4cad, build-55); the
+owner picked FSR up again after putting it on hold. Not built yet: it gets its own build after
+the FPS counter build. No Swift compiler here, so the app code was checked by reading and with a
+Swift parser (tree-sitter), not compiled.
 
-## What's here
-- The look: `System.core/Libretro/shaders/default/slang/upscale/FSR.slangp` and its GLSL twin
-  `glsl/upscale/FSR.glslp` (DS 2x-4x runs RetroArch's OpenGL driver, which only runs GLSL).
+## The look
+- `System.core/Libretro/shaders/default/slang/upscale/FSR.slangp` and its GLSL twin
+  `glsl/upscale/FSR.glslp`. DS at 2x-4x runs RetroArch's OpenGL driver, which only runs GLSL.
   - Two passes: EASU upscales to the viewport, then RCAS sharpens and draws straight into the
     viewport. A scale on the last pass would make RetroArch add a copy pass (gl2 and Vulkan).
   - The math is AMD's (`ffx_fsr1.h`, 32-bit path), with exact division in place of AMD's fast
@@ -20,65 +20,68 @@ without the app changes below, and the game screen would get a frame of the wron
   - EASU works out each pixel's position with whole numbers. Its 12-tap pattern changes where a
     pixel centre lands exactly on a texel (every 3rd pixel at 3x). Rounding the interpolated
     texture coordinate put some of those pixels on the other side, which showed at edges.
-  - Sharpening parameter `FSR_SHARPENING` (0 = sharpest, default 0.2).
-- `gen/`: writes both kinds of the look from `core_easu.glsl` / `core_rcas.glsl`, so the twins
-  stay identical (`python3 gen/gen.py System.core/Libretro/shaders/default`).
-- `ref.py`: numpy float32 reference of the same math.
-- `fsr_gl.c`: Linux test harness (Mesa EGL, surfaceless). It has four modes:
-  - `gl`: RetroArch's OpenGL path. GLSL ES 3.00 with RetroArch's defines, power-of-two textures
-    with a pad color, frames from software or OpenGL cores, last pass at a viewport offset.
-  - `vk`: the slang twins, turned into GLSL ES.
-  - `amd`: AMD's original FSR 1 code on desktop OpenGL 4.5.
-  - `amd-exact`: the same AMD code with its fast approximations swapped for exact math.
+  - Sharpening parameter `FSR_SHARPENING` (0 = sharpest, default 0.2), adjustable like any
+    look's parameters.
 
-  `FSR_DUMP_EASU=<file.ppm>` also writes the picture before sharpening.
-- `check.py`: compiles every stage with glslangValidator (GLSL ES 3.00; slang to SPIR-V). Then it
-  runs 8 size cases in 6 modes and compares the results with `ref.py`.
+## The app side
+- `PlayViewController.updateDualScreenViews`: with an FSR look, the core draws the DS/3DS
+  screens at the game's own render size, so FSR does the whole upscale (other looks get 1.25
+  pixels per point; without a look the screens get the device's pixels). `upscalerLayoutScale`:
+  - The biggest screen on show gets exactly the render size: DS 192 rows × Resolution, 3DS 240
+    rows × Resolution (both screens of each console have the same height, so swapping screens
+    doesn't matter).
+  - A smaller second screen never goes below the console's own resolution (DS portrait default
+    skin at 1x: the bottom screen is 1:1 and the top one is drawn 1.22x before FSR). The DS
+    software renderer scales by dropping or repeating pixels, so less would lose rows.
+  - Never more than the device's pixels.
+  - 3DS: Azahar draws a custom layout into a frame of at least 400x480 and would put a smaller
+    one out of shape, so only the short side grows (3DS landscape at 1x: rows are drawn 2x
+    before FSR; at 2x it's exact). The frame fills the game view whatever its proportions, which
+    is also why the "fix 3DS Scale" landscape hack (left out for FSR) works.
+  - Laid out again when the Resolution changes (3DS, and DS within the OpenGL renderer).
+  - Default skins on an iPhone 17 Pro (worked out, not seen): DS landscape is 1:1 at 1x-3x, DS
+    portrait 1:1 for the top screen at 2x-4x, 3DS portrait within 3% of 1:1 at 1x-2x. At 3DS
+    3x-4x and DS 4x landscape the render is already about the device's pixels, so FSR mostly
+    just sharpens.
+  - Not done: AirPlay keeps the other looks' 1.25 pixels per point.
+- `Shader.isUpscaler`: the built-in FSR look (either kind), RetroArch's FSR presets (slang
+  `edge-smoothing/fsr/`, GLSL `fsr/`), and saved tweaks of them (followed through `#reference`).
+- `Shader.glslEquivalent`: maps the built-in FSR look to its GLSL twin, and the downloaded slang
+  pack's `edge-smoothing/X` looks to the GLSL pack's `X` (that pack keeps those folders at its top
+  level), so they work at DS 2x-4x too where a GLSL version exists.
+- GB/GBC/GBA: the look works as is (one screen, and RetroArch already hands it the game's own
+  picture), but pixel art isn't what FSR is made for.
 
-## Running the tests (no run.sh yet)
-Needs Mesa (EGL, llvmpipe), libegl-dev, libgles-dev, glslang-tools, gcc, python3 and numpy.
-AMD's headers are MIT and identical to the copies in RetroArch's shader pack:
+## Tests (Linux)
+`CoreSource/tests/fsr/run.sh [workdir]` (default `/tmp/fsr-test`). Needs Mesa (EGL, llvmpipe),
+libegl-dev, libgles-dev, glslang-tools, gcc, python3 + numpy, curl. It fetches AMD's FSR 1
+headers (MIT, SHA-256 checked), builds the harness and runs `check.py`:
+- Compiles every stage with glslangValidator: the GLSL twin as GLSL ES 3.00 the way RetroArch's
+  OpenGL driver hands it over, the slang twin to SPIR-V. Checks the FSR functions are the same
+  text in both, and the presets.
+- Runs the look on test pictures in 9 size cases (DS and 3DS screens at 1.25x-4.7x, uneven
+  scales, same size) in 6 modes with `fsr_gl.c` (Mesa EGL, surfaceless):
+  - `gl sw` / `gl hw`: RetroArch's OpenGL path (power-of-two textures with a pad color, frames
+    from software cores and from OpenGL cores, last pass at a viewport offset).
+  - `vk`: the slang twin, turned into GLSL ES.
+  - `amd`: AMD's original FSR 1 code (desktop OpenGL 4.5); `amd-exact`: the same with its fast
+    approximations swapped for exact math.
+- Compares each pass with `ref.py` (numpy float32): EASU with the reference upscale of the same
+  input, RCAS with the reference sharpening of that pass's own input. EASU is very sensitive to
+  rounding by design (the float32 and float64 references differ at hundreds of pixels), so it must
+  stay within those two references ±1 level in all but 1 pixel in 2000.
+- Fails if the textures' spare texels ever reach the picture, or if the two twins differ.
 
-    curl -O https://raw.githubusercontent.com/GPUOpen-Effects/FidelityFX-FSR/master/ffx-fsr/ffx_a.h
-    curl -O https://raw.githubusercontent.com/GPUOpen-Effects/FidelityFX-FSR/master/ffx-fsr/ffx_fsr1.h
-    # sha256 ffx_a.h    f60e2722fcd13989523b9164d776ab382b3692791767f3bf8bb19967f763f3fb
-    # sha256 ffx_fsr1.h 93c3922362ea7fc99cbcc698ca30c98de4f8c246d1fbb0b09e015ddef38ce3a5
-    gcc -O2 -Wall fsr_gl.c -o $W/fsr_gl -lEGL -lGLESv2 -lm
-    python3 check.py $W <repo>/System.core/Libretro/shaders/default <dir with the two headers>
+`gen/gen.py` writes both kinds of the look from `gen/core_easu.glsl` and `gen/core_rcas.glsl`
+(`python3 gen/gen.py System.core/Libretro/shaders/default`), so the twins stay identical.
+`FSR_DUMP_EASU=<file.ppm>` makes `fsr_gl` also write the picture before sharpening.
 
-## Last results
-The saved shader files compile: GLSL ES 3.00 for the GLSL twin, SPIR-V for the slang twin
-(glslangValidator, checked when this branch was saved).
-
-The numbers below are from one run of `check.py` before the whole-number positions went in.
-Nothing has been run since:
-- The pad color never reached the picture.
-- At scales that aren't whole numbers (1.25x to 4.7x), the look matched the reference at a PSNR
-  of about 59-63 dB. Frames from software cores and from OpenGL cores did equally well.
-  - Most of the difference is RCAS amplifying the ±1 rounding of the 8-bit picture between the
-    passes, by up to 4x at full sharpness.
-  - EASU alone, at 2.4x, was off by more than 1 level in 70 of 283,054 pixels. AMD's own code
-    made exact was off in 50, in the same parts of the test picture.
-- At exactly 3x, the look was off by up to 109 levels, or 136 for OpenGL-core frames. That is
-  the rounding problem the whole-number positions fix.
-- AMD's original code (fast approximations) matched the reference at a PSNR of 41-43 dB.
-- `check.py`'s pass limits are too strict as written. They compare the whole chain to ±1, so they
-  fail on the amplified rounding.
-
-## To do if it's picked up again
-1. Tests:
-   - Compare stage by stage: EASU against the reference, then RCAS run in numpy on the GPU's own
-     EASU picture.
-   - Re-run, add a `run.sh`, then list the test in CLAUDE.md.
-2. App, `PlayViewController.updateDualScreenViews`: when the look is FSR, size the frame to the
-   game's render size.
-   - Pixels per point = render width / the screen's width in points, at most the screen's scale.
-     DS render width: 256 × the resolution. 3DS: 400 × `citra_resolution_factor`.
-   - 3DS: keep the frame at least 400x480 (Azahar's smallest custom layout) and leave out the
-     1.75 landscape fix.
-   - Lay out again when the resolution changes.
-3. `Shader.glslEquivalent`:
-   - Map `default/slang/upscale/FSR.slangp` to `default/glsl/upscale/FSR.glslp`.
-   - Optionally map `retroarch/slang/edge-smoothing/X` to `retroarch/glsl/X` (the downloaded GLSL
-     pack keeps those folders at its top level).
-4. Its own build. Check the frame rate with the FPS counter.
+## Last results (Dec 7 2026): all checks pass
+- Every stage compiles; the twins' FSR functions are identical (EASU 128 lines, RCAS 36).
+- The look, all 9 cases, OpenGL (software and OpenGL-core frames) and slang alike: EASU outside
+  the rounding band at 0-249 pixels (about 0.02% of a picture at most), RCAS within 1 level,
+  the whole chain at a PSNR of 57-64 dB against the reference. The pad color never reached the
+  picture, and the slang twin's pictures matched the GLSL twin's exactly.
+- AMD's code made exact: 0-206 pixels outside the band.
+- AMD's original code (fast approximations) is further from the exact math than this look: PSNR
+  38.6-43 dB.

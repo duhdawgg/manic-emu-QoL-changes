@@ -123,6 +123,11 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   2 s after the last ask. Tests: `CoreSource/tests/fps/run.sh` (Linux, gcc + clang): the counter
   with frames shaped like mGBA's, and the real code extracted from `video_driver.c` and
   `ui_cocoatouch.m`, also under ASan/UBSan. Run them after touching any of it.
+- **Tests (Linux), FSR look:** `CoreSource/tests/fsr/run.sh`: both kinds of the look compile
+  (GLSL ES 3.00, SPIR-V) and match a numpy reference pass by pass, through RetroArch's OpenGL
+  path (power-of-two textures, software and OpenGL-core frames) and the slang path; the twins
+  must give identical pictures. Needs Mesa (EGL, llvmpipe) and glslang-tools. Run it after
+  touching the look (edit `gen/core_*.glsl`, then `gen/gen.py`; see its README).
 - **Fast-forward audio (RetroArch fork):** `audio_fastforward_speedup` must stay on (Manic sets
   it in `PlayViewController`), or fast-forward overflows the output buffer and crackles. The
   speed is measured over time windows in `audio_driver_flush`; the audio is time-stretched in
@@ -251,7 +256,14 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   - It counts frames the emulator outputs (60 = full speed), not a game's own rate: a 3DS game
     drawing at 30 still shows 60. The game's own rate is the next entry.
 - FSR 1 look, **building** (branch `claude/fsr`: the commits of `claude/fsr-on-hold`, up to
-  87bc98cb, put on top of main after build-64): see Findings, "DLSS / FSR".
+  87bc98cb, put on top of main after build-64; see Findings, "DLSS / FSR"):
+  - "FSR" in the built-in looks, slang + GLSL twin (`CoreSource/tests/fsr/README.md`). With it,
+    `updateDualScreenViews` lays the DS/3DS screens out at the game's render size
+    (`upscalerLayoutScale`: the biggest screen exact, no screen under the console's own
+    resolution, 3DS frame at least 400x480, at most device pixels) and again when the
+    Resolution changes, so FSR does the whole upscale. `Shader.isUpscaler` also covers
+    RetroArch's FSR presets and saved tweaks; `Shader.glslEquivalent` now maps the FSR look and
+    the downloaded pack's `edge-smoothing/*` looks for DS 2x-4x. AirPlay keeps 1.25 px/pt.
 - Done, **not built yet** (branch `claude/game-fps`, from `claude/fps-counter` 824c2f5a; owner
   approved the work Dec 7, the build waits for their word): the FPS counter also shows the game's
   own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
@@ -308,7 +320,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   "FSR" built-in look (slang + GLSL twin); with it the DS/3DS screens are laid out at the game's
   render size (`PlayViewController.upscalerLayoutScale`) and again on Resolution changes, and
   `Shader.glslEquivalent` handles the edge-smoothing folders. Linux test
-  `CoreSource/tests/fsr/run.sh`: all checks pass; details in that branch's
+  `CoreSource/tests/fsr/run.sh`: all checks pass; details in
   `CoreSource/tests/fsr/README.md`. Learned:
   RetroArch's OpenGL driver keeps pictures in power-of-two textures, so an FSR pass must read
   texels clamped to the picture (InputSize), not the texture; EASU's 12-tap pattern changes where
@@ -323,7 +335,8 @@ Controllers / System / Library / App in `SettingsListView.SectionIndex`, same ar
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026); FPS
 counter (build-64, tested, merged Dec 8 2026).
 1. **FSR build** (see Findings, "DLSS / FSR"): started Dec 8 when the owner said build-64 works,
-   on `claude/fsr` (`claude/fsr-on-hold` put on top of main). Merge into main once tested.
+   on `claude/fsr` (`claude/fsr-on-hold` put on top of main). Check its frame rate with the FPS
+   counter. Merge into main once tested.
 2. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
    build only when the owner says. Rebase onto main after the builds before it are merged.
 3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
