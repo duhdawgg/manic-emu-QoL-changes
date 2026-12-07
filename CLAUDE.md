@@ -41,22 +41,37 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- Last good build: **build-49** (commit 00fff7d5, from branch `claude/ff-audio`, merged into
-  main) = build-40 + fast-forward audio (no crackle, normal pitch; build-47 was the crackle fix
-  alone). Tested on the owner's iPhone 17 Pro. IPAs checked against the build before them: only
-  the audio code changed. Run numbers count skipped runs too (that's why there's no build-48).
-- Before it, build-40 (commit dd174b3) = build-26 (47dbbc6, UI cleanup) + the library crash fix
+- Last good build: **build-55** (commit c8171879, from branch `claude/ds-upscaling`, merged into
+  main by fast-forward on Dec 7 2026) = build-49 + DS upscaling (see "DS upscaling" under Done).
+  Tested on the owner's iPhone 17 Pro: works, and 4x removes the pixelation. It's the first IPA
+  with a melonDS DS core built by our CI: builds 40-49 shipped Manic's original melonDS DS binary.
+  Compared with that binary, ours has all 73 of its core options (+2 for OpenGL), the ARM64 JIT
+  and the same melonDS 0.9.5 save-state code; it links OpenGLES and no longer links
+  IOKit/CoreFoundation (the original imported nothing from them). IPA checked against build-49:
+  only the app, Libretro, the DS core, System.core (the GLSL fix) and Info.plist (build 1055)
+  changed. Assets.car and RealmSwift differ only in ordering (same entries; every stub calls the
+  same function). The SideStore copy (2.0.55) matches the release except the version numbers.
+- Before it, build-49 (commit 00fff7d5, from branch `claude/ff-audio`) = build-40 + fast-forward
+  audio (no crackle, normal pitch; build-47 was the crackle fix alone). Tested on the owner's
+  iPhone 17 Pro. IPAs checked against the build before them: only the audio code changed. Run
+  numbers count skipped runs too (that's why there's no build-48).
+- Before that, build-40 (commit dd174b3) = build-26 (47dbbc6, UI cleanup) + the library crash fix
   below. IPA verified: exactly the Azahar, melonDS DS and mGBA frameworks (+ hidden Citra),
-  byte-identical to `Cores/`. Tested on the owner's iPhone 17 Pro (iOS 27.2): Pokémon X (.cci)
-  imports and plays; JIT works with Settings > System > JIT > Built-in Debugger and a remote
-  (RPPairing) pairing file from idevice_pair, with LocalDevVPN connected.
-- A build job cancelled with "The job was not acquired by Runner of type hosted" means GitHub's
-  `xcode-27` Macs were all busy (often 18:00-21:00 UTC; build-49 needed 9 tries): re-run the
-  failed job, which keeps the run number and so the release name. Only `xcode-27` and
-  `xcode-27-xlarge` have the iOS 27 SDK (`macos-26`/`macos-latest` stop at Xcode 26.6), and
-  `-xlarge` is billed per minute: ask the owner before using it.
-- Out for testing, branch `claude/ds-upscaling` (= main + DS upscaling, below): the DS
-  upscaling build (`[melonds-gl][build]`: the DS core rebuilt with OpenGL ES, then the IPA).
+  byte-identical to `Cores/` at the time. Tested on the owner's iPhone 17 Pro (iOS 27.2): Pokémon
+  X (.cci) imports and plays; JIT works with Settings > System > JIT > Built-in Debugger and a
+  remote (RPPairing) pairing file from idevice_pair, with LocalDevVPN connected (see "JIT on the
+  phone").
+- A build job cancelled with "The job was not acquired by Runner of type hosted" (with the notice
+  "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
+  times") means GitHub had no free Mac. Since early Nov 2026 this hits every macOS arm64 label
+  (macos-latest, macos-15, xcode-27), worst in the afternoon and evening UTC (GitHub community
+  discussion #211885; GitHub hasn't answered). Re-run the failed job (`rerun-failed-jobs`), which
+  keeps the run number and so the release name. Each try waits about 15 minutes, and GitHub allows
+  50 re-runs per run (after that, start a new run). build-49 needed 9 tries; build-55's DS core
+  needed 25 (16:00-22:15 UTC), then its IPA build got a Mac at once. Only `xcode-27` (and
+  `xcode-27-xlarge`) have the iOS 27 SDK (`macos-26`/`macos-latest` stop at Xcode 26.6). Larger
+  (`-xlarge`) runners are only for organizations on GitHub Team/Enterprise plans, so this
+  personal account can't use them.
 
 ## Gotchas already solved (don't undo)
 - **R.swift on Xcode 26+:** when the R.swift plugin and the app both use RswiftResources, Xcode
@@ -81,7 +96,6 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - **Don't edit the 3DS settings files** (`System.core/Azahar.opt` and friends) unless the owner
   asks. Known: `citra_shaders_accurate_mul` is `enabled` (what Azahar used before the key
   rename); upstream Manic meant `disabled`. Owner chose to leave it.
-
 - **melonDS DS OpenGL (iOS):** only core OpenGL ES 3.0 functions, no extension aliases (they're
   null pointers on iOS). glsm needs `CORE` defined for GLES3 or it breaks other VAOs (black
   screen). `glBindFragDataLocation` is declared in `glsym_private.h` (Apple clang rejects implicit
@@ -109,11 +123,40 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. It checks hourly for new
-`build-N` releases here and signs them, using a read-only token, so this repo can stay private.
+`build-N` releases here and signs them, using a read-only token, so this repo could be private
+(it is public as of Dec 2026, which also makes GitHub's standard runners free for it).
 Keep the release naming (`build-N`, one `.ipa` asset). The SideStore copy of build N gets version
 2.0.N (SideStore only offers updates when the version goes up; Manic reads the version as the
 number 20N when deciding to refresh System.core and to run migrations). ipa-signer also hosts the SideStore
-source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), since this repo is private.
+source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
+- ipa-signer's repack sets 2.0.N / build N in the app's and JITEnabler.appex's Info.plist, and
+  garbles one non-ASCII file name (HXPhotoPicker's sample music `天外来物`; our CI zip has no
+  UTF-8 flag). Harmless, and the same in every build so far.
+- SideStore sign-in (Apple has returned 503 since Nov 20 for SideStore 0.7.0 and older), what
+  worked for the owner: User Customizations: On-Device Anisette off, Reset adi.pb. Anisette
+  Servers: `mac-ani.jkcoxson.com`, auto-rotation off. Anisette Client Configuration: Client Info
+  `<MacBookPro13,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>`, User Agent
+  `akd/1.0 CFNetwork/811.5.4 Darwin/16.7.0`, then Save Overrides (never Reset to Defaults: it
+  puts "macOS;" back). Also needed: the RemoteRP pairing file set as preferred in SideStore
+  (Lockdown gave "early eof") and a certificate activated under Certificate Management.
+
+## JIT on the phone (iPhone 17 Pro: A19 with TXM, iOS 27.2, free Apple ID)
+- Works (Pokémon X noticeably smoother on build 40): Settings > System > JIT > JIT Method:
+  Built-in Debugger > Import Pairing File with the RemoteRP file idevice_pair made
+  (`PairingFile_RemoteRP.plist`, in On My iPhone > SideStore; Manic says lockdown files fail).
+  Then LocalDevVPN on, Prepare JIT, Enable JIT on Launch.
+- Needs Wi-Fi (any network, no internet needed; another device's hotspot works), or the VPN
+  connected on cellular and then Airplane Mode; cellular alone fails. On TXM devices the
+  debugger stays attached for the whole game (`Dependencies/StikJIT/Resources/universal.js`,
+  driven by `StikJITHostCoordinator`), so the VPN has to stay up while playing.
+- No JIT without the VPN on iOS 27 (TrollStore is dead; StikDebug uses the same debugger + VPN
+  method). A tunnel inside Manic (a NEPacketTunnelProvider extension instead of LocalDevVPN) needs
+  the Network Extension entitlement, which free Apple IDs can't get: it would need the $99
+  account plus ipa-signer turning on NETWORK_EXTENSIONS for the app and extension IDs. The owner
+  hasn't committed to that; build it only if they do. Free workaround: a Shortcuts automation,
+  App "Manic EMU QoL" Is Opened > Set VPN: Connect LocalDevVPN.
+- The cores' JIT is switched per game at launch from JIT availability (`PlayViewController`):
+  `citra_use_cpu_jit` for 3DS (`Azahar.opt` ships `"disabled"`), `melonds_jit_enable` for DS.
 
 ## Done
 - Full source import; CI IPA build; project trimmed to the three core frameworks + Citra.
@@ -148,31 +191,40 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
     visible), skin import (.manicskin/.deltaskin/.gammaskin/.playcase), PlayCase skins for
     GB/GBC/GBA/DS, Nimbus (3DS Pretendo installer), RetroAchievements, AirPlay.
   - Removing a Swift file: also remove it from `project.pbxproj` (every target's build phase).
-- DS upscaling (branch `claude/ds-upscaling`, out for testing; the DS core in `Cores/` is the
-  OpenGL ES build from this branch's CI):
+
+- Fast-forward audio, every core (builds 47 and 49, tested by the owner):
+  - No crackle (build-47): RetroArch's speedup (now on) measures the game speed over time windows
+    instead of single flushes, and starts each fast-forward at the target speed. No overflow (the
+    crackle) or gaps in any tested scenario.
+  - Normal pitch (build-49): resampling by the speed raised the pitch with it (2 octaves at 4x).
+    Now it's time-stretched (`audio_ff_stretch.h`, see Gotchas): WSOLA with SoundTouch's settings
+    (40 ms slices, 15 ms search, 8 ms crossfade at 2x+), slices copied out as their input arrives
+    and placed so the output never waits for input. Pitch within 0.3% at 1x-5x; buffer levels
+    identical to build-47 in every simulated scenario. Leftovers are paid or dropped when
+    fast-forward ends, with a crossfade back into normal audio; if it can't allocate, it falls
+    back to the old resampling. At 4-5x it sounds choppy (short bits of a lot of audio), as in any
+    emulator that does this.
+- DS upscaling, **build-55** (on main since Dec 7 2026; tested by the owner: works, and 4x removes
+  the pixelation):
   - DS OpenGL ES 3.0 port of melonDS's OpenGL renderer: output pixel-identical to desktop OpenGL
     at 1x/2x/4x; iOS core verified in CI (arm64, OpenGLES.framework, 136 imports, all ES 3.0).
   - DS Resolution option: 1x = software renderer (as now), 2x-4x = OpenGL at that scale. Scale
     changes are live; switching renderers reloads the game keeping its state.
   - Display shaders at DS 2x-4x: RetroArch runs its OpenGL video driver there, which only runs
     GLSL, so the game's slang look is swapped for its GLSL twin (`Shader.glslEquivalent`: the 9
-    built-in looks ship in both kinds; RetroArch's downloaded GLSL pack mirrors the slang one).
-    Looks without a twin (saved custom tweaks) show no shader at 2x-4x and the layout uses device
-    pixels. The twin goes on after the renderer-switch reload (`setShaderAfterNextLoad`, applied at
+    built-in looks ship in both kinds; RetroArch's downloaded GLSL pack mirrors the slang one,
+    except `edge-smoothing/*`, see Findings). Looks without a twin (saved custom tweaks) show no
+    shader at 2x-4x and the layout uses device pixels. The twin goes on after the renderer-switch reload (`setShaderAfterNextLoad`, applied at
     the end of `loadGame` in the RetroArch fork). All 28 built-in GLSL passes compile as OpenGL ES
     (`adaptive-sharpen-pass1.glsl`, used by Cartoon, had `##` token pasting, which ES lacks).
   - DS 1x (software) speedup: Manic's device-pixel layout was scaled with a division per pixel
     and fully cleared every frame; now a column table, row copies, and a clear only on layout
     changes. About half the frame time at device resolution on the Linux test machine (16 ms
     to 7.5 ms, emulation included); output verified identical.
-- Fast-forward audio, every core (builds 47 and 49):
-  - No crackle (build-47): the speedup measures the game speed over time windows instead of
-    single flushes, and starts each fast-forward at the target speed.
-  - Normal pitch (build-49): resampling by the speed raised the pitch with it (2 octaves at 4x);
-    now slices of the audio play at normal speed and what lies between is skipped (WSOLA with
-    SoundTouch's settings: 40 ms slices, 15 ms search, 8 ms crossfade at 2x+). Pitch within 0.3%
-    at 1x-5x; buffer levels identical to build-47 in every simulated scenario. At 4-5x it sounds
-    choppy (short bits of a lot of audio), as in any emulator that does this.
+- Built and checked, **not shipped yet** (only on `claude/modest-galileo-eeyepu`, commit e92838ec):
+  - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
+    the top corner of the game screen, refreshed twice a second from RetroArch's frame count
+    (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused.
 
 ## Findings that drive the next work
 - **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so
@@ -180,28 +232,50 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`), sin
   Polygon Splitting" option fixes that but adds texture seams (upstream behavior), so it stays
   off (users can turn it on per game). At 2x-4x the frontend framebuffer is 4096x4096 (device
   pixels, either orientation); if fast-forward at 2x-4x is slow on the phone, a smaller output
-  is the first thing to try. Not yet tried on a device: 2x-4x frame pacing, AirPlay.
+  is the first thing to try. Not reported yet: AirPlay, fast-forward at 2x-4x.
 - **3DS shaders:** disk shader cache (preloading) is already on by default. Background
   (async) shader compilation exists in Azahar's settings but isn't exposed through the
   libretro core: it needs an Azahar core rebuild (`Daiuno/azahar` fork exists).
 - GBA/GBC/GB are 2D: no internal resolution, only display filters.
+- **Frame rate (owner asked Dec 7 about 60/90/120):** games run at their console's own rate
+  (about 60 fps; many 3DS games are made for 30), and anything faster is fast-forward, so 90/120
+  fps gameplay would take per-game patches. The app is capped at 60 Hz: iOS holds an iPhone app
+  to 60 unless its Info.plist has `CADisableMinimumFrameDurationOnPhone` (ours doesn't;
+  RetroArch's standalone iOS app sets it). RetroArch's display link asks for
+  `CAFrameRateRangeDefault` (`cocoa_common.m`) and drives the run loop (`step:` calls
+  `runloop_iterate`), so a 120 Hz option must keep each core at its own rate (check with the FPS
+  counter). 120 Hz adds no frames at normal speed; it would show more of fast-forward's frames and
+  cut a little input lag. The owner decides whether to build it.
+- **DLSS / FSR (owner asked Dec 7):** DLSS is NVIDIA-only. DLSS 2+, FSR 2/3 and MetalFX's temporal
+  scaler need motion vectors and depth from the game engine, which emulated games don't give.
+  FSR 1 (EASU upscale + RCAS sharpen, one image in) works on any image, and the RetroArch shader
+  packs Manic downloads (`Constants.swift`) have it: slang `edge-smoothing/fsr/fsr.slangp`, GLSL
+  `fsr/fsr.glslp`. Two catches: (1) with any look on, `updateDualScreenViews` lays the DS/3DS
+  screens out at 1.25 px/pt (device: 3), so the look gets a picture well under screen size and
+  3DS/DS 3x-4x are shrunk before it; FSR needs the frame sized to the game's render size (e.g.
+  the 3DS top screen 400 x factor px wide) so FSR does the whole upscale. (2) The GLSL pack keeps
+  slang's `edge-smoothing/*` folders at its top level (47 of those 93 slang presets exist there)
+  and `Shader.glslEquivalent` doesn't map that, so edge-smoothing looks (FSR, xBRZ, ScaleFX...)
+  show no shader at DS 2x-4x. FSR gains most on 3DS (1x-2x + FSR instead of 3x-4x); DS 4x leaves
+  little to upscale; GB/GBA pixel art isn't what FSR is for.
 
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
-fast-forward audio (build-49, tested).
-1. **Test the DS upscaling build** (owner): DS games at Resolution 2x-4x (in-game menu): sharper
-   3D, no glitches, smooth; changing the resolution while playing; a display shader at 2x-4x;
-   save and load states; 1x still as before. If good, merge `claude/ds-upscaling` into main.
-2. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026).
+1. **FPS counter build** (Settings > Play > FPS Counter, done, see above): its own build
+   (cherry-pick e92838ec onto main on a new branch). Needed to measure FSR and 120 Hz.
+2. **FSR 1 upscaling** (owner asked for "DLSS or FSR"; see Findings): an FSR look whose frame is
+   sized to the game's render size, plus the GLSL mapping for edge-smoothing looks. Its own build.
+3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
-   (imports while a game is open show no message at all, even on failure).
-3. **FPS counter build** (Settings > Play > FPS Counter): done on `claude/modest-galileo-eeyepu`
-   (commit e92838ec); cherry-pick onto main after the DS build is merged; its own build.
-4. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
-5. Pokémon Omega Ruby compatibility on Azahar.
+   (imports while a game is open show no message at all, even on failure: `FilesImporter`
+   `silentMode` = `PlayViewController.isGaming`).
+4. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+5. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
+6. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
