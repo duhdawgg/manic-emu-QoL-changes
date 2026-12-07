@@ -100,12 +100,6 @@ def stats(a, b):
     return d.max(), np.count_nonzero(d.max(axis=2) > 1), d.size // 3, psnr
 
 
-def run(args):
-    r = subprocess.run([FSR_GL] + args, capture_output=True, text=True)
-    if r.returncode != 0:
-        raise SystemExit('fsr_gl %s failed:\n%s' % (args[0], r.stderr))
-
-
 def slang_stages(path):
     """Split a slang file into its two stages, as RetroArch's slang preprocessing does."""
     vert, frag, stage = [], [], None
@@ -171,34 +165,75 @@ for name in ('fsr-easu', 'fsr-rcas'):
             fail('%s.slang (%s) as GLSL ES failed:\n%s' % (name, stage, out))
 print('  all stages compile (GLSL ES 3.00; slang to SPIR-V)' if not failures else '')
 
-# ---- 2. Pictures ----
+# ---- 2. The presets ----
+print('== presets')
+for kind, ext in (('slang', 'slang'), ('glsl', 'glsl')):
+    path = os.path.join(SHADERS, kind, 'upscale', 'FSR.%sp' % ext)
+    kv = dict(re.match(r'\s*(\S+)\s*=\s*"?([^"]*)"?\s*$', l).groups()
+              for l in open(path).read().splitlines() if '=' in l)
+    shader = os.path.join(SLANG if kind == 'slang' else GLSL, 'fsr-rcas.' + ext)
+    pragma = re.search(r'#pragma parameter FSR_SHARPENING "[^"]*" (\S+) (\S+) (\S+) (\S+)', open(shader).read())
+    problems = []
+    if kv.get('shaders') != '2':
+        problems.append('not 2 passes')
+    if kv.get('shader0') != 'shaders/fsr-easu.' + ext or kv.get('shader1') != 'shaders/fsr-rcas.' + ext:
+        problems.append('wrong pass files')
+    if (kv.get('scale_type0'), kv.get('scale0')) != ('viewport', '1.0'):
+        problems.append('the upscale pass must fill the viewport')
+    if 'scale_type1' in kv or 'scale1' in kv:
+        problems.append('the last pass has a scale (RetroArch would add a copy pass)')
+    if not pragma or float(kv.get('FSR_SHARPENING', 'nan')) != float(pragma.group(1)):
+        problems.append('FSR_SHARPENING default differs from the shader\'s #pragma parameter')
+    for k in ('shader0', 'shader1'):
+        if not os.path.isfile(os.path.join(os.path.dirname(path), kv.get(k, '?'))):
+            problems.append(k + ' missing')
+    if problems:
+        fail('FSR.%sp: %s' % (ext, ', '.join(problems)))
+    else:
+        print('  FSR.%sp: 2 passes, upscale to the viewport, last pass unscaled, sharpening %s'
+              % (ext, kv['FSR_SHARPENING']))
+
+# ---- 3. Pictures, one pass at a time ----
 # (input w, h) -> (output w, h), sharpness. Manic's FSR frame is the game's own size; the output
 # is the screen area in device pixels.
 CASES = [
     ((256, 192), (512, 384), 0.2, 'DS screen 2x'),
-    ((256, 192), (614, 461), 0.2, 'DS screen 2.4x (1.25 px/pt to 3 px/pt)'),
-    ((256, 192), (768, 576), 0.0, 'DS screen 3x, sharpest'),
+    ((256, 192), (614, 461), 0.2, 'DS screen 2.4x'),
+    ((256, 192), (768, 576), 0.0, 'DS screen 3x (every 3rd pixel on a texel), sharpest'),
     ((400, 240), (1640, 984), 0.2, '3DS top screen 4.1x'),
     ((320, 240), (400, 300), 2.0, '3DS bottom screen 1.25x, softest'),
     ((256, 384), (1206, 1809), 0.2, 'DS both screens (portrait), 4.7x'),
     ((256, 192), (700, 400), 0.5, 'not the same scale across and down'),
     ((640, 480), (1206, 905), 0.2, 'DS 2.5x render (640x480) to 1206 px'),
+    ((400, 240), (400, 240), 0.2, 'same size (no upscale, sharpening only)'),
 ]
+LOOK = ('gl sw', 'gl hw', 'vk')
 
-print('== pictures (differences in 8-bit levels; ref = numpy float32 version of AMD\'s math)')
+print('== pictures (differences in 8-bit levels from ref.py, numpy float32)')
+print('   EASU: the upscaled picture against the reference upscale of the same input;')
+print('   RCAS: the sharpened picture against the reference sharpening of that pass\'s own input.')
 for i, ((w, h), (ow, oh), sharp, what) in enumerate(CASES):
     img = picture(w, h, 1000 + i)
     src = os.path.join(W, 'in%d.ppm' % i)
     write_ppm(src, img)
-    want = ref.fsr(img, ow, oh, sharp)
-    outs = {}
+    # Reference upscales in float32 and float64, of the picture and of the picture upside down
+    # (an OpenGL core's frame is stored bottom-up, so the look upscales it that way round, and
+    # EASU's 12 taps aren't symmetric up and down).
+    refs = {}
+    for flip in (False, True):
+        pic = img[::-1] if flip else img
+        r32 = ref.to8(ref.easu(pic.astype(np.float32) / 255.0, ow, oh))
+        r64 = ref.to8(ref.easu64(pic.astype(np.float64) / 255.0, ow, oh))
+        if flip:
+            r32, r64 = r32[::-1], r64[::-1]
+        whole = ref.to8(ref.rcas(r32.astype(np.float32) / 255.0, sharp))
+        refs[flip] = (r32, r64, whole)
+    glsl_args = [os.path.join(GLSL, 'fsr-easu.glsl'), os.path.join(GLSL, 'fsr-rcas.glsl'), src, None,
+                 str(ow), str(oh), str(sharp)]
     jobs = {
-        'gl sw': ['gl', os.path.join(GLSL, 'fsr-easu.glsl'), os.path.join(GLSL, 'fsr-rcas.glsl'), src, None,
-                  str(ow), str(oh), str(sharp), 'sw', 'ff00ff'],
-        'gl sw, green pad': ['gl', os.path.join(GLSL, 'fsr-easu.glsl'), os.path.join(GLSL, 'fsr-rcas.glsl'), src,
-                             None, str(ow), str(oh), str(sharp), 'sw', '00ff00'],
-        'gl hw': ['gl', os.path.join(GLSL, 'fsr-easu.glsl'), os.path.join(GLSL, 'fsr-rcas.glsl'), src, None,
-                  str(ow), str(oh), str(sharp), 'hw', 'ff00ff'],
+        'gl sw': ['gl'] + glsl_args + ['sw', 'ff00ff'],
+        'gl sw, green pad': ['gl'] + glsl_args + ['sw', '00ff00'],
+        'gl hw': ['gl'] + glsl_args + ['hw', 'ff00ff'],
         'vk': ['vk'] + [os.path.join(W, 'fsr-%s.gles.%s' % (p, s)) for p in ('easu', 'rcas') for s in ('vert', 'frag')]
               + [src, None, str(ow), str(oh), str(sharp)],
         'amd-exact': ['amd-exact', os.path.join(FFX, 'ffx_a.h'), os.path.join(FFX, 'ffx_fsr1.h'), src, None,
@@ -207,26 +242,49 @@ for i, ((w, h), (ow, oh), sharp, what) in enumerate(CASES):
                 str(ow), str(oh), str(sharp)],
     }
     print('%dx%d -> %dx%d, sharpness %.1f: %s' % (w, h, ow, oh, sharp, what))
+    easu, final = {}, {}
     for name, args in jobs.items():
-        out = os.path.join(W, 'out%d_%s.ppm' % (i, name.replace(' ', '_').replace(',', '')))
+        tag = name.replace(' ', '_').replace(',', '')
+        out = os.path.join(W, 'out%d_%s.ppm' % (i, tag))
+        mid = os.path.join(W, 'easu%d_%s.ppm' % (i, tag))
         args[args.index(None)] = out
-        run(args)
-        outs[name] = read_ppm(out)
-        mx, n1, n, psnr = stats(outs[name], want)
-        print('  %-17s vs ref: max %d, off by 2+ %d of %d pixels, PSNR %.1f dB' % (name, mx, n1, n, psnr))
+        env = dict(os.environ, FSR_DUMP_EASU=mid)
+        r = subprocess.run([FSR_GL] + args, capture_output=True, text=True, env=env)
+        if r.returncode != 0:
+            raise SystemExit('fsr_gl %s failed:\n%s' % (args[0], r.stderr))
+        easu[name], final[name] = read_ppm(mid), read_ppm(out)
+        if name == 'gl sw, green pad':
+            continue
+        r32, r64, whole_ref = refs[name == 'gl hw']
+        e = stats(easu[name], r32)
+        # Outside the band the two reference upscales span, plus 1 level.
+        got = easu[name].astype(int)
+        lo = np.minimum(r32, r64).astype(int) - 1
+        hi = np.maximum(r32, r64).astype(int) + 1
+        band = ((got < lo) | (got > hi)).any(axis=2)
+        own = ref.to8(ref.rcas(easu[name].astype(np.float32) / 255.0, sharp))
+        rc = stats(final[name], own)
+        whole = stats(final[name], whole_ref)
+        print('  %-9s EASU max %3d, %4d px outside the rounding band | RCAS max %d | whole: PSNR %.1f dB'
+              % (name, e[0], band.sum(), rc[0], whole[3]))
+        # Limits. The look and AMD's code made exact: EASU within rounding (at most 1 pixel in
+        # 2000 outside the band: spots where the GPU's own rounding tips the result), RCAS within
+        # 1 level. AMD's own code (fast approximations): close, not equal.
+        if name in LOOK or name == 'amd-exact':
+            if band.sum() > e[2] // 2000:
+                fail('case %d (%s): %s upscale differs from the reference' % (i, what, name))
+            if rc[0] > 1:
+                fail('case %d (%s): %s sharpening differs from the reference' % (i, what, name))
+        elif e[3] < 38 or rc[3] < 38:
+            fail('case %d (%s): AMD\'s own code is far from the reference (PSNR %.1f / %.1f)'
+                 % (i, what, e[3], rc[3]))
     # The pad color (the unused part of RetroArch's textures) never reaches the picture.
-    if not np.array_equal(outs['gl sw'], outs['gl sw, green pad']):
+    if not (np.array_equal(easu['gl sw'], easu['gl sw, green pad'])
+            and np.array_equal(final['gl sw'], final['gl sw, green pad'])):
         fail('case %d: the pad color changed the picture' % i)
-    write_ppm(os.path.join(W, 'ref%d.ppm' % i), want)
-    # Limits: Manic's look (gl, vk) and AMD's code made exact must match the reference to within
-    # GPU rounding; AMD's own code (fast approximations) stays close.
-    for name in ('gl sw', 'gl hw', 'vk', 'amd-exact'):
-        mx, n1, n, psnr = stats(outs[name], want)
-        if mx > 3 or n1 > n * 0.001:
-            fail('case %d (%s): %s differs from the reference' % (i, what, name))
-    mx, n1, n, psnr = stats(outs['amd'], want)
-    if psnr < 40:
-        fail('case %d (%s): AMD\'s own code is far from the reference (PSNR %.1f)' % (i, what, psnr))
+    # The GLSL and slang twins give the same picture (same positions, same math).
+    if not (np.array_equal(easu['gl sw'], easu['vk']) and np.array_equal(final['gl sw'], final['vk'])):
+        fail('case %d: the GLSL and slang versions give different pictures' % i)
 
 print()
 if failures:

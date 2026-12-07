@@ -92,6 +92,18 @@ def easu(img, out_w, out_h):
     return np.minimum(max4, np.maximum(min4, aC / aW[..., None])).astype(f32)
 
 
+def easu64(img, out_w, out_h):
+    """easu() in float64. Where it and easu() differ, the result hangs on rounding: EASU decides
+    the edge direction by thresholds and divides by a sum of weights that can be near 0."""
+    global f32
+    keep = f32
+    f32 = np.float64
+    try:
+        return easu(img.astype(np.float64), out_w, out_h)
+    finally:
+        f32 = keep
+
+
 def rcas(img, sharpness=0.2):
     img = img.astype(f32)
     h, w, _ = img.shape
