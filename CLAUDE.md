@@ -41,10 +41,14 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- Last good build: **build-64** (commit 824c2f5a, from branch `claude/fps-counter`, merged into
-  main by fast-forward on Dec 8 2026) = build-55 + the FPS counter (see "FPS counter" under Done).
-  Tested on the owner's iPhone 17 Pro: works. The IPA check against build-55 is under Done.
-- Before it, build-55 (commit c8171879, from branch `claude/ds-upscaling`) = build-49 + DS
+- Last good build: **build-73** (commit edc57a8c, from branch `claude/fsr`, merged into main by
+  fast-forward on Dec 8 2026) = build-64 + the FSR look (see "FSR 1 look" under Done). Tested on
+  the owner's iPhone 17 Pro: works (smoothing visible in zoomed screenshots; no difference seen at
+  normal size on the phone). The IPA check against build-64 is under Done.
+- Before it, build-64 (commit 824c2f5a, from branch `claude/fps-counter`) = build-55 + the FPS
+  counter (see "FPS counter" under Done). Tested on the owner's iPhone 17 Pro: works. The IPA
+  check against build-55 is under Done.
+- Before that, build-55 (commit c8171879, from branch `claude/ds-upscaling`) = build-49 + DS
   upscaling (see "DS upscaling" under Done). Tested on the owner's iPhone 17 Pro: works, and 4x
   removes the pixelation. It's the first IPA with a melonDS DS core built by our CI: builds 40-49
   shipped Manic's original melonDS DS binary.
@@ -263,7 +267,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     menu. Can be a game shortcut like any menu item. The Settings switch follows it.
   - It counts frames the emulator outputs (60 = full speed), not a game's own rate: a 3DS game
     drawing at 30 still shows 60. The game's own rate is the next entry.
-- FSR 1 look, **build-73** (published Dec 8 2026, got a Mac at once; owner's first test, 3DS
+- FSR 1 look, **build-73** (on main since Dec 8 2026; published Dec 8 2026, got a Mac at once; owner's first test, 3DS
   1x, Pokémon X: it works (their Original/FSR screenshots, zoomed: the stair-steps are smoothed),
   but they saw no difference at normal size (the phone's 3DS top screen is about 2.5 inches, a
   game pixel about 3 device pixels). The "81 FPS" in both shots was fast-forward set to 2x:
@@ -333,7 +337,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   and `Shader.glslEquivalent` doesn't map that, so edge-smoothing looks (FSR, xBRZ, ScaleFX...)
   show no shader at DS 2x-4x. FSR gains most on 3DS (1x-2x + FSR instead of 3x-4x); DS 4x leaves
   little to upscale; GB/GBA pixel art isn't what FSR is for.
-  **Done on branch `claude/fsr-on-hold` (Dec 7), built as build-73 from `claude/fsr` (Dec 8):** an
+  **Done on branch `claude/fsr-on-hold` (Dec 7), built as build-73 from `claude/fsr` (Dec 8), merged into main Dec 8:** an
   "FSR" built-in look (slang + GLSL twin); with it the DS/3DS screens are laid out at the game's
   render size (`PlayViewController.upscalerLayoutScale`) and again on Resolution changes, and
   `Shader.glslEquivalent` handles the edge-smoothing folders. Linux test
@@ -350,9 +354,10 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026); FPS
-counter (build-64, tested, merged Dec 8 2026).
-1. **Owner tests build-73** (FSR, see Done and Findings, "DLSS / FSR"), with the FPS counter on
-   for the frame rate. If it works, merge `claude/fsr` into main, with the owner's OK.
+counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merged Dec 8 2026).
+1. **FSR on AirPlay** (branch `claude/fsr-airplay`, from main f36270ff; the owner asked for it Dec
+   8 and approved its build, build-82): draws the TV picture at the TV's resolution with FSR. The
+   owner tests it on the TV; details in that branch's notes. Merge it into main with their OK.
 2. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
    build only when the owner says. Rebase onto main after the builds before it are merged.
 3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import

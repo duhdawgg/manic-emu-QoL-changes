@@ -3212,7 +3212,9 @@ extension PlayViewController {
         //Without a shader the screens are laid out in device pixels (sharpest); with one, smaller,
         //so the shader's effect is visible. DS at 2x-4x uses the GLSL version of the look (see
         //shaderRelativePath); a look without one shows no shader there, so device pixels again.
-        let isOriginalShader = shaderRelativePath(dsRenderMode: dsRenderMode) == nil
+        //FSR looks get the game's own render size instead (see upscalerLayoutScale).
+        let shaderPath = shaderRelativePath(dsRenderMode: dsRenderMode)
+        let isOriginalShader = shaderPath == nil
         
         if ExternalSceneDelegate.isAirPlaying {
             guard let hostingWindow else { return }
@@ -3329,7 +3331,23 @@ extension PlayViewController {
             let absX = abs(skinframe.minX - libretroViewFrame.minX)
             let absY = abs(skinframe.minY - libretroViewFrame.minY)
             let scale = isOriginalShader ? hostingWindow.screen.scale : 1.25
-            let scaleTransform = CGAffineTransform(scaleX: scale, y: scale)
+            var scaleTransform = CGAffineTransform(scaleX: scale, y: scale)
+            //FSR: the core draws the screens at the game's render size and FSR scales them up
+            let upscalerScale = upscalerLayoutScale(shaderPath: shaderPath,
+                                                    screenFrames: [frames.mainGameViewFrame, frames.touchGameViewFrame].compactMap { $0 },
+                                                    maxScale: hostingWindow.screen.scale)
+            if let upscalerScale {
+                var scaleX = upscalerScale
+                var scaleY = upscalerScale
+                if manicGame.isAzahar3DS {
+                    //Azahar draws a custom layout into a frame of at least 400x480 (its
+                    //GetMinimumSizeFromLayout) and would put a smaller one out of shape. The frame
+                    //fills the game view whatever its proportions, so only the short side grows.
+                    scaleX = max(scaleX, 400 / max(libretroViewFrame.width, 1))
+                    scaleY = max(scaleY, 480 / max(libretroViewFrame.height, 1))
+                }
+                scaleTransform = CGAffineTransform(scaleX: scaleX, y: scaleY)
+            }
             var touchGameViewFrame = CGRect.zero
             if var bottomFrame = frames.touchGameViewFrame {
                 //双屏幕
@@ -3341,7 +3359,7 @@ extension PlayViewController {
                 let scaleTopFrame = topFrame.applying(scaleTransform)
                 let scaleBottomFrame = bottomFrame.applying(scaleTransform)
                 
-                if !isOriginalShader, manicGame.gameType == ._3ds, view.preferredLayoutStyle == .landscape {
+                if !isOriginalShader, upscalerScale == nil, manicGame.gameType == ._3ds, view.preferredLayoutStyle == .landscape {
                     //fix 3DS Scale
                     let fixScale = hostingWindow.screen.scale-scale
                     layout = "\(scaleTopFrame.minX.rounded1()),\(scaleTopFrame.minY.rounded1()),\(scaleTopFrame.width.rounded1()),\((scaleTopFrame.height*fixScale).rounded1()),\((scaleBottomFrame.minX).rounded1()),\(scaleBottomFrame.minY.rounded1()),\(scaleBottomFrame.width.rounded1()),\((scaleBottomFrame.height*fixScale).rounded1()),\(bufferframe.width.rounded1()),\((bufferframe.height*fixScale).rounded1())"
@@ -3365,6 +3383,40 @@ extension PlayViewController {
                 AzaharEmulatorBridge.shared.touchInputFrame = touchGameViewFrame
             }
         }
+    }
+    
+    ///FSR looks (Shader.isUpscaler) scale the game picture up to the screen themselves, so the
+    ///core should draw each screen at the game's own render size, not smaller (detail lost) or
+    ///bigger (the core's plain scaling would do part of FSR's job). Returns that layout scale in
+    ///pixels per point (at most the device's), or nil when the look isn't an upscaler.
+    private func upscalerLayoutScale(shaderPath: String?, screenFrames: [CGRect], maxScale: CGFloat) -> CGFloat? {
+        guard let shaderPath, Shader.isUpscaler(relativePath: shaderPath) else { return nil }
+        //Both DS screens are 256x192 and both 3DS screens 240 high (400 and 320 wide), times
+        //the Resolution setting, so heights don't depend on which screen is where.
+        let nativeHeight: CGFloat
+        let factor: Int
+        if manicGame.gameType == .ds {
+            nativeHeight = 192
+            factor = manicGame.resolution.melonDSResolutionFactor
+        } else if manicGame.isAzahar3DS {
+            nativeHeight = 240
+            factor = manicGame.resolution.azaharResolutionFactor
+        } else {
+            return nil
+        }
+        let heights = screenFrames.map { $0.height }.filter { $0 > 0 }
+        guard let biggest = heights.max(), let smallest = heights.min() else { return nil }
+        //The biggest screen on show gets exactly the game's render size. A smaller second
+        //screen then gets less, but never less than the console's own resolution: it would
+        //lose rows of pixels (the DS software renderer scales by dropping or repeating them).
+        let scale = max(nativeHeight * CGFloat(factor) / biggest, nativeHeight / smallest)
+        return min(scale, maxScale)
+    }
+    
+    ///Whether the look in effect is an upscaler (FSR), whose frame follows the game's render size.
+    private var isUpscalerLook: Bool {
+        guard let shaderPath = shaderRelativePath(dsRenderMode: dsRenderMode) else { return false }
+        return Shader.isUpscaler(relativePath: shaderPath)
     }
     
     private func quit() {
@@ -3512,6 +3564,9 @@ extension PlayViewController {
                 citraCore?.setResolution(resolution: resolution)
             } else {
                 LibretroCore.sharedInstance().updateRunningCoreConfigs(["citra_resolution_factor": "\(resolution.azaharResolutionFactor)"], flush: false)
+                if isUpscalerLook {
+                    updateDualScreenViews() //FSR's frame follows the render size
+                }
             }
         } else if manicGame.gameType == .psp {
             updatePSPResolution(resolution, reload: true)
@@ -3529,6 +3584,9 @@ extension PlayViewController {
                 //Same renderer: the core picks up the new scale on its next frame, keeping the
                 //last picture meanwhile. Flushed so a later reload (cheats etc.) keeps it too.
                 LibretroCore.sharedInstance().updateRunningCoreConfigs([SpecialCoreOption.melonds_opengl_resolution.rawValue: scale], flush: true)
+                if isUpscalerLook {
+                    updateDualScreenViews() //FSR's frame follows the render size
+                }
             } else {
                 //Switching renderers changes the video context, which RetroArch only sets up
                 //while a game loads: reload it, keeping its state (as for PS1 and PSP).

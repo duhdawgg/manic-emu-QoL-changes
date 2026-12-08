@@ -343,7 +343,9 @@ extension Shader {
     /// isn't one. DS at 2x-4x runs on RetroArch's OpenGL video driver, which only runs GLSL
     /// shaders, so the game's look is applied through its GLSL twin there. Manic's built-in
     /// looks ship in both kinds (folder and file names differ a little); RetroArch's downloaded
-    /// GLSL pack mirrors the slang pack's folders. Custom presets (saved tweaks) have no twin.
+    /// GLSL pack mirrors the slang pack's folders, except that the slang pack's
+    /// `edge-smoothing/*` folders (FSR, xBRZ, ScaleFX...) are at the GLSL pack's top level, and
+    /// only some of them exist there. Custom presets (saved tweaks) have no twin.
     static func glslEquivalent(ofRelativePath path: String) -> String? {
         switch path.pathExtension.lowercased() {
         case "glslp":
@@ -363,16 +365,54 @@ extension Shader {
             "default/slang/handdeld/Dot.slangp": "default/glsl/handeld/Dot.glslp",
             "default/slang/handdeld/LCD v1.slangp": "default/glsl/handeld/LCD v1.glslp",
             "default/slang/handdeld/LCD v2.slangp": "default/glsl/handeld/LCD v2.glslp",
+            "default/slang/upscale/FSR.slangp": "default/glsl/upscale/FSR.glslp",
         ]
-        var candidate: String? = builtIn[path]
+        var candidates: [String] = []
+        if let builtInTwin = builtIn[path] {
+            candidates.append(builtInTwin)
+        }
         let retroArchSlang = "retroarch/slang/"
-        if candidate == nil, path.hasPrefix(retroArchSlang) {
+        if candidates.isEmpty, path.hasPrefix(retroArchSlang) {
             let rest = String(path.dropFirst(retroArchSlang.count)).deletingPathExtension
-            candidate = "retroarch/glsl/" + rest + ".glslp"
+            candidates.append("retroarch/glsl/" + rest + ".glslp")
+            let edgeSmoothing = "edge-smoothing/"
+            if rest.hasPrefix(edgeSmoothing) {
+                candidates.append("retroarch/glsl/" + String(rest.dropFirst(edgeSmoothing.count)) + ".glslp")
+            }
         }
-        if let candidate, FileManager.default.fileExists(atPath: R.Path.Shaders.appendingPathComponent(candidate)) {
-            return candidate
+        return candidates.first(where: { FileManager.default.fileExists(atPath: R.Path.Shaders.appendingPathComponent($0)) })
+    }
+    
+    /// Whether a look (path relative to `R.Path.Shaders`) is an upscaler: FSR, which scales the
+    /// game picture up to the screen itself, so the core should hand it the picture at the
+    /// game's own render size (see PlayViewController.upscalerLayoutScale). That is the built-in
+    /// FSR look (either kind), RetroArch's FSR presets (slang `edge-smoothing/fsr/`, GLSL
+    /// `fsr/`), and saved tweaks of them (their preset `#reference`s the look they came from).
+    static func isUpscaler(relativePath path: String) -> Bool {
+        func isUpscalerPreset(_ path: String) -> Bool {
+            let lowercased = path.lowercased()
+            guard lowercased.hasSuffix(".slangp") || lowercased.hasSuffix(".glslp") else { return false }
+            return lowercased.hasPrefix("default/slang/upscale/") ||
+                lowercased.hasPrefix("default/glsl/upscale/") ||
+                (lowercased.hasPrefix("retroarch/") && lowercased.contains("/fsr/"))
         }
-        return nil
+        if isUpscalerPreset(path) {
+            return true
+        }
+        //Saved tweaks are presets at the top of the shaders folder
+        guard !path.contains("/"),
+              let content = try? String(contentsOfFile: R.Path.Shaders.appendingPathComponent(path), encoding: .utf8) else {
+            return false
+        }
+        for line in content.components(separatedBy: .newlines) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("#reference") {
+                let reference = trimmed.dropFirst("#reference".count)
+                    .trimmingCharacters(in: .whitespaces)
+                    .replacingOccurrences(of: "\"", with: "")
+                return isUpscalerPreset(reference)
+            }
+        }
+        return false
     }
 }
