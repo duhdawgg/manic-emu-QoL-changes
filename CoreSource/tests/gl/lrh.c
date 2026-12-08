@@ -261,7 +261,22 @@ int main(int argc, char** argv)
     if (hw_requested && hw.context_reset) { fprintf(stderr, "[lrh] context_reset\n"); hw.context_reset(); }
     game_loaded = true;
 
-    for (frame_no = 0; frame_no < frames; frame_no++) {
+    // LRH_GAME_FRAMES=a,b: print how many 3D frames the core says the game finished while frames
+    // a..b-1 ran (retro_manic_game_frame_count, what the FPS counter's game rate reads).
+    uint64_t (*game_frames)(void) = (uint64_t (*)(void))dlsym(h, "retro_manic_game_frame_count");
+    int gf_from = -1, gf_to = -1; uint64_t gf_start = 0;
+    if (getenv("LRH_GAME_FRAMES")) {
+        if (sscanf(getenv("LRH_GAME_FRAMES"), "%d,%d", &gf_from, &gf_to) != 2 || gf_from < 0 || gf_to <= gf_from || gf_to > frames) {
+            fprintf(stderr, "[lrh] FAIL: bad LRH_GAME_FRAMES\n"); return 1;
+        }
+        if (!game_frames) { fprintf(stderr, "[lrh] FAIL: core doesn't export retro_manic_game_frame_count\n"); return 1; }
+    }
+
+    for (frame_no = 0; frame_no <= frames; frame_no++) {
+        if (frame_no == gf_from) gf_start = game_frames();
+        if (frame_no == gf_to)
+            fprintf(stderr, "[lrh] game frames %d..%d: %llu\n", gf_from, gf_to, (unsigned long long)(game_frames() - gf_start));
+        if (frame_no == frames) break;
         if (getenv("LRH_SAVESTATE_AT") && frame_no == atoi(getenv("LRH_SAVESTATE_AT"))) {
             size_t ss = core.serialize_size(); void* b = malloc(ss);
             bool a = core.serialize(b, ss), bb = core.unserialize(b, ss);

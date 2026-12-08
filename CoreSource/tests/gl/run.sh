@@ -15,6 +15,9 @@
 #   - save states made with one renderer load into the other with identical results
 #   - the software renderer's custom layout output (the 1x path) matches an independent
 #     nearest-neighbor reference (scaled.py), also after live layout changes
+#   - the game frame count the FPS counter reads (retro_manic_game_frame_count, exported even
+#     though symbols are hidden by default, like with the iOS toolchain): exactly the 3D frames
+#     a test ROM draws at 60/30/20/0 FPS, with both renderers and across a save state load
 #
 # Needs: cmake, ninja, g++, python3 + Pillow + numpy, Mesa (EGL, llvmpipe), libegl-dev, libgles-dev,
 #        gcc-arm-none-eabi, glslang-tools (optional, for the shader check).
@@ -36,6 +39,7 @@ for profile in OpenGLES3 OpenGL; do
     b="$W/build-$profile"
     cmake -S "$SRC/melonds-ds" -B "$b" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_JIT=OFF \
+        -DCMAKE_C_VISIBILITY_PRESET=hidden -DCMAKE_CXX_VISIBILITY_PRESET=hidden -DCMAKE_VISIBILITY_INLINES_HIDDEN=ON \
         -DENABLE_OPENGL=ON -DOPENGL_PROFILE=$profile "-DCMAKE_C_FLAGS=$STRICT_C" \
         -DFETCHCONTENT_SOURCE_DIR_MELONDS="$SRC/melonDS" > "$W/cmake-$profile.log"
     cmake --build "$b" -j"$(nproc)" > "$W/build-$profile.log"
@@ -50,6 +54,13 @@ extra="$(comm -23 "$W/imports.txt" "$W/es30.txt")"
 if [ -n "$extra" ]; then echo "FAIL: $extra"; exit 1; fi
 echo "   none ($(wc -l < "$W/imports.txt") imports, all ES 3.0)"
 
+echo "== exports (hidden by default, like the iOS toolchain)"
+for lib in "$GLES" "$GL"; do
+    nm -D --defined-only "$lib" | awk '{print $3}' | grep -qx "retro_manic_game_frame_count" \
+        || { echo "FAIL: $lib doesn't export retro_manic_game_frame_count"; exit 1; }
+done
+echo "   retro_manic_game_frame_count + $(nm -D --defined-only "$GLES" | awk '{print $3}' | grep -c "^retro_") retro_ symbols in all, $(nm -D --defined-only "$GLES" | awk '{print $3}' | grep -vc "^retro_") others"
+
 echo "== test ROMs"
 cd "$HERE/rom"
 arm-none-eabi-as -mcpu=arm946e-s arm7.s -o "$W/rom/arm7.o"
@@ -63,6 +74,13 @@ for t in 1 2 3 4 5 6; do
     arm-none-eabi-ld -T ds.ld "$W/rom/crt0.o" "$W/rom/main$t.o" -o "$W/rom/arm9_$t.elf" "$LIBGCC"
     arm-none-eabi-objcopy -O binary "$W/rom/arm9_$t.elf" "$W/rom/arm9_$t.bin"
     python3 mkrom.py "$W/rom/arm9_$t.bin" "$W/rom/arm7.bin" "$W/rom/test$t.nds" "GLTEST$t"
+done
+for k in 0 1 2 3; do   # scene 1, a 3D frame every k video frames (0 = no 3D)
+    arm-none-eabi-gcc -mcpu=arm946e-s -marm -O2 -ffreestanding -nostdlib -fno-builtin -DTEST=1 -DSWAP_EVERY=$k \
+        -c main.c -o "$W/rom/rate$k.o"
+    arm-none-eabi-ld -T ds.ld "$W/rom/crt0.o" "$W/rom/rate$k.o" -o "$W/rom/rate$k.elf" "$LIBGCC"
+    arm-none-eabi-objcopy -O binary "$W/rom/rate$k.elf" "$W/rom/rate$k.bin"
+    python3 mkrom.py "$W/rom/rate$k.bin" "$W/rom/arm7.bin" "$W/rom/rate$k.nds" "GFRATE$k"
 done
 
 echo "== test frontend"
@@ -177,5 +195,25 @@ LRH_SET_AT="20:melonds_custom_layout_config=0,0,1311,983,1311,0,1311,983,2622,98
 python3 "$HERE/scaled.py" sw_native_f0039.ppm sw_live_f0039.ppm "100,50,800,600,100,700,800,600,1000,1400" \
     || { echo "FAIL: software layout after live changes (stale pixels?)"; fail=1; }
 
-[ $fail = 0 ] && echo "== OK: ES == desktop OpenGL everywhere, no GL errors, frontend framebuffer within 4096x4096"
+echo "== game frame rate (FPS counter): 3D frames the game finished, as the core counts them"
+# rate<k>.nds draws a 3D frame every k video frames (0 = no 3D at all). Over the 60 frames 20..79
+# the core must count exactly 60/k, with either renderer, and keep counting across a state load.
+gf_check() {   # <log> <want> <what>
+    local got; got="$(sed -n 's/^\[lrh\] game frames 20\.\.80: //p' "$1")"
+    echo "   $3: $got"
+    [ "$got" = "$2" ] || { echo "FAIL: game frames, $3: got '$got', want $2"; fail=1; }
+}
+for k in 1 2 3 0; do
+    want=0; [ $k -gt 0 ] && want=$((60 / k))
+    for mode in software opengl; do
+        LRH_GAME_FRAMES=20,80 run "gf_${k}_$mode.log" "$GLES" "$W/rom/rate$k.nds" gles 80 "gf_${k}_$mode" 999 \
+            melonds_render_mode=$mode melonds_opengl_resolution=2 $COMMON "$NATIVE"
+        gf_check "gf_${k}_$mode.log" $want "a 3D frame every $k, $mode"
+    done
+done
+LRH_SAVE_AT=30:"$W/out/gf1.state" run gf_save.log "$GLES" "$W/rom/rate1.nds" gles 31 gf_save 999 $SOFT $COMMON "$NATIVE"
+LRH_LOAD_AT=30:"$W/out/gf1.state" LRH_GAME_FRAMES=20,80 run gf_load.log "$GLES" "$W/rom/rate1.nds" gles 80 gf_load 999 $GL2 $COMMON "$NATIVE"
+gf_check gf_load.log 60 "every frame, state loaded at frame 30"
+
+[ $fail = 0 ] && echo "== OK: ES == desktop OpenGL everywhere, no GL errors, frontend framebuffer within 4096x4096, game frame counts exact"
 exit $fail

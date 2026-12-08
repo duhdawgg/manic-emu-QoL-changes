@@ -2495,6 +2495,7 @@ void GPU3D::VBlank() noexcept
 
                 RenderNumPolygons = NumPolygons;
                 RenderFrameIdentical = false;
+                FinishedFrames++; // QoL build: a new 3D frame (FPS counter)
             }
             else
             {

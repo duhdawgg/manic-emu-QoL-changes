@@ -975,6 +975,13 @@ void *video_driver_get_ptr(void);
 
 video_driver_state_t *video_state_get_ptr(void);
 
+/* Manic EMU QoL build, the FPS counter's game rate for cores that don't count their own frames
+ * (gfx/video_game_frames.h): compare each software frame with the one before for the next 2
+ * seconds (ask again to keep it going), and read the counts: frames that changed, frames that
+ * were looked at. */
+void video_driver_want_game_frames(void);
+void video_driver_get_game_frames(uint64_t *changed, uint64_t *classified);
+
 bool video_driver_set_rotation(unsigned rotation);
 
 bool video_driver_set_video_mode(unsigned width,

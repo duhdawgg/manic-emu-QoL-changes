@@ -1409,6 +1409,45 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     return fps;
 }
 
+- (double)gameFramesPerSecond {
+    // The frames per second in which the game itself drew something new (the FPS counter's
+    // game rate), since the previous call. Two sources:
+    //  - a core that counts them itself exports retro_manic_game_frame_count (QoL build of
+    //    melonDS DS: the 3D frames the game finished);
+    //  - otherwise the video driver compares each software frame with the one before
+    //    (gfx/video_game_frames.h; mGBA for GB, GBC and GBA), only while this keeps asking.
+    // -1 when nothing new was drawn (e.g. a DS screen without 3D, a still GBA screen), when the
+    // frames can't be looked at (hardware-rendered: 3DS), and on the first call after a change.
+    // Called on the main thread, like the runloop that runs the core.
+    static retro_time_t lastTime = 0;
+    static uint64_t lastCount = 0;
+    static int lastSource = 0; // 1 = the core's own count, 2 = compared frames
+    uint64_t (*coreCount)(void) = NULL;
+#ifdef HAVE_DYNAMIC
+    runloop_state_t *runloop_st = runloop_state_get_ptr();
+    if (runloop_st && runloop_st->lib_handle)
+        coreCount = (uint64_t (*)(void))dylib_proc(runloop_st->lib_handle, "retro_manic_game_frame_count");
+#endif
+    uint64_t count = 0;
+    int source;
+    if (coreCount) {
+        count = coreCount();
+        source = 1;
+    } else {
+        video_driver_want_game_frames();
+        video_driver_get_game_frames(&count, NULL);
+        source = 2;
+    }
+    retro_time_t now = cpu_features_get_time_usec();
+    double fps = -1;
+    if (source == lastSource && lastTime > 0 && now > lastTime && count > lastCount)
+        fps = (double)(count - lastCount) * 1000000.0 / (double)(now - lastTime);
+    lastTime = now;
+    lastCount = count; // also resyncs after a count restarts (game reloaded)
+    lastSource = source;
+    return fps;
+}
+
 - (BOOL)loadGame:(NSString *_Nonnull)gamePath corePath:(NSString *_Nonnull)corePath completion:(void(^ _Nullable)(NSDictionary *_Nullable))completion {
     settings_t *settings = config_get_ptr();
     settings->bools.video_font_enable = false;//禁用通知

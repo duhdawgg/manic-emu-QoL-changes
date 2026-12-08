@@ -331,6 +331,11 @@ public:
     u32 FlushRequest = 0;
     u32 FlushAttributes = 0;
     u32 ScrolledLine[256]; // not part of the hardware state, don't serialize
+
+    // QoL build: 3D frames the game has finished (buffer swaps taken at VBlank while the
+    // rendering engine is on), for the FPS counter's game rate. Not part of the hardware
+    // state: never reset or serialized, so it only ever goes up.
+    u64 FinishedFrames = 0;
 };
 
 class Renderer3D
