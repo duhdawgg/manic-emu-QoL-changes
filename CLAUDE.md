@@ -123,6 +123,11 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   2 s after the last ask. Tests: `CoreSource/tests/fps/run.sh` (Linux, gcc + clang): the counter
   with frames shaped like mGBA's, and the real code extracted from `video_driver.c` and
   `ui_cocoatouch.m`, also under ASan/UBSan. Run them after touching any of it.
+- **Tests (Linux), FSR look:** `CoreSource/tests/fsr/run.sh`: both kinds of the look compile
+  (GLSL ES 3.00, SPIR-V) and match a numpy reference pass by pass, through RetroArch's OpenGL
+  path (power-of-two textures, software and OpenGL-core frames) and the slang path; the twins
+  must give identical pictures. Needs Mesa (EGL, llvmpipe) and glslang-tools. Run it after
+  touching the look (edit `gen/core_*.glsl`, then `gen/gen.py`; see its README).
 - **Fast-forward audio (RetroArch fork):** `audio_fastforward_speedup` must stay on (Manic sets
   it in `PlayViewController`), or fast-forward overflows the output buffer and crackles. The
   speed is measured over time windows in `audio_driver_flush`; the audio is time-stretched in
@@ -250,8 +255,20 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     menu. Can be a game shortcut like any menu item. The Settings switch follows it.
   - It counts frames the emulator outputs (60 = full speed), not a game's own rate: a 3DS game
     drawing at 30 still shows 60. The game's own rate is the next entry.
-- FSR 1 look, **building** (branch `claude/fsr`: the commits of `claude/fsr-on-hold`, up to
-  87bc98cb, put on top of main after build-64): see Findings, "DLSS / FSR".
+- FSR 1 look, **build-73** (published Dec 8 2026, got a Mac at once; not tested by the owner
+  yet). Branch `claude/fsr`, commit edc57a8c = main 454a6fbb (build-64) + the commits of
+  `claude/fsr-on-hold` (FSR code unchanged by the move; tests re-run, all pass). See Findings,
+  "DLSS / FSR". IPA checked against build-64, same 471 files. Changed: the app, Info.plist
+  (build 1073) and System.core: + the look's 6 files and 4 folders (byte-identical to the repo),
+  nothing else changed. Libretro, RealmSwift and Assets.car are byte-identical this time. No
+  compiler warnings in the changed Swift files.
+  - "FSR" in the built-in looks, slang + GLSL twin (`CoreSource/tests/fsr/README.md`). With it,
+    `updateDualScreenViews` lays the DS/3DS screens out at the game's render size
+    (`upscalerLayoutScale`: the biggest screen exact, no screen under the console's own
+    resolution, 3DS frame at least 400x480, at most device pixels) and again when the
+    Resolution changes, so FSR does the whole upscale. `Shader.isUpscaler` also covers
+    RetroArch's FSR presets and saved tweaks; `Shader.glslEquivalent` now maps the FSR look and
+    the downloaded pack's `edge-smoothing/*` looks for DS 2x-4x. AirPlay keeps 1.25 px/pt.
 - Done, **not built yet** (branch `claude/game-fps`, from `claude/fps-counter` 824c2f5a; owner
   approved the work Dec 7, the build waits for their word): the FPS counter also shows the game's
   own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
@@ -304,11 +321,11 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   and `Shader.glslEquivalent` doesn't map that, so edge-smoothing looks (FSR, xBRZ, ScaleFX...)
   show no shader at DS 2x-4x. FSR gains most on 3DS (1x-2x + FSR instead of 3x-4x); DS 4x leaves
   little to upscale; GB/GBA pixel art isn't what FSR is for.
-  **Done on branch `claude/fsr-on-hold` (Dec 7), building on `claude/fsr` (Dec 8):** an
+  **Done on branch `claude/fsr-on-hold` (Dec 7), built as build-73 from `claude/fsr` (Dec 8):** an
   "FSR" built-in look (slang + GLSL twin); with it the DS/3DS screens are laid out at the game's
   render size (`PlayViewController.upscalerLayoutScale`) and again on Resolution changes, and
   `Shader.glslEquivalent` handles the edge-smoothing folders. Linux test
-  `CoreSource/tests/fsr/run.sh`: all checks pass; details in that branch's
+  `CoreSource/tests/fsr/run.sh`: all checks pass; details in
   `CoreSource/tests/fsr/README.md`. Learned:
   RetroArch's OpenGL driver keeps pictures in power-of-two textures, so an FSR pass must read
   texels clamped to the picture (InputSize), not the texture; EASU's 12-tap pattern changes where
@@ -322,8 +339,8 @@ Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026); FPS
 counter (build-64, tested, merged Dec 8 2026).
-1. **FSR build** (see Findings, "DLSS / FSR"): started Dec 8 when the owner said build-64 works,
-   on `claude/fsr` (`claude/fsr-on-hold` put on top of main). Merge into main once tested.
+1. **Owner tests build-73** (FSR, see Done and Findings, "DLSS / FSR"), with the FPS counter on
+   for the frame rate. If it works, merge `claude/fsr` into main, with the owner's OK.
 2. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
    build only when the owner says. Rebase onto main after the builds before it are merged.
 3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
