@@ -265,8 +265,9 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     drawing at 30 still shows 60. The game's own rate is the next entry.
 - FSR 1 look, **build-73** (published Dec 8 2026, got a Mac at once; owner's first test, 3DS
   1x, Pokémon X: it works (their Original/FSR screenshots, zoomed: the stair-steps are smoothed),
-  but they saw no difference at normal size; both shots showed "81 FPS", asked whether
-  fast-forward was on). Branch `claude/fsr`, commit edc57a8c = main 454a6fbb (build-64) + the commits of
+  but they saw no difference at normal size (the phone's 3DS top screen is about 2.5 inches, a
+  game pixel about 3 device pixels). The "81 FPS" in both shots was fast-forward set to 2x:
+  that scene reached about 1.35x speed at 1x). Branch `claude/fsr`, commit edc57a8c = main 454a6fbb (build-64) + the commits of
   `claude/fsr-on-hold` (FSR code unchanged by the move; tests re-run, all pass). See Findings,
   "DLSS / FSR". IPA checked against build-64, same 471 files. Changed: the app, Info.plist
   (build 1073) and System.core: + the look's 6 files and 4 folders (byte-identical to the repo),
