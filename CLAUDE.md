@@ -231,8 +231,13 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     and fully cleared every frame; now a column table, row copies, and a clear only on layout
     changes. About half the frame time at device resolution on the Linux test machine (16 ms
     to 7.5 ms, emulation included); output verified identical.
-- Building, **not shipped yet** (branch `claude/fps-counter`, commit 824c2f5a = main 7a5e4cad +
-  the FPS counter files of e92838ec + the game-menu switch; build 64):
+- FPS counter, **build-64** (published Dec 8 2026 after 15 tries for a Mac; not tested by the
+  owner yet). Branch `claude/fps-counter`, commit 824c2f5a = main 7a5e4cad + the FPS counter files
+  of e92838ec + the game-menu switch. IPA checked against build-55, same 471 files. Changed: the
+  app, Libretro (adds `framesPerSecond`, no `gameFramesPerSecond`) and Info.plist (build 1064).
+  System.core changed only in zip timestamps. RealmSwift changed only its UUID and which of two
+  `_objc_msgSend` GOT slots the stubs read; every stub calls the same function. The SideStore copy
+  (2.0.64) matches the release except the version numbers.
   - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
     the top corner of the game screen, refreshed twice a second from RetroArch's frame count
     (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused,
@@ -313,9 +318,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026).
-1. **FPS counter build** (see Done): build 64 on `claude/fps-counter` (build 59 was cancelled
-   before it got a Mac, so the owner's game-menu switch could go in). Needed to measure FSR and a
-   120 Hz option.
+1. **Owner tests build-64** (FPS counter, see Done). If it works, merge `claude/fps-counter` into
+   main, with the owner's OK. It's needed to measure FSR and a 120 Hz option.
 2. **FSR build** (see Findings, "DLSS / FSR"): the owner said yes (Dec 7) to building it right
    after they've tried build 64. Rebase `claude/fsr-on-hold` onto main once the FPS build is merged.
 3. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
