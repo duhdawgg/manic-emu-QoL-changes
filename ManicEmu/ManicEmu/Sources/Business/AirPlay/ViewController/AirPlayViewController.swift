@@ -16,6 +16,11 @@ class AirPlayViewController: UIViewController {
     
     weak var libretroView: UIView?
     
+    ///The game view's size on the TV in its own points (what addLibretroView returned), and how
+    ///many times bigger it is laid out (see setDrawingScale).
+    private var gameViewSize: CGSize = .zero
+    private(set) var drawingScale: CGFloat = 1
+    
     override func viewDidLoad() {
         super.viewDidLoad()
         
@@ -60,6 +65,8 @@ class AirPlayViewController: UIViewController {
             break
         }
         
+        gameViewSize = dimensions
+        drawingScale = 1
         gameContainerView.transform = .identity
         gameContainerView.subviews.forEach { $0.removeFromSuperview() }
         let gameViewHeight = dimensions.height
@@ -80,11 +87,36 @@ class AirPlayViewController: UIViewController {
             gameContainerView.transform = CGAffineTransform(scaleX: scale, y: scale)
         } else {
             DispatchQueue.main.asyncAfter(delay: 1) {
-                let scale = self.view.frame.size.height/gameViewHeight
+                let scale = self.view.frame.size.height/(gameViewHeight*self.drawingScale)
                 self.gameContainerView.transform = CGAffineTransform(scaleX: scale, y: scale)
             }
         }
         
         return dimensions
+    }
+    
+    ///TV pixels per point of the game view's size on the TV (nil while the TV's size is unknown).
+    var tvPixelsPerPoint: CGFloat? {
+        guard gameViewSize.height > 0,
+              let window = ExternalSceneDelegate.externalWindow, window.bounds.height > 0 else { return nil }
+        //The game view is scaled to the TV's height (see addLibretroView)
+        return window.bounds.height*window.screen.nativeScale/gameViewSize.height
+    }
+    
+    ///Lays the game view out `scale` times bigger and shrinks it by the same factor on the TV: it
+    ///keeps its size there, and RetroArch, which draws at the view's size in points times the
+    ///phone's scale, draws `scale` times more pixels. 1 = as addLibretroView laid it out.
+    func setDrawingScale(_ scale: CGFloat) {
+        guard scale > 0, scale != drawingScale, gameViewSize.height > 0,
+              let window = ExternalSceneDelegate.externalWindow, window.bounds.height > 0 else { return }
+        drawingScale = scale
+        let size = CGSize(width: gameViewSize.width*scale, height: gameViewSize.height*scale)
+        gameContainerView.transform = .identity
+        gameContainerView.snp.remakeConstraints { make in
+            make.center.equalToSuperview()
+            make.size.equalTo(size)
+        }
+        let fit = window.bounds.height/size.height
+        gameContainerView.transform = CGAffineTransform(scaleX: fit, y: fit)
     }
 }

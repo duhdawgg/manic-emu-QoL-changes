@@ -137,9 +137,27 @@ void cocoa_gl_gfx_ctx_update(void)
 }
 #else
 #if defined(HAVE_COCOATOUCH)
+/* Manic (AirPlay): the GL frame is sized as the view's points times the phone's native scale
+ * (cocoa_gl_gfx_ctx_get_video_size) and touches are mapped the same way, so the drawable keeps
+ * that scale in any window, also on the TV's screen (UIKit can give a view its window's screen
+ * scale). As MetalLayerView does for Vulkan. */
+@interface ManicGLKView : GLKView
+@end
+
+@implementation ManicGLKView
+- (void)didMoveToWindow
+{
+   float scale;
+   [super didMoveToWindow];
+   scale = cocoa_screen_get_native_scale();
+   if (self.window && scale > 0.0f && self.contentScaleFactor != scale)
+      self.contentScaleFactor = scale;
+}
+@end
+
 void *glkitview_init(void)
 {
-   glk_view                      = [GLKView new];
+   glk_view                      = [ManicGLKView new];
 #if TARGET_OS_IOS
    glk_view.multipleTouchEnabled = YES;
 #endif

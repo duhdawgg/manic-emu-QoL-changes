@@ -128,6 +128,20 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   path (power-of-two textures, software and OpenGL-core frames) and the slang path; the twins
   must give identical pictures. Needs Mesa (EGL, llvmpipe) and glslang-tools. Run it after
   touching the look (edit `gen/core_*.glsl`, then `gen/gen.py`; see its README).
+- **AirPlay with FSR (drawing scale):** RetroArch sizes its frame as the game view's points
+  times the phone's native scale (`cocoa_screen_get_native_scale`) and maps touches the same way.
+  With an upscaler look on AirPlay, `AirPlayViewController.setDrawingScale` lays the view out m
+  times bigger and shrinks it by m on the TV (m = TV pixels per point / phone scale, at most
+  4096 px on a side), so the frame is drawn at the TV's resolution. The DS/3DS layout is worked
+  out in TV-layout points, then scaled per axis (`airPlayUpscalerScales`); the touch frame
+  (`touchInputFrame`) is in the game view's points (times m). The RetroArch fork's
+  `MetalLayerView` (Vulkan) and `ManicGLKView` (OpenGL, DS 2x-4x) keep their drawable at the
+  phone's native scale in `didMoveToWindow`: UIKit can give a view the scale of its window's
+  screen (Apple's QA1909 says to set a GLKView's scale after it's in a window), and the picture
+  would then be drawn at another size than RetroArch expects. Not seen on a device yet whether
+  UIKit does that on the TV; keeping the scale is harmless either way (no change on the phone at
+  standard zoom). Read layout strings with `Double(_:)`: SwifterSwift's `String.cgFloat()` uses
+  the region's decimal separator.
 - **Fast-forward audio (RetroArch fork):** `audio_fastforward_speedup` must stay on (Manic sets
   it in `PlayViewController`), or fast-forward overflows the output buffer and crackles. The
   speed is measured over time windows in `audio_driver_flush`; the audio is time-stretched in
@@ -280,7 +294,17 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     resolution, 3DS frame at least 400x480, at most device pixels) and again when the
     Resolution changes, so FSR does the whole upscale. `Shader.isUpscaler` also covers
     RetroArch's FSR presets and saved tweaks; `Shader.glslEquivalent` now maps the FSR look and
-    the downloaded pack's `edge-smoothing/*` looks for DS 2x-4x. AirPlay keeps 1.25 px/pt.
+    the downloaded pack's `edge-smoothing/*` looks for DS 2x-4x. AirPlay kept 1.25 px/pt (see
+    the next entry).
+- FSR on AirPlay, **not built yet** (branch `claude/fsr-airplay`, from `claude/fsr` f36270ff;
+  the owner asked for it Dec 8 and approved its build): with the FSR look, the TV picture is
+  drawn at the TV's own resolution and FSR upscales straight to it (before: 3 phone pixels per
+  point of the TV layout, stretched by iOS, and the DS/3DS screens laid out at 1.25 px/pt). Each
+  DS/3DS screen gets the game's render size, as on the phone. Other looks and the phone screen
+  are unchanged. See Gotchas, "AirPlay with FSR". Checked with a one-off Python model of the new
+  math, 7040 cases (DS/3DS, 1x-4x, every AirPlay layout and scaling, swapped screens, 1080p and
+  4K TVs): drawn at the TV's pixels, same size on the TV, screens where they were, touch frames
+  matching, Azahar's frame at least 400x480.
 - Done, **not built yet** (branch `claude/game-fps`, from `claude/fps-counter` 824c2f5a; owner
   approved the work Dec 7, the build waits for their word): the FPS counter also shows the game's
   own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
@@ -353,18 +377,21 @@ fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged De
 counter (build-64, tested, merged Dec 8 2026).
 1. **Owner tests build-73** (FSR, see Done and Findings, "DLSS / FSR"), with the FPS counter on
    for the frame rate. If it works, merge `claude/fsr` into main, with the owner's OK.
-2. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
+2. **Owner tests FSR on AirPlay** (branch `claude/fsr-airplay`, on top of `claude/fsr`; see
+   Done): FSR vs Original on the TV, DS at 1x and 2x-4x, touch on the DS bottom screen. If it
+   works, merge it into main (it includes `claude/fsr`), with the owner's OK.
+3. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
    build only when the owner says. Rebase onto main after the builds before it are merged.
-3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+4. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-4. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-5. Better texture filtering; async shader compilation and the 3DS game rate (one Azahar core
+5. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+6. Better texture filtering; async shader compilation and the 3DS game rate (one Azahar core
    rebuild from `manic-alpha3`, see Findings, "3DS core source").
-6. Pokémon Omega Ruby compatibility on Azahar.
+7. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

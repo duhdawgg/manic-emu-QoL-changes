@@ -813,6 +813,18 @@ enum
     self.metalLayer.opaque = YES;
 }
 
+/* Manic (AirPlay): RetroArch sizes its frame as the view's points times the phone's native
+ * scale and maps touches the same way, so the drawable keeps that scale in any window, also
+ * on the TV's screen (UIKit can give a view its window's screen scale). */
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    float scale = cocoa_screen_get_native_scale();
+    if (self.window && scale > 0.0f && self.metalLayer.contentsScale != scale) {
+        self.contentScaleFactor = scale;
+        self.metalLayer.contentsScale = scale;
+    }
+}
+
 @end
 #endif
 

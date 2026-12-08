@@ -1739,6 +1739,7 @@ extension PlayViewController {
             LibretroCore.sharedInstance().setShader(nil)
         }
         
+        updateAirPlayDrawingScale()
         updateDualScreenViews()
     }
     
@@ -2777,6 +2778,7 @@ extension PlayViewController {
                     dimensions = dimensions.applying(CGAffineTransform(scaleX: hostingWindow.screen.scale, y: hostingWindow.screen.scale))
                 }
                 aiplayScaledDimensions = airPlayViewController.addLibretroView(gameMetalView, dimensions: dimensions, scalingType: Settings.defalut.airPlayScaling)
+                updateAirPlayDrawingScale()
                 updateDualScreenViews()
                 updateNDSCursor()
             }
@@ -3222,7 +3224,10 @@ extension PlayViewController {
             var layout: String = ""
             let ratio = 0.3
             
-            let scale = isOriginalShader ? hostingWindow.screen.scale : 1.25
+            //FSR: the layout is worked out in the TV layout's points, then scaled so that each
+            //screen gets the game's render size (see airPlayUpscalerScales)
+            let fitsRenderSize = isAirPlayUpscaler(shaderPath: shaderPath)
+            let scale = fitsRenderSize ? 1 : (isOriginalShader ? hostingWindow.screen.scale : 1.25)
             let dimensions = aiplayScaledDimensions.applying(CGAffineTransform(scaleX: scale, y: scale))
             let bufferSize = "\(dimensions.width.rounded1()),\(dimensions.height.rounded1())"
             let bottomRatio = 0.75 //NDS和3DS的bottom屏幕都是3:4
@@ -3289,6 +3294,17 @@ extension PlayViewController {
                 }
             }
             
+            //FSR: the touch screen's frame in the game view's points, which outnumber the TV
+            //layout's while the view draws at the TV's resolution (see updateAirPlayDrawingScale)
+            var upscalerTouchFrame: [CGFloat]? = nil
+            if fitsRenderSize {
+                let values = layoutNumbers(layout)
+                let drawingScale = ExternalSceneDelegate.airPlayViewController?.drawingScale ?? 1
+                upscalerTouchFrame = values.count == 10 ? (manicGame.swapScreen ? values[0...3] : values[4...7]).map { $0*drawingScale } : []
+                let scales = airPlayUpscalerScales(shaderPath: shaderPath, layout: layout) ?? (x: 1.25, y: 1.25)
+                layout = scaledLayout(layout, scaleX: scales.x, scaleY: scales.y)
+            }
+            
             Log.debug(">>>>>传入核心的Layout:\(layout)")
             if manicGame.gameType == .ds {
                 LibretroCore.sharedInstance().setNDSCustomLayout(layout)
@@ -3303,7 +3319,7 @@ extension PlayViewController {
                                            bottomRect: bottomRect, isAirPlay: true)
                 }
             }
-            let params = (manicGame.swapScreen ? (layout.components(separatedBy: ",")[0...3]) : (layout.components(separatedBy: ",")[4...7])).compactMap({ $0.cgFloat() })
+            let params = upscalerTouchFrame ?? (manicGame.swapScreen ? (layout.components(separatedBy: ",")[0...3]) : (layout.components(separatedBy: ",")[4...7])).compactMap({ $0.cgFloat() })
             if params.count == 4 {
                 if manicGame.gameType == .ds {
                     DSEmulatorBridge.shared.touchInputFrame = CGRect(x: params[0], y: params[1], width: params[2], height: params[3]).applying(CGAffineTransform(scaleX: 1/scale, y: 1/scale))
@@ -3388,7 +3404,8 @@ extension PlayViewController {
     ///FSR looks (Shader.isUpscaler) scale the game picture up to the screen themselves, so the
     ///core should draw each screen at the game's own render size, not smaller (detail lost) or
     ///bigger (the core's plain scaling would do part of FSR's job). Returns that layout scale in
-    ///pixels per point (at most the device's), or nil when the look isn't an upscaler.
+    ///pixels per point (at most maxScale: the pixels the game view draws per point), or nil when
+    ///the look isn't an upscaler.
     private func upscalerLayoutScale(shaderPath: String?, screenFrames: [CGRect], maxScale: CGFloat) -> CGFloat? {
         guard let shaderPath, Shader.isUpscaler(relativePath: shaderPath) else { return nil }
         //Both DS screens are 256x192 and both 3DS screens 240 high (400 and 320 wide), times
@@ -3417,6 +3434,85 @@ extension PlayViewController {
     private var isUpscalerLook: Bool {
         guard let shaderPath = shaderRelativePath(dsRenderMode: dsRenderMode) else { return false }
         return Shader.isUpscaler(relativePath: shaderPath)
+    }
+    
+    ///AirPlay: whether the TV layout follows the game's render size (an upscaler look on DS or
+    ///3DS, the systems upscalerLayoutScale handles, with the game on the TV).
+    private func isAirPlayUpscaler(shaderPath: String?) -> Bool {
+        guard let shaderPath, Shader.isUpscaler(relativePath: shaderPath),
+              manicGame.gameType == .ds || manicGame.isAzahar3DS else { return false }
+        return isGameViewOnTV
+    }
+    
+    ///Whether the game view is on the TV (updateAirPlay puts it there when AirPlay is on in the
+    ///settings).
+    private var isGameViewOnTV: Bool {
+        guard let airPlayViewController = ExternalSceneDelegate.airPlayViewController, let gameMetalView else { return false }
+        return gameMetalView.isDescendant(of: airPlayViewController.view)
+    }
+    
+    ///AirPlay with an upscaler look: core pixels per point of the TV layout (`layout`, in points),
+    ///per axis, giving each screen the game's render size as on the phone (upscalerLayoutScale,
+    ///and Azahar's smallest frame), at most the pixels the game view draws.
+    private func airPlayUpscalerScales(shaderPath: String?, layout: String) -> (x: CGFloat, y: CGFloat)? {
+        let values = layoutNumbers(layout)
+        guard values.count == 10, let hostingWindow else { return nil }
+        let screenFrames = [CGRect(x: values[0], y: values[1], width: values[2], height: values[3]),
+                            CGRect(x: values[4], y: values[5], width: values[6], height: values[7])]
+        //The game view draws drawingScale times its TV layout size, times the phone's native scale
+        //(see updateAirPlayDrawingScale): the TV's pixels with FSR
+        let drawingScale = ExternalSceneDelegate.airPlayViewController?.drawingScale ?? 1
+        guard let scale = upscalerLayoutScale(shaderPath: shaderPath,
+                                              screenFrames: screenFrames,
+                                              maxScale: drawingScale*hostingWindow.screen.nativeScale) else { return nil }
+        var scaleX = scale
+        var scaleY = scale
+        if manicGame.isAzahar3DS {
+            //Azahar's smallest custom-layout frame is 400x480 (see the phone layout above)
+            scaleX = max(scaleX, 400/max(values[8], 1))
+            scaleY = max(scaleY, 480/max(values[9], 1))
+        }
+        return (x: scaleX, y: scaleY)
+    }
+    
+    ///The numbers of a custom layout string. Double(_:) reads "1066.7" the same in every region
+    ///(String.cgFloat() follows the region's decimal separator).
+    private func layoutNumbers(_ layout: String) -> [CGFloat] {
+        layout.components(separatedBy: ",").compactMap { Double($0).map { CGFloat($0) } }
+    }
+    
+    ///A custom layout (x,y,width,height of both screens, then the frame's width,height) scaled per axis.
+    private func scaledLayout(_ layout: String, scaleX: CGFloat, scaleY: CGFloat) -> String {
+        let values = layoutNumbers(layout)
+        guard values.count == 10 else { return layout }
+        return values.enumerated().map { index, value in
+            "\((value*(index % 2 == 0 ? scaleX : scaleY)).rounded1())"
+        }.joined(separator: ",")
+    }
+    
+    ///AirPlay: RetroArch draws the game view at its size in points times the phone's scale, and iOS
+    ///stretches the picture to fill the TV. With an upscaler look (FSR) the view is laid out bigger
+    ///and shrunk on the TV by the same factor instead, so the picture is drawn at the TV's own
+    ///resolution and FSR's output reaches the TV unscaled. Other looks: as before.
+    private func updateAirPlayDrawingScale() {
+        guard ExternalSceneDelegate.isAirPlaying, isGameViewOnTV,
+              let airPlayViewController = ExternalSceneDelegate.airPlayViewController,
+              let hostingWindow else { return }
+        var drawingScale: CGFloat = 1
+        if !manicGame.safeMode, manicGame.isLibretroType,
+           manicGame.supportGlslShaders || manicGame.supportSlangShaders,
+           isUpscalerLook, let tvPixelsPerPoint = airPlayViewController.tvPixelsPerPoint {
+            //RetroArch's Vulkan and OpenGL drivers draw at the view's size times the phone's
+            //native scale (cocoa_screen_get_native_scale; the views keep it on the TV, see
+            //MetalLayerView and ManicGLKView)
+            drawingScale = tvPixelsPerPoint/hostingWindow.screen.nativeScale
+            //At most 4096 pixels on the longest side (4K)
+            let longestSide = max(aiplayScaledDimensions.width, aiplayScaledDimensions.height)*tvPixelsPerPoint
+            if longestSide > 4096 {
+                drawingScale *= 4096/longestSide
+            }
+        }
+        airPlayViewController.setDrawingScale(drawingScale)
     }
     
     private func quit() {
@@ -3591,6 +3687,7 @@ extension PlayViewController {
                 //Switching renderers changes the video context, which RetroArch only sets up
                 //while a game loads: reload it, keeping its state (as for PS1 and PSP).
                 dsRenderMode = renderMode
+                updateAirPlayDrawingScale() //a look without an OpenGL version shows none at 2x-4x
                 updateDualScreenViews() //the layout's pixel scale depends on the shader in effect (see there)
                 //The shader for the new renderer (GLSL at 2x-4x, slang at 1x) can only go on once
                 //RetroArch has switched video drivers, i.e. after the reload.
