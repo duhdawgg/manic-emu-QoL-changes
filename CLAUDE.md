@@ -150,6 +150,14 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
 - ipa-signer's repack sets 2.0.N / build N in the app's and JITEnabler.appex's Info.plist, and
   garbles one non-ASCII file name (HXPhotoPicker's sample music `天外来物`; our CI zip has no
   UTF-8 flag). Harmless, and the same in every build so far.
+- SideStore updates (from SideStore's own code, develop branch, Dec 2026): pulling down on the
+  Sources tab reloads nothing; Browse, News and My Apps reload the sources. My Apps' Updates
+  list can miss an update (it filters on a saved `hasUpdate` field SideStore never writes); the
+  button next to the app in Browse ("Update" / "Open") compares the versions directly. Fallback:
+  My Apps > + > Install from URL (newer SideStore; else download in Safari, + > Choose from
+  Files) with `https://github.com/duhdawgg/ipa-signer/releases/download/manic-builds/ManicEmu-QoL-build-N.ipa`;
+  it installs over the old build and keeps the data. 2.0.73 didn't show up for the owner after
+  pulling down on Sources; they got it after these steps (which one worked isn't known).
 - SideStore sign-in (Apple has returned 503 since Nov 20 for SideStore 0.7.0 and older), what
   worked for the owner: User Customizations: On-Device Anisette off, Reset adi.pb. Anisette
   Servers: `mac-ani.jkcoxson.com`, auto-rotation off. Anisette Client Configuration: Client Info
@@ -255,8 +263,10 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     menu. Can be a game shortcut like any menu item. The Settings switch follows it.
   - It counts frames the emulator outputs (60 = full speed), not a game's own rate: a 3DS game
     drawing at 30 still shows 60. The game's own rate is the next entry.
-- FSR 1 look, **build-73** (published Dec 8 2026, got a Mac at once; not tested by the owner
-  yet). Branch `claude/fsr`, commit edc57a8c = main 454a6fbb (build-64) + the commits of
+- FSR 1 look, **build-73** (published Dec 8 2026, got a Mac at once; owner's first test, 3DS
+  1x, Pokémon X: it works (their Original/FSR screenshots, zoomed: the stair-steps are smoothed),
+  but they saw no difference at normal size; both shots showed "81 FPS", asked whether
+  fast-forward was on). Branch `claude/fsr`, commit edc57a8c = main 454a6fbb (build-64) + the commits of
   `claude/fsr-on-hold` (FSR code unchanged by the move; tests re-run, all pass). See Findings,
   "DLSS / FSR". IPA checked against build-64, same 471 files. Changed: the app, Info.plist
   (build 1073) and System.core: + the look's 6 files and 4 folders (byte-identical to the repo),
