@@ -1,5 +1,5 @@
-commit: c8171879e431744fc1f0efe03152568ffe676730
-branch: claude/ds-upscaling
-run: 55
+commit: 824c2f5a73e7331fc4f4d1cb32467f5fbf2d7c4a
+branch: claude/fps-counter
+run: 64
 result: success
 published: success
