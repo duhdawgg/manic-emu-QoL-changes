@@ -261,7 +261,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   "DLSS / FSR". IPA checked against build-64, same 471 files. Changed: the app, Info.plist
   (build 1073) and System.core: + the look's 6 files and 4 folders (byte-identical to the repo),
   nothing else changed. Libretro, RealmSwift and Assets.car are byte-identical this time. No
-  compiler warnings in the changed Swift files.
+  compiler warnings in the changed Swift files. The SideStore copy (2.0.73) matches the release
+  except the version numbers.
   - "FSR" in the built-in looks, slang + GLSL twin (`CoreSource/tests/fsr/README.md`). With it,
     `updateDualScreenViews` lays the DS/3DS screens out at the game's render size
     (`upscalerLayoutScale`: the biggest screen exact, no screen under the console's own
