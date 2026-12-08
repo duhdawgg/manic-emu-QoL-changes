@@ -652,6 +652,10 @@ static void netplay_start_task_pump_if_paused(BOOL advertise)
     return [[self getRetroArch] framesPerSecond];
 }
 
+- (double)gameFramesPerSecond {
+    return [[self getRetroArch] gameFramesPerSecond];
+}
+
 - (NSArray<ShaderParameter *> *_Nullable)loadParameters {
     return [[self getRetroArch] loadParameters];
 }

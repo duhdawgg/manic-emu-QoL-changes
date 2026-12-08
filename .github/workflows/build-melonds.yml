@@ -117,6 +117,8 @@ jobs:
           SIZE=$(stat -f %z "$LIB"); echo "Size: $SIZE"
           [ "$SIZE" -gt 1000000 ] || { echo "error: core is suspiciously small"; exit 1; }
           nm -gU "$LIB" | grep -q " _retro_run$" || { echo "error: core has no retro_run"; exit 1; }
+          # The FPS counter's game rate (QoL build) reads this; symbols are hidden unless exported.
+          nm -gU "$LIB" | grep -q " _retro_manic_game_frame_count$" || { echo "error: core doesn't export retro_manic_game_frame_count"; exit 1; }
           strings "$LIB" > /tmp/core-strings.txt  # (piping into grep -q makes strings complain)
           grep -qx "melonds_render_mode" /tmp/core-strings.txt || { echo "error: core options missing"; exit 1; }
           if [ "${{ steps.opts.outputs.gl }}" = "ON" ]; then

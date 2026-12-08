@@ -56,6 +56,11 @@ typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int32_t 
 #ifndef TEST
 #define TEST 1
 #endif
+// Game frame rate test (FPS counter): a 3D frame every SWAP_EVERY video frames (2 = 30 FPS,
+// 3 = 20 FPS); 0 = no 3D at all (nothing drawn, no buffer swaps).
+#ifndef SWAP_EVERY
+#define SWAP_EVERY 1
+#endif
 
 static void wait_vblank(void)
 {
@@ -446,6 +451,10 @@ int main(void)
 
     for (;;)
     {
+#if SWAP_EVERY == 0
+        wait_vblank();
+        continue;
+#endif
         identity_matrices();
 #if TEST == 1 || TEST == 4
         scene1();
@@ -460,6 +469,7 @@ int main(void)
 #endif
         R32(SWAP_BUFFERS) = (TEST == 3) ? 2 : 0;   // W-buffer in scene 3
         wait_vblank();
+        for (int i = 1; i < SWAP_EVERY; i++) wait_vblank();
 #if TEST == 4
         // capture the 3D layer into bank B (256x192, source A = 3D)
         R32(DISPCAPCNT) = (1u << 31) | (1u << 16) | (3u << 20) | (1u << 24) | 16;

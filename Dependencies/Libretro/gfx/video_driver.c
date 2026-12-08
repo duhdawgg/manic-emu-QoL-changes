@@ -32,6 +32,7 @@
 
 #include "video_driver.h"
 #include "video_filter.h"
+#include "video_game_frames.h"
 #include "video_display_server.h"
 
 #include "gfx_animation.h"
@@ -476,6 +477,25 @@ struct retro_hw_render_callback *video_driver_get_hw_context(void)
 {
    video_driver_state_t *video_st         = &video_driver_st;
    return VIDEO_DRIVER_GET_HW_CONTEXT_INTERNAL(video_st);
+}
+
+/* Manic EMU QoL build: the FPS counter's game rate for cores that don't count their own frames
+ * (video_game_frames.h). Frames are only compared until shortly after the counter last asked. */
+static video_game_frames_t video_game_frames_st;
+static retro_time_t video_game_frames_wanted_until;
+
+void video_driver_want_game_frames(void)
+{
+   /* The counter asks every 0.5 s; 2 s without asking means it's gone. */
+   video_game_frames_wanted_until = cpu_features_get_time_usec() + 2000000;
+}
+
+void video_driver_get_game_frames(uint64_t *changed, uint64_t *classified)
+{
+   if (changed)
+      *changed    = video_game_frames_st.changed;
+   if (classified)
+      *classified = video_game_frames_st.classified;
 }
 
 video_driver_state_t *video_state_get_ptr(void)
@@ -3524,6 +3544,8 @@ bool video_driver_init_internal(bool *video_is_threaded, bool verbosity_enabled)
    /* Reset video frame count */
    video_st->frame_count             = 0;
    video_st->frame_drop_count        = 0;
+   /* Manic QoL: don't compare the next frame with one from before (e.g. another game) */
+   video_game_frames_forget(&video_game_frames_st);
 
    tmp                               = input_state_get_ptr()->current_driver;
    /* Need to grab the "real" video driver interface on a reinit. */
@@ -3689,6 +3711,23 @@ void video_driver_frame(const void *data, unsigned width,
    if (     runloop_st->flags & RUNLOOP_FLAG_PAUSED
          || runloop_st->core_run_time > runloop_st->core_runtime_last)
       runloop_st->core_run_time     = 0;
+
+   /* Manic QoL: compare the frame with the one before, for the FPS counter's game rate,
+    * only while the counter asks for it (video_driver_want_game_frames). */
+   if (video_game_frames_wanted_until)
+   {
+      if (new_time < video_game_frames_wanted_until)
+         video_game_frames_add(&video_game_frames_st,
+               (data == RETRO_HW_FRAME_BUFFER_VALID) ? NULL : data,
+               data == RETRO_HW_FRAME_BUFFER_VALID,
+               width, height, pitch,
+               (video_driver_pix_fmt == RETRO_PIXEL_FORMAT_XRGB8888) ? 4 : 2);
+      else
+      {
+         video_game_frames_wanted_until = 0;
+         video_game_frames_free(&video_game_frames_st);
+      }
+   }
 
    if (data)
       video_st->frame_cache_data = data;

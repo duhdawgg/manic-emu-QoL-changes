@@ -158,6 +158,10 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 /// Frames the running game produced per second since the previous call (FPS counter).
 /// -1 until there are two samples to compare.
 - (double)framesPerSecond;
+/// Frames per second in which the game itself drew something new, since the previous call
+/// (FPS counter's game rate: DS 3D frames, GB/GBC/GBA frames that changed). -1 when unknown
+/// (3DS) or when nothing new was drawn.
+- (double)gameFramesPerSecond;
 - (NSArray<ShaderParameter *> *_Nullable)loadParameters;
 - (void)updateParameterWith:(NSString *_Nonnull)identifier
                       value:(float)value

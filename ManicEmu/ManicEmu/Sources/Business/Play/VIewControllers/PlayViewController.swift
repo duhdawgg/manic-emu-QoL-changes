@@ -2569,6 +2569,8 @@ extension PlayViewController {
     
     ///Shows or hides the FPS counter (Settings > Play > FPS Counter): the game's frames per
     ///second, counted by RetroArch (so fast-forward shows its real rate), in the top corner.
+    ///When known, it also shows how many of them the game itself drew something new in
+    ///("60 FPS · game 30"): DS 3D frames, GB/GBC/GBA frames that changed (not 3DS yet).
     private func updateFPSCounter() {
         let enabled = manicGame.isLibretroType && (Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false)
         guard enabled else {
@@ -2579,7 +2581,7 @@ extension PlayViewController {
             return
         }
         if fpsLabel == nil {
-            let label = UILabel()
+            let label = FPSCounterLabel()
             label.font = UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
             label.textColor = .white
             label.backgroundColor = UIColor.black.withAlphaComponent(0.55)
@@ -2596,7 +2598,9 @@ extension PlayViewController {
                 make.width.greaterThanOrEqualTo(64)
             }
             fpsLabel = label
-            _ = LibretroCore.sharedInstance().framesPerSecond() //start a fresh measurement
+            //start a fresh measurement
+            _ = LibretroCore.sharedInstance().framesPerSecond()
+            _ = LibretroCore.sharedInstance().gameFramesPerSecond()
         }
         if let fpsLabel {
             view.bringSubviewToFront(fpsLabel)
@@ -2609,10 +2613,18 @@ extension PlayViewController {
                 //way through: while paused (game menu) nothing runs, and the interval in which
                 //it resumed is partly paused time. Meanwhile the last rate stays up.
                 let fps = LibretroCore.sharedInstance().framesPerSecond()
+                let gameFps = LibretroCore.sharedInstance().gameFramesPerSecond()
                 let paused = self.isPaused
                 defer { self.fpsPausedAtLastTick = paused }
                 guard !paused, !self.fpsPausedAtLastTick else { return }
-                label.text = fps < 0 ? "-- FPS" : String(format: "%.0f FPS", fps)
+                if fps < 0 {
+                    label.text = "-- FPS"
+                } else if gameFps < 0 {
+                    //unknown (3DS), or the game drew nothing new (DS screen without 3D, still GBA screen)
+                    label.text = String(format: "%.0f FPS", fps)
+                } else {
+                    label.text = String(format: "%.0f FPS · game %.0f", fps, gameFps)
+                }
             }
         }
     }
@@ -4641,5 +4653,19 @@ extension PlayViewController {
         if let currentPlayViewController {
             currentPlayViewController.updateWiiController()
         }
+    }
+}
+
+///The FPS counter's label: some room between the text and the rounded edges.
+private final class FPSCounterLabel: UILabel {
+    private let insets = UIEdgeInsets(top: 0, left: 6, bottom: 0, right: 6)
+
+    override func drawText(in rect: CGRect) {
+        super.drawText(in: rect.inset(by: insets))
+    }
+
+    override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        return CGSize(width: size.width + insets.left + insets.right, height: size.height)
     }
 }

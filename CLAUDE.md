@@ -108,8 +108,18 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   starting it resets it, so a state loaded earlier (Manic's reload-keeping-state, resuming at
   2x+) is kept and loaded right after the start (`CoreState::_pendingSavestate`).
 - **Tests (Linux), DS:** `CoreSource/tests/gl/run.sh`: both GL builds (ES must match desktop
-  GL pixel for pixel), test ROMs, Manic's layouts and live changes, save states, software scaling.
-  Needs Mesa (EGL, llvmpipe) and arm-none-eabi-gcc. Run it after touching melonDS.
+  GL pixel for pixel), test ROMs, Manic's layouts and live changes, save states, software scaling,
+  the game frame count (`retro_manic_game_frame_count`: test ROMs drawing 3D at 60/30/20/0).
+  Symbols are hidden by default there, as with the iOS toolchain. Needs Mesa (EGL, llvmpipe) and
+  arm-none-eabi-gcc. Run it after touching melonDS.
+- **FPS counter's game rate (RetroArch fork):** cores that count their own frames export
+  `uint64_t retro_manic_game_frame_count(void)` (DS core: `RETRO_API`, or the iOS build hides
+  it; the core CI checks the export). For other cores, `video_driver_frame` compares software
+  frames with the one before (`Dependencies/Libretro/gfx/video_game_frames.h`, included only by
+  `video_driver.c`), only while `gameFramesPerSecond` (`ui_cocoatouch.m`) keeps asking: it stops
+  2 s after the last ask. Tests: `CoreSource/tests/fps/run.sh` (Linux, gcc + clang): the counter
+  with frames shaped like mGBA's, and the real code extracted from `video_driver.c` and
+  `ui_cocoatouch.m`, also under ASan/UBSan. Run them after touching any of it.
 - **Fast-forward audio (RetroArch fork):** `audio_fastforward_speedup` must stay on (Manic sets
   it in `PlayViewController`), or fast-forward overflows the output buffer and crackles. The
   speed is measured over time windows in `audio_driver_flush`; the audio is time-stretched in
@@ -221,10 +231,32 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     and fully cleared every frame; now a column table, row copies, and a clear only on layout
     changes. About half the frame time at device resolution on the Linux test machine (16 ms
     to 7.5 ms, emulation included); output verified identical.
-- Built and checked, **not shipped yet** (only on `claude/modest-galileo-eeyepu`, commit e92838ec):
+- Building, **not shipped yet** (branch `claude/fps-counter`, commit 824c2f5a = main 7a5e4cad +
+  the FPS counter files of e92838ec + the game-menu switch; build 64):
   - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
     the top corner of the game screen, refreshed twice a second from RetroArch's frame count
-    (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused.
+    (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused,
+    and the half second in which the game resumes isn't shown (partly paused time).
+  - Same switch in the game menu (`GameOption.fpsCounter`, the enum's last case, next to Hide
+    Controls; game menu only, not the library's): shows/hides the counter at once and closes the
+    menu. Can be a game shortcut like any menu item. The Settings switch follows it.
+  - It counts frames the emulator outputs (60 = full speed), not a game's own rate: a 3DS game
+    drawing at 30 still shows 60. The game's own rate is the next entry.
+- Done, **not built yet** (branch `claude/fsr-on-hold`, commit 87bc98cb, from main 7a5e4cad; its
+  own build after the FPS counter's): FSR 1 look, see Findings, "DLSS / FSR".
+- Done, **not built yet** (branch `claude/game-fps`, from `claude/fps-counter` 824c2f5a; owner
+  approved the work Dec 7, the build waits for their word): the FPS counter also shows the game's
+  own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
+  - DS: melonDS counts the 3D frames the game finishes (`GPU3D::FinishedFrames`: buffer swaps
+    taken at VBlank while rendering is on; not saved in states) and the core exports it. A screen
+    without 3D shows no game number. Needs a DS core build: `[melonds] [build]` in one commit.
+  - GB/GBC/GBA (mGBA, no core change): frames where the picture changed. mGBA hands over RGB565
+    rows padded to 256 px (only the picture's bytes are compared), one reused buffer, and NULL
+    when its frameskip skips a frame (off by default). A still screen shows no game number, and
+    with mGBA's interframe blending (off by default; Manic doesn't set it) every frame differs.
+    The shipped mGBA is libretro/mgba affc86e ("0.11-dev affc86e" in the binary).
+  - 3DS: no game number yet (hardware frames, and Azahar doesn't export a count): it needs
+    `retro_manic_game_frame_count` in an Azahar rebuild (see Findings, "3DS core source").
 
 ## Findings that drive the next work
 - **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so
@@ -236,6 +268,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
 - **3DS shaders:** disk shader cache (preloading) is already on by default. Background
   (async) shader compilation exists in Azahar's settings but isn't exposed through the
   libretro core: it needs an Azahar core rebuild (`Daiuno/azahar` fork exists).
+- **3DS core source:** the shipped Azahar core is built from branch `manic-alpha3` of
+  `Daiuno/azahar` (37b58e2): its `libretro.osx.def` matches the shipped core's 32 exports exactly,
+  including Manic's `retro_azahar_*` extensions (`libretro_azahar.h`), which master and
+  azahar-2122 lack. The fork has a libretro workflow with an `ios` job. Azahar already counts the
+  game's own frames (`PerfStats::EndGameFrame` when screen 0 swaps, in `video_core/gpu.cpp`); a
+  rebuild could export that as `retro_manic_game_frame_count` along with async shaders.
 - GBA/GBC/GB are 2D: no internal resolution, only display filters.
 - **Frame rate (owner asked Dec 7 about 60/90/120):** games run at their console's own rate
   (about 60 fps; many 3DS games are made for 30), and anything faster is fast-forward, so 90/120
@@ -258,24 +296,40 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   and `Shader.glslEquivalent` doesn't map that, so edge-smoothing looks (FSR, xBRZ, ScaleFX...)
   show no shader at DS 2x-4x. FSR gains most on 3DS (1x-2x + FSR instead of 3x-4x); DS 4x leaves
   little to upscale; GB/GBA pixel art isn't what FSR is for.
+  **Done on branch `claude/fsr-on-hold` (owner picked it up again Dec 7), not built yet:** an
+  "FSR" built-in look (slang + GLSL twin); with it the DS/3DS screens are laid out at the game's
+  render size (`PlayViewController.upscalerLayoutScale`) and again on Resolution changes, and
+  `Shader.glslEquivalent` handles the edge-smoothing folders. Linux test
+  `CoreSource/tests/fsr/run.sh`: all checks pass; details in that branch's
+  `CoreSource/tests/fsr/README.md`. Learned:
+  RetroArch's OpenGL driver keeps pictures in power-of-two textures, so an FSR pass must read
+  texels clamped to the picture (InputSize), not the texture; EASU's 12-tap pattern changes where
+  a pixel centre lands exactly on a texel (every 3rd pixel at 3x), so its position must be worked
+  out exactly (whole numbers), not from the interpolated texture coordinate (a Linux test showed
+  differences of up to 136 of 255 levels at 3x otherwise); a scale on a preset's last pass makes
+  RetroArch add a copy pass (gl2 and Vulkan), so leave that pass unscaled.
 
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026).
-1. **FPS counter build** (Settings > Play > FPS Counter, done, see above): its own build
-   (cherry-pick e92838ec onto main on a new branch). Needed to measure FSR and 120 Hz.
-2. **FSR 1 upscaling** (owner asked for "DLSS or FSR"; see Findings): an FSR look whose frame is
-   sized to the game's render size, plus the GLSL mapping for edge-smoothing looks. Its own build.
-3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+1. **FPS counter build** (see Done): build 64 on `claude/fps-counter` (build 59 was cancelled
+   before it got a Mac, so the owner's game-menu switch could go in). Needed to measure FSR and a
+   120 Hz option.
+2. **FSR build** (see Findings, "DLSS / FSR"): the owner said yes (Dec 7) to building it right
+   after they've tried build 64. Rebase `claude/fsr-on-hold` onto main once the FPS build is merged.
+3. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
+   build only when the owner says. Rebase onto main after the builds before it are merged.
+4. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-4. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-5. Better texture filtering; async shader compilation (Azahar core rebuild, `Daiuno/azahar`).
-6. Pokémon Omega Ruby compatibility on Azahar.
+5. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+6. Better texture filtering; async shader compilation and the 3DS game rate (one Azahar core
+   rebuild from `manic-alpha3`, see Findings, "3DS core source").
+7. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

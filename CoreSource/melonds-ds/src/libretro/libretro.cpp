@@ -21,6 +21,7 @@
 #include "PlatformOGLPrivate.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -117,6 +118,19 @@ PUBLIC_SYMBOL [[gnu::hot]] void retro_run(void) {
         MelonDsDs::Core.Run();
     }
     FrameMark;
+}
+
+// QoL build (Manic EMU): the 3D frames the game has finished since its console started, for the
+// FPS counter's game rate (screens without 3D don't add to it). Not part of the libretro API:
+// the frontend looks it up by name and calls it between frames, on the thread that runs the core.
+extern "C" RETRO_API uint64_t retro_manic_game_frame_count(void);
+
+PUBLIC_SYMBOL uint64_t retro_manic_game_frame_count(void) {
+    if (!MelonDsDs::Core.IsInitialized())
+        return 0;
+
+    const melonDS::NDS* console = MelonDsDs::Core.GetConsole();
+    return console ? console->GPU.GPU3D.FinishedFrames : 0;
 }
 
 PUBLIC_SYMBOL void retro_unload_game(void) {

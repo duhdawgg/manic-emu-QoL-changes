@@ -143,6 +143,10 @@ UINavigationControllerDelegate> {
 /// Frames the running game produced per second since the previous call (for an FPS
 /// counter: poll it at a steady interval). -1 until there are two samples to compare.
 - (double)framesPerSecond;
+/// Frames per second in which the game itself drew something new, since the previous call
+/// (the FPS counter's game rate; poll it together with framesPerSecond). -1 when unknown or
+/// when nothing new was drawn.
+- (double)gameFramesPerSecond;
 - (void)appendShader:(NSString *_Nonnull)path prepend:(BOOL)prepend;
 - (id _Nullable)loadParameters;
 - (void)updateParameterWith:(NSString *_Nonnull)identifier
