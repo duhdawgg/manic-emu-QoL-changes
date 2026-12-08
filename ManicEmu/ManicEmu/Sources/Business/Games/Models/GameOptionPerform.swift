@@ -1062,6 +1062,15 @@ extension GameOption {
         case .bitbop:
             // QoL build: BitBop promo removed; this option is always hidden.
             break
+            
+        case .fpsCounter:
+            //One setting for all games (also Settings > Play > FPS Counter). The running game
+            //adds or removes the counter at once; the menu closes so it can be seen.
+            let show = !(Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false)
+            Settings.defalut.updateExtra(key: ExtraKey.fpsCounter.rawValue, value: show)
+            NotificationCenter.default.post(name: R.NotificationName.FPSCounterChange, object: nil)
+            accessoryChange?()
+            hideSheetInGaming()
         }
     }
     

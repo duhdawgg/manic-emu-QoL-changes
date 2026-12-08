@@ -41,17 +41,20 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- Last good build: **build-55** (commit c8171879, from branch `claude/ds-upscaling`, merged into
-  main by fast-forward on Dec 7 2026) = build-49 + DS upscaling (see "DS upscaling" under Done).
-  Tested on the owner's iPhone 17 Pro: works, and 4x removes the pixelation. It's the first IPA
-  with a melonDS DS core built by our CI: builds 40-49 shipped Manic's original melonDS DS binary.
+- Last good build: **build-64** (commit 824c2f5a, from branch `claude/fps-counter`, merged into
+  main by fast-forward on Dec 8 2026) = build-55 + the FPS counter (see "FPS counter" under Done).
+  Tested on the owner's iPhone 17 Pro: works. The IPA check against build-55 is under Done.
+- Before it, build-55 (commit c8171879, from branch `claude/ds-upscaling`) = build-49 + DS
+  upscaling (see "DS upscaling" under Done). Tested on the owner's iPhone 17 Pro: works, and 4x
+  removes the pixelation. It's the first IPA with a melonDS DS core built by our CI: builds 40-49
+  shipped Manic's original melonDS DS binary.
   Compared with that binary, ours has all 73 of its core options (+2 for OpenGL), the ARM64 JIT
   and the same melonDS 0.9.5 save-state code; it links OpenGLES and no longer links
   IOKit/CoreFoundation (the original imported nothing from them). IPA checked against build-49:
   only the app, Libretro, the DS core, System.core (the GLSL fix) and Info.plist (build 1055)
   changed. Assets.car and RealmSwift differ only in ordering (same entries; every stub calls the
   same function). The SideStore copy (2.0.55) matches the release except the version numbers.
-- Before it, build-49 (commit 00fff7d5, from branch `claude/ff-audio`) = build-40 + fast-forward
+- Before that, build-49 (commit 00fff7d5, from branch `claude/ff-audio`) = build-40 + fast-forward
   audio (no crackle, normal pitch; build-47 was the crackle fix alone). Tested on the owner's
   iPhone 17 Pro. IPAs checked against the build before them: only the audio code changed. Run
   numbers count skipped runs too (that's why there's no build-48).
@@ -231,13 +234,13 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     and fully cleared every frame; now a column table, row copies, and a clear only on layout
     changes. About half the frame time at device resolution on the Linux test machine (16 ms
     to 7.5 ms, emulation included); output verified identical.
-- FPS counter, **build-64** (published Dec 8 2026 after 15 tries for a Mac; not tested by the
-  owner yet). Branch `claude/fps-counter`, commit 824c2f5a = main 7a5e4cad + the FPS counter files
-  of e92838ec + the game-menu switch. IPA checked against build-55, same 471 files. Changed: the
-  app, Libretro (adds `framesPerSecond`, no `gameFramesPerSecond`) and Info.plist (build 1064).
-  System.core changed only in zip timestamps. RealmSwift changed only its UUID and which of two
-  `_objc_msgSend` GOT slots the stubs read; every stub calls the same function. The SideStore copy
-  (2.0.64) matches the release except the version numbers.
+- FPS counter, **build-64** (on main since Dec 8 2026; tested by the owner: works; it got a Mac
+  on the 15th try). Branch `claude/fps-counter`, commit 824c2f5a = main 7a5e4cad + the FPS
+  counter files of e92838ec + the game-menu switch. IPA checked against build-55, same 471 files.
+  Changed: the app, Libretro (adds `framesPerSecond`, no `gameFramesPerSecond`) and Info.plist
+  (build 1064). System.core changed only in zip timestamps. RealmSwift changed only its UUID and
+  which of two `_objc_msgSend` GOT slots the stubs read; every stub calls the same function. The
+  SideStore copy (2.0.64) matches the release except the version numbers.
   - FPS counter: Settings > Play > FPS Counter (`ExtraKey.fpsCounter`, off by default). A label in
     the top corner of the game screen, refreshed twice a second from RetroArch's frame count
     (`LibretroCore.framesPerSecond`), so fast-forward shows its real rate; frozen while paused,
@@ -247,8 +250,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     menu. Can be a game shortcut like any menu item. The Settings switch follows it.
   - It counts frames the emulator outputs (60 = full speed), not a game's own rate: a 3DS game
     drawing at 30 still shows 60. The game's own rate is the next entry.
-- Done, **not built yet** (branch `claude/fsr-on-hold`, commit 87bc98cb, from main 7a5e4cad; its
-  own build after the FPS counter's): FSR 1 look, see Findings, "DLSS / FSR".
+- FSR 1 look, **building** (branch `claude/fsr`: the commits of `claude/fsr-on-hold`, up to
+  87bc98cb, put on top of main after build-64): see Findings, "DLSS / FSR".
 - Done, **not built yet** (branch `claude/game-fps`, from `claude/fps-counter` 824c2f5a; owner
   approved the work Dec 7, the build waits for their word): the FPS counter also shows the game's
   own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
@@ -301,7 +304,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   and `Shader.glslEquivalent` doesn't map that, so edge-smoothing looks (FSR, xBRZ, ScaleFX...)
   show no shader at DS 2x-4x. FSR gains most on 3DS (1x-2x + FSR instead of 3x-4x); DS 4x leaves
   little to upscale; GB/GBA pixel art isn't what FSR is for.
-  **Done on branch `claude/fsr-on-hold` (owner picked it up again Dec 7), not built yet:** an
+  **Done on branch `claude/fsr-on-hold` (Dec 7), building on `claude/fsr` (Dec 8):** an
   "FSR" built-in look (slang + GLSL twin); with it the DS/3DS screens are laid out at the game's
   render size (`PlayViewController.upscalerLayoutScale`) and again on Resolution changes, and
   `Shader.glslEquivalent` handles the edge-smoothing folders. Linux test
@@ -317,23 +320,22 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
-fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026).
-1. **Owner tests build-64** (FPS counter, see Done). If it works, merge `claude/fps-counter` into
-   main, with the owner's OK. It's needed to measure FSR and a 120 Hz option.
-2. **FSR build** (see Findings, "DLSS / FSR"): the owner said yes (Dec 7) to building it right
-   after they've tried build 64. Rebase `claude/fsr-on-hold` onto main once the FPS build is merged.
-3. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
+fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026); FPS
+counter (build-64, tested, merged Dec 8 2026).
+1. **FSR build** (see Findings, "DLSS / FSR"): started Dec 8 when the owner said build-64 works,
+   on `claude/fsr` (`claude/fsr-on-hold` put on top of main). Merge into main once tested.
+2. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
    build only when the owner says. Rebase onto main after the builds before it are merged.
-4. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-5. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-6. Better texture filtering; async shader compilation and the 3DS game rate (one Azahar core
+4. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+5. Better texture filtering; async shader compilation and the 3DS game rate (one Azahar core
    rebuild from `manic-alpha3`, see Findings, "3DS core source").
-7. Pokémon Omega Ruby compatibility on Azahar.
+6. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
