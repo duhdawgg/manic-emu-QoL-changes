@@ -1,5 +1,5 @@
-commit: edc57a8c8be869f51eff9afa5532358fec40d366
-branch: claude/fsr
-run: 73
+commit: 3992c98552e164b32288f6a04015ecfdd4b8a39b
+branch: claude/fsr-airplay
+run: 82
 result: success
 published: success
