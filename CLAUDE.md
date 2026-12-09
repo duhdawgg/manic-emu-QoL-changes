@@ -75,10 +75,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   discussion #211885; GitHub hasn't answered). Re-run the failed job (`rerun-failed-jobs`), which
   keeps the run number and so the release name. Each try waits about 15 minutes, and GitHub allows
   50 re-runs per run (after that, start a new run). build-49 needed 9 tries; build-55's DS core
-  needed 25 (16:00-22:15 UTC), then its IPA build got a Mac at once. Only `xcode-27` (and
+  needed 25 (16:00-22:15 UTC), then its IPA build got a Mac at once; build-82 needed 26 (17:10 Dec 8
+  to 00:08 Dec 9 UTC). A background watcher that re-runs it stops after 2 hours (the tool's limit);
+  after that, a check-in every 16 minutes (send_later) does the re-runs. Only `xcode-27` (and
   `xcode-27-xlarge`) have the iOS 27 SDK (`macos-26`/`macos-latest` stop at Xcode 26.6). Larger
-  (`-xlarge`) runners are only for organizations on GitHub Team/Enterprise plans, so this
-  personal account can't use them.
+  (`-xlarge`) runners are only for organizations on GitHub Team/Enterprise plans, so this personal
+  account can't use them.
 
 ## Gotchas already solved (don't undo)
 - **R.swift on Xcode 26+:** when the R.swift plugin and the app both use RswiftResources, Xcode
@@ -300,15 +302,21 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     RetroArch's FSR presets and saved tweaks; `Shader.glslEquivalent` now maps the FSR look and
     the downloaded pack's `edge-smoothing/*` looks for DS 2x-4x. AirPlay kept 1.25 px/pt (see
     the next entry).
-- FSR on AirPlay, **not built yet** (branch `claude/fsr-airplay`, from `claude/fsr` f36270ff;
-  the owner asked for it Dec 8 and approved its build): with the FSR look, the TV picture is
-  drawn at the TV's own resolution and FSR upscales straight to it (before: 3 phone pixels per
-  point of the TV layout, stretched by iOS, and the DS/3DS screens laid out at 1.25 px/pt). Each
-  DS/3DS screen gets the game's render size, as on the phone. Other looks and the phone screen
-  are unchanged. See Gotchas, "AirPlay with FSR". Checked with a one-off Python model of the new
-  math, 7040 cases (DS/3DS, 1x-4x, every AirPlay layout and scaling, swapped screens, 1080p and
-  4K TVs): drawn at the TV's pixels, same size on the TV, screens where they were, touch frames
-  matching, Azahar's frame at least 400x480.
+- FSR on AirPlay, **build-82** (published Dec 9 2026 after 26 tries for a Mac; not tested yet;
+  branch `claude/fsr-airplay`, commit 3992c985, from main f36270ff; the owner asked for it Dec 8 and
+  approved its build): with the FSR look, the TV picture is drawn at the TV's own resolution and FSR
+  upscales straight to it (before: 3 phone pixels per point of the TV layout, stretched by iOS, and
+  the DS/3DS screens laid out at 1.25 px/pt). Each DS/3DS screen gets the game's render size, as on
+  the phone. Other looks and the phone screen are unchanged. See Gotchas, "AirPlay with FSR".
+  Checked with a one-off Python model of the new math, 7040 cases (DS/3DS, 1x-4x, every AirPlay
+  layout and scaling, swapped screens, 1080p and 4K TVs): drawn at the TV's pixels, same size on the
+  TV, screens where they were, touch frames matching, Azahar's frame at least 400x480. IPA checked
+  against build-73, same 471 files. Changed: the app (adds the `drawingScale` and `gameViewSize`
+  fields and its first use of `nativeScale`), Libretro (adds `ManicGLKView`, which `glkitview_init`
+  uses; it and `MetalLayerView` now have `didMoveToWindow`) and Info.plist (build 1082). System.core
+  changed only in zip timestamps; RealmSwift only in its UUID and which `_objc_msgSend` GOT slot its
+  stubs read (every stub calls the same function). No new compiler warnings (same count in every
+  file as build-73). The SideStore copy (2.0.82) matches the release except the version numbers.
 - Done, **not built yet** (branch `claude/game-fps`, from `claude/fps-counter` 824c2f5a; owner
   approved the work Dec 7, the build waits for their word): the FPS counter also shows the game's
   own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
@@ -379,9 +387,9 @@ Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
 fast-forward audio (build-49, tested); DS upscaling (build-55, tested, merged Dec 7 2026); FPS
 counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merged Dec 8 2026).
-1. **Owner tests FSR on AirPlay** (branch `claude/fsr-airplay`, from main f36270ff; see Done):
-   FSR vs Original on the TV, DS at 1x and 2x-4x, touch on the DS bottom screen. If it works,
-   merge it into main, with the owner's OK.
+1. **Owner tests build-82** (FSR on AirPlay, branch `claude/fsr-airplay`; see Done): FSR vs
+   Original on the TV, DS at 1x and 2x-4x, touch on the DS bottom screen. If it works, merge it
+   into main, with the owner's OK.
 2. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
    build only when the owner says. Rebase onto main after the builds before it are merged.
 3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
