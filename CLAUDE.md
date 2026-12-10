@@ -319,7 +319,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   file as build-73). The SideStore copy (2.0.82) matches the release except the version numbers.
 - Game rate, **building** (owner said go Dec 10; branch `claude/game-rate` = `claude/fsr-airplay`
   (build-82) + the code commit of `claude/game-fps` (f30000ad, written Dec 7 on build-64), so the
-  owner keeps FSR on AirPlay): the FPS counter also shows the game's
+  owner keeps FSR on AirPlay; it applied without conflicts, and `CoreSource/tests/fps/run.sh` and
+  `CoreSource/tests/gl/run.sh` pass on this base, Dec 10): the FPS counter also shows the game's
   own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
   - DS: melonDS counts the 3D frames the game finishes (`GPU3D::FinishedFrames`: buffer swaps
     taken at VBlank while rendering is on; not saved in states) and the core exports it. A screen
