@@ -1,0 +1,61 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+index 7455355..37f8322 100644
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -790,6 +790,13 @@ unsigned retro_azahar_extension_version(void) {
+     return RETRO_AZAHAR_EXTENSION_VERSION;
+ }
+ 
++// Manic QoL build: the frames the game itself finished (top-screen buffer swaps, counted by
++// PerfStats::EndGameFrame like Azahar's own "Game FPS"), for the frontend's FPS counter. Never
++// reset: the frontend divides the difference between two calls by the time between them.
++extern "C" RETRO_API uint64_t retro_manic_game_frame_count(void) {
++    return Core::PerfStats::total_game_frames.load(std::memory_order_relaxed);
++}
++
+ bool retro_azahar_load_amiibo(const char* path) {
+     if (!Core::System::GetInstance().IsPoweredOn()) {
+         return false;
+diff --git a/src/citra_libretro/libretro.osx.def b/src/citra_libretro/libretro.osx.def
+index 3b8007c..f286365 100644
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -32,3 +32,4 @@ _retro_azahar_remove_amiibo
+ _retro_azahar_set_keyboard_callback
+ _retro_azahar_keyboard_input
+ _retro_azahar_install_cia
++_retro_manic_game_frame_count
+diff --git a/src/core/perf_stats.cpp b/src/core/perf_stats.cpp
+index 9cfca48..3db4a84 100644
+--- a/src/core/perf_stats.cpp
++++ b/src/core/perf_stats.cpp
+@@ -30,6 +30,7 @@ constexpr std::size_t IgnoreFrames = 5;
+ namespace Core {
+ 
+ bool PerfStats::game_frames_updated = true;
++std::atomic<u64> PerfStats::total_game_frames{0};
+ 
+ PerfStats::PerfStats(u64 title_id) : title_id(title_id) {}
+ 
+@@ -112,6 +113,7 @@ void PerfStats::EndGameFrame() {
+ 
+     game_frames += 1;
+     PerfStats::game_frames_updated = true;
++    total_game_frames.fetch_add(1, std::memory_order_relaxed);
+ }
+ 
+ double PerfStats::GetMeanFrametime() const {
+diff --git a/src/core/perf_stats.h b/src/core/perf_stats.h
+index 0e919ad..d8fb825 100644
+--- a/src/core/perf_stats.h
++++ b/src/core/perf_stats.h
+@@ -123,6 +123,9 @@ public:
+     }
+     /// Boolean representing whether game_frames has been updated since last time it was presented
+     static bool game_frames_updated;
++    /// Manic QoL build: every game frame since the core was loaded (never reset, any thread may
++    /// read it), exported as retro_manic_game_frame_count for the frontend's FPS counter.
++    static std::atomic<u64> total_game_frames;
+ 
+ private:
+     mutable std::mutex object_mutex;

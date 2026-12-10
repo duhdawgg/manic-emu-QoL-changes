@@ -27,6 +27,10 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `Cores/melondsds.libretro.framework`. `[melonds-gl]` turns the OpenGL ES renderer on.
   If the message has both `[melonds]` and `[build]`, the IPA build is started by the melonDS
   workflow after the new core is committed (so it never ships the old core).
+- `.github/workflows/build-azahar.yml`: `[azahar]` rebuilds the 3DS core from `Daiuno/azahar`
+  37b58e2 (the shipped core's source) + `CoreSource/azahar/*.patch` on `xcode-27`, checks it
+  against the shipped core and commits it to `Cores/azahar.libretro.framework`; `[build]` too
+  starts the IPA build after that, as with melonDS. See `CoreSource/azahar/README.md`.
 - Manual runs without side effects: `build-melonds.yml` with `commit` off builds and checks the
   core (OpenGL ES builds: every GL import must be in the iOS SDK's ES 3.0 header) and uploads it
   as an artifact only; `build-ipa.yml` with `publish` off compile-checks the app without making a
@@ -332,8 +336,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     when its frameskip skips a frame (off by default). A still screen shows no game number, and
     with mGBA's interframe blending (off by default; Manic doesn't set it) every frame differs.
     The shipped mGBA is libretro/mgba affc86e ("0.11-dev affc86e" in the binary).
-  - 3DS: no game number yet (hardware frames, and Azahar doesn't export a count): it needs
-    `retro_manic_game_frame_count` in an Azahar rebuild (see Findings, "3DS core source").
+  - 3DS: no game number in this build (hardware frames, and Azahar doesn't export a count); the
+    3DS game rate is its own build (Next steps).
 - UI cleanup, build 3 (the owner's picks, Dec 10; branch `claude/cleanup`, on top of the game
   rate build; not built yet):
   - Gone: the What's New sheet after updates (it showed upstream Manic's changelog); Settings >
@@ -374,8 +378,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   `Daiuno/azahar` (37b58e2): its `libretro.osx.def` matches the shipped core's 32 exports exactly,
   including Manic's `retro_azahar_*` extensions (`libretro_azahar.h`), which master and
   azahar-2122 lack. The fork has a libretro workflow with an `ios` job. Azahar already counts the
-  game's own frames (`PerfStats::EndGameFrame` when screen 0 swaps, in `video_core/gpu.cpp`); a
-  rebuild could export that as `retro_manic_game_frame_count` along with async shaders.
+  game's own frames (`PerfStats::EndGameFrame` when screen 0 swaps, in `video_core/gpu.cpp`).
+  The shipped core's strings say it was built (Oct 30, iOS 27.1 SDK) from a local branch
+  `manic-decryption` at 37b58e2 with uncommitted changes ("37b58e2db-dirty"), which aren't
+  published; its shader cache version matches the clean source. A rebuild must keep revision
+  37b58e2 (patches applied, not committed): Azahar only loads save states made by the same
+  revision. Details: `CoreSource/azahar/README.md`.
 - GBA/GBC/GB are 2D: no internal resolution, only display filters.
 - **Frame rate (owner asked Dec 7 about 60/90/120):** games run at their console's own rate
   (about 60 fps; many 3DS games are made for 30), and anything faster is fast-forward, so 90/120
@@ -423,8 +431,10 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    `claude/game-rate` (on top of build-82). Then the owner tests it; merge with their OK.
 3. **Cleanup build 3** (see Done): build it on top of the game rate build; then the owner tests
    it; merge with their OK.
-4. **3DS game rate** (owner asked Dec 10): Azahar core rebuild from `manic-alpha3` (37b58e2) that
-   exports `retro_manic_game_frame_count` and changes nothing else; then an app build with it.
+4. **3DS game rate** (owner asked Dec 10): branch `claude/3ds-game-rate` (on top of the cleanup):
+   `build-azahar.yml` rebuilds 37b58e2 + `CoreSource/azahar/0001-game-frame-count.patch` (exports
+   `retro_manic_game_frame_count`, nothing else). Compare the new core with the shipped one
+   before the app build (function count and sizes, strings); then an app build with it.
 5. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message

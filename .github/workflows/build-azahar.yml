@@ -1,0 +1,234 @@
+name: Build Azahar 3DS core
+
+# Runs when a pushed commit's first line contains [azahar], or by hand from the Actions tab.
+# Builds the shipped 3DS core's source (Daiuno/azahar, branch manic-alpha3, commit 37b58e2) with
+# the patches in CoreSource/azahar for iOS, checks it against the shipped core, and commits it to
+# Cores/azahar.libretro.framework on the same branch. See CoreSource/azahar/README.md.
+on:
+  push:
+    branches-ignore: ["ci-logs"]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit the built core to the branch (off: build and check only)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: write  # to start the IPA build after the core is committed
+
+jobs:
+  # Tags only count in the commit's first line, so a description that merely mentions
+  # them doesn't start a build.
+  check:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[azahar]')
+    runs-on: ubuntu-latest
+    outputs:
+      azahar: ${{ steps.c.outputs.azahar }}
+      ipa: ${{ steps.c.outputs.ipa }}
+    steps:
+      - id: c
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          SUBJECT=$(printf '%s\n' "$MSG" | head -n 1)
+          AZAHAR=false; IPA=false
+          if [ "$EVENT" = "workflow_dispatch" ] || [[ "$SUBJECT" == *"[azahar]"* ]]; then AZAHAR=true; fi
+          if [[ "$EVENT" != "workflow_dispatch" && "$SUBJECT" == *"[build]"* ]]; then IPA=true; fi
+          echo "First line: $SUBJECT"
+          echo "Build Azahar: $AZAHAR, then IPA: $IPA"
+          echo "azahar=$AZAHAR" >> "$GITHUB_OUTPUT"
+          echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.azahar == 'true'
+    # The shipped core was built with the iOS 27.1 SDK (Xcode 27.1, as on this runner).
+    runs-on: xcode-27
+    timeout-minutes: 300
+    env:
+      AZAHAR_REPO: https://github.com/Daiuno/azahar.git
+      # Must stay the shipped core's commit: 3DS save states only load in a core built from the
+      # same revision (core/savestate.cpp compares it), so the patches are applied, not committed.
+      AZAHAR_COMMIT: 37b58e2db1d62738e8de2c9b0973fbcee2376e47
+      # Its parent; only for the version string ("2127.0-alpha3-1-g37b58e2db-dirty", as shipped).
+      UPSTREAM_REPO: https://github.com/azahar-emu/azahar.git
+      UPSTREAM_TAG: 2127.0-alpha3
+      SHIPPED: Cores/azahar.libretro.framework/azahar.libretro
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          cmake --version | head -1
+
+      - name: Read build options
+        id: opts
+        env:
+          COMMIT_INPUT: ${{ github.event.inputs.commit }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Commit the core: always for [azahar] pushes; for manual runs, as chosen.
+          COMMIT=true
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$COMMIT_INPUT" != "true" ]; then COMMIT=false; fi
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "Commit the core: $COMMIT"
+
+      - name: Get the source
+        run: |
+          set -eo pipefail
+          exec > >(tee "$GITHUB_WORKSPACE/source.log") 2>&1
+          git clone -q --filter=blob:none --no-checkout "$AZAHAR_REPO" azahar
+          cd azahar
+          # The shipped core says branch "manic-decryption" and version
+          # "2127.0-alpha3-1-g37b58e2db-dirty" (git describe --tags, 9-digit hash).
+          git -c advice.detachedHead=false checkout -q -B manic-decryption "$AZAHAR_COMMIT"
+          git fetch -q --no-tags --filter=blob:none "$UPSTREAM_REPO" "refs/tags/$UPSTREAM_TAG:refs/tags/$UPSTREAM_TAG" \
+            || echo "warning: couldn't fetch the $UPSTREAM_TAG tag (only the version string changes)"
+          git config core.abbrev 9
+          git submodule update -q --init --recursive --depth 1 --jobs 8 \
+            || git submodule update -q --init --recursive --jobs 8
+          for p in "$GITHUB_WORKSPACE"/CoreSource/azahar/*.patch; do
+            echo "Applying $(basename "$p")"
+            git apply --verbose "$p"
+          done
+          echo "HEAD: $(git rev-parse HEAD)"
+          [ "$(git rev-parse HEAD)" = "$AZAHAR_COMMIT" ] || { echo "error: HEAD moved"; exit 1; }
+          echo "describe: $(git describe --tags --dirty)"
+          git status --short | head -20
+
+      - name: Configure
+        working-directory: azahar
+        env:
+          CITRA_USE_TAG_AS_VERSION: "1"
+        run: |
+          set -o pipefail
+          # The flags of the fork's own iOS build (.github/workflows/libretro.yml, job
+          # libretro-ios), with iOS 15.0 as the shipped core's minimum.
+          ARGS="-DENABLE_LIBRETRO=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_FLAGS=-DIOS -DCMAKE_CXX_FLAGS=-DIOS -DIOS=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCITRA_USE_PRECOMPILED_HEADERS=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 -DENABLE_OPT=OFF"
+          if ! cmake $ARGS . -B build/ios-arm64 2>&1 | tee "$GITHUB_WORKSPACE/azahar.log"; then
+            # CMake 4 refuses projects that ask for CMake older than 3.5.
+            echo "Configure failed; trying again with CMAKE_POLICY_VERSION_MINIMUM=3.5" | tee -a "$GITHUB_WORKSPACE/azahar.log"
+            rm -rf build/ios-arm64
+            cmake $ARGS -DCMAKE_POLICY_VERSION_MINIMUM=3.5 . -B build/ios-arm64 2>&1 | tee -a "$GITHUB_WORKSPACE/azahar.log"
+          fi
+
+      - name: Build
+        id: build
+        working-directory: azahar
+        run: |
+          set -o pipefail
+          cmake --build build/ios-arm64 --target citra_libretro --config Release -j "$(sysctl -n hw.ncpu)" 2>&1 | tee -a "$GITHUB_WORKSPACE/azahar.log"
+          ls -la build/ios-arm64/bin/Release/
+
+      - name: Check and package
+        id: package
+        if: steps.build.outcome == 'success'
+        run: |
+          set -e
+          exec > >(tee "$GITHUB_WORKSPACE/package.log") 2>&1
+          LIB=azahar/build/ios-arm64/bin/Release/azahar_libretro.dylib
+          [ -f "$LIB" ] || { echo "error: built core not found"; ls azahar/build/ios-arm64/bin/Release/; exit 1; }
+          cp "$LIB" /tmp/new.dylib
+          strip -x /tmp/new.dylib
+          NEW=/tmp/new.dylib
+          SIZE=$(stat -f %z "$NEW"); OLDSIZE=$(stat -f %z "$SHIPPED")
+          echo "Size: $SIZE (shipped: $OLDSIZE)"
+          [ "$SIZE" -gt 10000000 ] || { echo "error: core is suspiciously small"; exit 1; }
+          # Exports: the shipped core's 32, plus the game frame count.
+          nm -gU "$SHIPPED" | awk '{print $NF}' | sort > /tmp/old-exports.txt
+          nm -gU "$NEW" | awk '{print $NF}' | sort > /tmp/new-exports.txt
+          { cat /tmp/old-exports.txt; echo _retro_manic_game_frame_count; } | sort > /tmp/want-exports.txt
+          if ! diff /tmp/want-exports.txt /tmp/new-exports.txt; then echo "error: exports differ from the shipped core's + _retro_manic_game_frame_count"; exit 1; fi
+          echo "Exports: $(wc -l < /tmp/new-exports.txt), as expected"
+          # Linked libraries: the same as the shipped core's.
+          otool -L "$SHIPPED" | tail -n +3 | awk '{print $1}' | sort > /tmp/old-libs.txt
+          otool -L "$NEW" | tail -n +3 | awk '{print $1}' | sort > /tmp/new-libs.txt
+          if ! diff /tmp/old-libs.txt /tmp/new-libs.txt; then echo "error: linked libraries differ from the shipped core's"; exit 1; fi
+          echo "Linked libraries: the same $(wc -l < /tmp/new-libs.txt)"
+          # Platform and minimum iOS.
+          otool -l "$NEW" | grep -A5 LC_BUILD_VERSION
+          otool -l "$NEW" | grep -A5 LC_BUILD_VERSION | grep -q "minos 15.0" || { echo "error: minimum iOS isn't 15.0"; exit 1; }
+          strings -a "$SHIPPED" > /tmp/old-strings.txt
+          strings -a "$NEW" > /tmp/new-strings.txt
+          # Same revision as the shipped core, or 3DS save states won't load.
+          grep -qx "$AZAHAR_COMMIT" /tmp/new-strings.txt || { echo "error: the core's revision isn't $AZAHAR_COMMIT"; exit 1; }
+          # Same shader cache version as the shipped core (an MD5 of the shader code), so the
+          # 3DS shader caches stay valid.
+          SCV=8cda7aae85f681cb8cd93147b55c1aae
+          grep -qx "$SCV" /tmp/old-strings.txt || { echo "error: the shipped core's shader cache version isn't $SCV"; exit 1; }
+          grep -qx "$SCV" /tmp/new-strings.txt || { echo "error: shader cache version differs"; exit 1; }
+          grep -E "^[0-9a-f]{40}$|-dirty$|^manic-|^20[0-9]{2}-[0-9]{2}-[0-9]{2}T" /tmp/new-strings.txt | head -8
+          # Core options: the same keys.
+          grep -E "^citra_[a-z0-9_]+$" /tmp/old-strings.txt | sort -u > /tmp/old-opts.txt
+          grep -E "^citra_[a-z0-9_]+$" /tmp/new-strings.txt | sort -u > /tmp/new-opts.txt
+          if ! diff /tmp/old-opts.txt /tmp/new-opts.txt; then echo "error: core option keys differ"; exit 1; fi
+          echo "Core option keys: the same $(wc -l < /tmp/new-opts.txt)"
+          # Every other text difference, for review (build date, paths...).
+          sort -u /tmp/old-strings.txt > /tmp/a.txt; sort -u /tmp/new-strings.txt > /tmp/b.txt
+          comm -23 /tmp/a.txt /tmp/b.txt > "$GITHUB_WORKSPACE/strings-only-shipped.txt"
+          comm -13 /tmp/a.txt /tmp/b.txt > "$GITHUB_WORKSPACE/strings-only-new.txt"
+          echo "Strings only in the shipped core: $(wc -l < "$GITHUB_WORKSPACE/strings-only-shipped.txt"); only in the new one: $(wc -l < "$GITHUB_WORKSPACE/strings-only-new.txt")"
+          FW=Cores/azahar.libretro.framework
+          cp "$NEW" "$FW/azahar.libretro"
+          install_name_tool -id @rpath/azahar.libretro.framework/azahar.libretro "$FW/azahar.libretro"
+          # The old signature no longer matches; sideloading re-signs the framework.
+          rm -rf "$FW/_CodeSignature"
+          otool -L "$FW/azahar.libretro" | head -3
+          lipo -info "$FW/azahar.libretro"
+
+      - name: Upload built core
+        if: steps.package.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: azahar-libretro
+          path: Cores/azahar.libretro.framework/azahar.libretro
+
+      - name: Commit framework
+        if: steps.package.outcome == 'success' && steps.opts.outputs.commit == 'true'
+        run: |
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git add -A Cores/azahar.libretro.framework
+          if git commit -m "Rebuilt Azahar 3DS core (37b58e2 + CoreSource/azahar patches) from ${GITHUB_SHA::7}"; then
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      # Pushes made with the workflow token don't start other workflows, so when the commit
+      # also asked for [build], start the IPA build now that the new core is on the branch.
+      - name: Start IPA build
+        if: steps.package.outcome == 'success' && steps.opts.outputs.commit == 'true' && needs.check.outputs.ipa == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-ipa.yml --ref "${GITHUB_REF_NAME}"
+
+      - name: Save build log
+        if: always()
+        run: |
+          mkdir -p /tmp/ci && cd /tmp/ci
+          git init -q
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin ci-logs && git checkout -q FETCH_HEAD -B ci-logs || git checkout -q --orphan ci-logs
+          mkdir -p azahar
+          {
+            echo "commit: ${GITHUB_SHA}"
+            echo "run: ${GITHUB_RUN_NUMBER}"
+            echo "result: ${{ steps.build.outcome }}"
+            echo "package: ${{ steps.package.outcome }}"
+            echo "committed: ${{ steps.opts.outputs.commit }}"
+          } > azahar/latest.txt
+          for f in source.log package.log strings-only-shipped.txt strings-only-new.txt; do
+            if [ -f "$GITHUB_WORKSPACE/$f" ]; then cp "$GITHUB_WORKSPACE/$f" "azahar/$f"; else rm -f "azahar/$f"; fi
+          done
+          if [ -f "$GITHUB_WORKSPACE/azahar.log" ]; then
+            grep -E "error:|Error|CMake Error|FAILED" "$GITHUB_WORKSPACE/azahar.log" | head -300 > azahar/errors.txt || true
+            tail -300 "$GITHUB_WORKSPACE/azahar.log" > azahar/tail.txt
+            gzip -c "$GITHUB_WORKSPACE/azahar.log" > azahar/build.log.gz
+          fi
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Azahar run ${GITHUB_RUN_NUMBER}: ${{ steps.build.outcome }}" || true
+          for i in 1 2 3; do git push -q origin HEAD:ci-logs && break; git pull -q --rebase origin ci-logs; done

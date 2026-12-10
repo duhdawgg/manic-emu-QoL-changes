@@ -17,8 +17,9 @@ permissions:
 
 jobs:
   # Tags only count in the commit's first line, so a description that merely mentions
-  # them doesn't start a build. A first line with both [melonds] and [build] is built by
-  # build-melonds.yml once the new DS core is committed, so the IPA never ships the old core.
+  # them doesn't start a build. A first line with both [melonds] (or [azahar]) and [build] is
+  # built by build-melonds.yml (build-azahar.yml) once the new core is committed, so the IPA
+  # never ships the old core.
   check:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
     runs-on: ubuntu-latest
@@ -34,7 +35,7 @@ jobs:
           BUILD=false
           if [ "$EVENT" = "workflow_dispatch" ]; then
             BUILD=true
-          elif [[ "$SUBJECT" == *"[build]"* && "$SUBJECT" != *"[melonds"* ]]; then
+          elif [[ "$SUBJECT" == *"[build]"* && "$SUBJECT" != *"[melonds"* && "$SUBJECT" != *"[azahar]"* ]]; then
             BUILD=true
           fi
           echo "First line: $SUBJECT"
