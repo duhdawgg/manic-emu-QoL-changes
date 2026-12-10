@@ -23,24 +23,15 @@ class GamesCollectionReusableView: UICollectionReusableView {
                                                             background: .clear,
                                                             sizeStyle: .fixHeight(16, insets: .zero)))
     
-    var didTapPlatform: (()->Void)? = nil
-    
     var didTapGameCount: (()->Void)? = nil
     
     private var highlightString: String? = nil
     
     override init(frame: CGRect) {
         super.init(frame: frame)
-        
-        func genInfoIcon() -> ASButtonView {
-            ASButtonView(.iconOnly(icon: .symbolImage(R.image.introduction_iconSymbols(),
-                                                      colors: [R.Color.LabelSecondary]),
-                                   iconSize: R.Size.ButtonSizeAccessory,
-                                   background: R.Color.BackgroundTertiary,
-                                   insets: .init(inset: R.Size.ContentSpaceTiny)))
-        }
-        
-        
+
+        // QoL build: the system name is plain text. Its "i" button opened upstream Manic's
+        // web article on the console's history; both are gone.
         titleContainer.isHidden = true
         addSubview(titleContainer)
         titleContainer.snp.makeConstraints { make in
@@ -49,23 +40,10 @@ class GamesCollectionReusableView: UICollectionReusableView {
         }
         titleContainer.addSubview(titleLabel)
         titleLabel.snp.makeConstraints { make in
-            make.leading.top.bottom.equalToSuperview()
+            make.edges.equalToSuperview()
         }
-        let titleIcon = genInfoIcon()
-        titleContainer.addSubview(titleIcon)
-        titleIcon.snp.makeConstraints { make in
-            make.leading.equalTo(titleLabel.snp.trailing).offset(R.Size.ContentSpaceTiny)
-            make.centerY.equalTo(titleLabel)
-            make.trailing.equalToSuperview()
-        }
-        titleContainer.enablePressEffect = true
-        titleContainer.enableFocusEffects = false
-        titleContainer.addTapGesture { [weak self] gesture in
-            guard let self else { return }
-            self.didTapPlatform?()
-        }
-        
-        
+
+
         brandImageContainer.isHidden = true
         addSubview(brandImageContainer)
         brandImageContainer.snp.makeConstraints { make in
@@ -74,22 +52,9 @@ class GamesCollectionReusableView: UICollectionReusableView {
         }
         brandImageContainer.addSubview(brandImageView)
         brandImageView.snp.makeConstraints { make in
-            make.leading.top.bottom.equalToSuperview()
+            make.edges.equalToSuperview()
         }
-        let brandImageIcon = genInfoIcon()
-        brandImageContainer.addSubview(brandImageIcon)
-        brandImageIcon.snp.makeConstraints { make in
-            make.leading.equalTo(brandImageView.snp.trailing).offset(R.Size.ContentSpaceTiny)
-            make.centerY.equalTo(brandImageView)
-            make.trailing.equalToSuperview()
-        }
-        brandImageContainer.enablePressEffect = true
-        brandImageContainer.enableFocusEffects = false
-        brandImageContainer.addTapGesture { [weak self] gesture in
-            guard let self else { return }
-            self.didTapPlatform?()
-        }
-        
+
         gamesCountButton.enableFocusEffects = false
         addSubview(gamesCountButton)
         gamesCountButton.snp.makeConstraints { make in

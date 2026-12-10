@@ -12,23 +12,12 @@ import RealmSwift
 
 class ImportServiceListView: BaseView {
     
-    var didTapAddService: (() -> Void)? = nil
-    
     private lazy var importNavigationView: ImportNavigationView = {
         let view = ImportNavigationView()
-        view.addServiceButton.didTapButton = { [weak self] in
-            guard let self = self else { return }
-            self.didTapAddService?()
-        }
-        
-        view.toolsView.didTapButton = { [weak self] index in
-            guard let self = self else { return }
+        view.toolsView.didTapButton = { index in
             if index == 0 {
                 //download
                 DownloadManageView.show()
-            } else if index == 1 {
-                //question
-                ASWebView.show(url: R.URLs.GameImportGuide)
             }
         }
         
@@ -74,6 +63,9 @@ class ImportServiceListView: BaseView {
     }()
     /// Built-in services at the top of `services`, before the user's own.
     private let builtInServiceCount = 3
+    /// QoL build: the cloud drives (Google Drive, Dropbox, OneDrive, Baidu, Aliyun) and network
+    /// shares (SMB, WebDAV, RomM) are gone, so ones saved earlier aren't listed.
+    private static let removedServiceTypes: Set<ImportServiceType> = [.googledrive, .dropbox, .onedrive, .baiduyun, .aliyun, .samba, .webdav, .romm]
     
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -139,11 +131,8 @@ class ImportServiceListView: BaseView {
     }
     
     private var isLandscapeLayout: Bool {
-        var isLandscape = preferredLayoutStyle == .landscape
-        if isLandscape, UIDevice.isPad, isWindowHasEnoughSpaceforIpadMultiColumnLayout {
-            isLandscape = false
-        }
-        return isLandscape
+        //QoL build: no left column on a wide iPad any more (ImportViewController), so the list gets the whole width
+        return preferredLayoutStyle == .landscape
     }
     
     private func createLayout() -> UICollectionViewLayout {
@@ -209,7 +198,7 @@ class ImportServiceListView: BaseView {
     
     private func updateServices(objects: Results<ImportService>) {
         services.removeSubrange(builtInServiceCount...)
-        services.append(contentsOf: objects.map({ $0 }))
+        services.append(contentsOf: objects.map({ $0 }).filter({ !Self.removedServiceTypes.contains($0.type) }))
         collectionView.reloadSections([1])
     }
     

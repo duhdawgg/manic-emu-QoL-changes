@@ -234,8 +234,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     unused libretro `.info` files and `Libretro/system` (PSP/Dolphin/FBNeo/PrBoom, 48 MB).
     `Libretro/system` and `Libretro/config` keep a README so their folders still get created.
   - Kept on purpose: Symbian/J2ME/etc. core code in `Tools/Cores` (deeply wired in, not
-    visible), skin import (.manicskin/.deltaskin/.gammaskin/.playcase), PlayCase skins for
-    GB/GBC/GBA/DS, Nimbus (3DS Pretendo installer), RetroAchievements, AirPlay.
+    visible), skin import (.manicskin/.deltaskin/.gammaskin/.playcase), Nimbus (3DS Pretendo
+    installer), RetroAchievements, AirPlay. (The built-in PlayCase skins went in cleanup build 3.)
   - Removing a Swift file: also remove it from `project.pbxproj` (every target's build phase).
 
 - Fast-forward audio, every core (builds 47 and 49, tested by the owner):
@@ -334,6 +334,26 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     The shipped mGBA is libretro/mgba affc86e ("0.11-dev affc86e" in the binary).
   - 3DS: no game number yet (hardware frames, and Azahar doesn't export a count): it needs
     `retro_manic_game_frame_count` in an Azahar rebuild (see Findings, "3DS core source").
+- UI cleanup, build 3 (the owner's picks, Dec 10; branch `claude/cleanup`, on top of the game
+  rate build; not built yet):
+  - Gone: the What's New sheet after updates (it showed upstream Manic's changelog); Settings >
+    App's About / Terms of Use / Privacy Policy rows; the "i" after each system's name in the
+    library (Manic's console-history web pages) and the long-press on the manufacturer logos
+    (Manic's manufacturer pages); the help (?) buttons of Import, Skins, Controllers and Add Cheat
+    Code, and the game menu's AirPlay item (`.airplay` in `GameOption.hiddenInQoLBuild`: it only
+    opened Manic's AirPlay web guide; AirPlay itself still works). The skin list's "+" opens the
+    file picker directly (the alert before it also offered deltastyles.com).
+  - Import: the cloud drives (Google Drive, Dropbox, OneDrive, Baidu, Aliyun) and network shares
+    (SMB, WebDAV, RomM) are gone: no "+" button, no side menu (swipe from the left edge) and no
+    left column on iPad (`AddImportServiceView` is unused now), and services saved earlier aren't
+    listed (`ImportServiceListView.removedServiceTypes`; their Realm objects stay). Kept: Files,
+    Wi-Fi transfer, Paste, ROM Patcher and the downloads button.
+  - `System.core/PlayCase` deleted (4 skins). The sideload build never loaded them (the import in
+    `Database.addEmbedSkins` is `#if !SIDE_LOAD`); `.playcase` files can still be imported.
+  - Kept, as the owner asked: the membership card (shows "Forever Member": `PurchaseManager.isMember`
+    is always true here; the owner is a lifetime member of upstream Manic), the adventurer card,
+    button click sounds, and every online feature (Nimbus, DS WFC, RetroAchievements, cover name
+    translation). No new extras until 1.0 (owner, Dec 10).
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -401,16 +421,20 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    into main, with the owner's OK.
 2. **Game rate build** (DS + GB/GBC/GBA, see Done): owner said go Dec 10; building on
    `claude/game-rate` (on top of build-82). Then the owner tests it; merge with their OK.
-3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+3. **Cleanup build 3** (see Done): build it on top of the game rate build; then the owner tests
+   it; merge with their OK.
+4. **3DS game rate** (owner asked Dec 10): Azahar core rebuild from `manic-alpha3` (37b58e2) that
+   exports `retro_manic_game_frame_count` and changes nothing else; then an app build with it.
+5. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-4. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-5. Better texture filtering; async shader compilation and the 3DS game rate (one Azahar core
-   rebuild from `manic-alpha3`, see Findings, "3DS core source").
-6. Pokémon Omega Ruby compatibility on Azahar.
+6. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+7. Better texture filtering; async shader compilation (an Azahar core rebuild from
+   `manic-alpha3`, see Findings, "3DS core source").
+8. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

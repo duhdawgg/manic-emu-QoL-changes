@@ -91,11 +91,9 @@ class SettingsListView: BaseView {
                                   .init(type: .clearCache)]
 #endif
             case .app:
+                // QoL build: About / Terms of Use / Privacy Policy (upstream Manic's web pages) removed.
                 datas[section] = [.init(type: .language),
-                                  .init(type: .resetTips),
-                                  .init(type: .about),
-                                  .init(type: .userAgreement),
-                                  .init(type: .privacyPolicy)]
+                                  .init(type: .resetTips)]
             }
         }
         return datas

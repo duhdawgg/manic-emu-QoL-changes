@@ -11,8 +11,6 @@ class ManufacturerCategoryView: BaseView {
         let normalImageView = ASIconView()
         let selectedImageView = ASIconView()
         
-        var onLongPress: (()->Void)? = nil
-        
         override init(frame: CGRect) {
             super.init(frame: frame)
             backgroundColor = .clear
@@ -31,23 +29,11 @@ class ManufacturerCategoryView: BaseView {
             selectedImageView.snp.makeConstraints { make in
                 make.edges.equalTo(normalImageView)
             }
-            
-            let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
-            longPress.minimumPressDuration = 0.5
-            longPress.cancelsTouchesInView = true
-            longPress.delaysTouchesBegan = false
-            longPress.delaysTouchesEnded = true
-            addGestureRecognizer(longPress)
+            //QoL build: no long-press. It opened upstream Manic's web article about the manufacturer.
         }
         
         required init?(coder: NSCoder) {
             fatalError("init(coder:) has not been implemented")
-        }
-        
-        @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-            if gesture.state == .began {
-                onLongPress?()
-            }
         }
         
         override var isSelected: Bool {
@@ -161,9 +147,6 @@ extension ManufacturerCategoryView: UICollectionViewDataSource {
         let cell = collectionView.dequeueReusableCell(withClass: ManufacturerCategoryCell.self, for: indexPath)
         let manufacturer = manufacturers[indexPath.row]
         cell.setDatas(normalImage: manufacturer.normalImage, highlightImage: manufacturer.highlightImage)
-        cell.onLongPress = {
-            ASWebView.show(url: R.URLs.manufacturer(manufacturer))
-        }
         cell.onFocusConfirm = { [weak self] in
             guard let self else { return false }
             if self.collectionView(self.collectionView, shouldSelectItemAt: indexPath) {

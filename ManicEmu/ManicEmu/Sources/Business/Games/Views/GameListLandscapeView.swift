@@ -1812,11 +1812,6 @@ extension GameListLandscapeView: UICollectionViewDataSource {
                        allowsFold: false)
         header.backgroundColor = .clear
         header.didTapGameCount = nil
-        header.didTapPlatform = {
-            if entry.gameType != .unknown {
-                ASWebView.show(url: R.URLs.History(gameType: entry.gameType))
-            }
-        }
         return header
     }
 }

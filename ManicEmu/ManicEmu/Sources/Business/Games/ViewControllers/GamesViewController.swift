@@ -163,26 +163,8 @@ class GamesViewController: BaseViewController {
             if let game = realm.object(ofType: Game.self, forPrimaryKey: launchGameID) {
                 game.handleTapAction(forceQuick: true, in: hostingWindowScene)
             }
-        } else {
-            DispatchQueue.main.asyncAfter(delay: 5, execute: {
-                //show changelog view
-                let appVersion = R.Config.AppVersion
-                let defaultKey = appVersion + "Updation"
-                if !UserDefaults.standard.bool(forKey: defaultKey) {
-                    let detail: String
-#if SIDE_LOAD
-                    detail = R.string.whatsNewSideload.whatsNewDetail()
-#else
-                    detail = R.string.whatsNewAppStore.whatsNewDetail()
-#endif
-                    ASSheetView.show(.init(style: .updation(title: R.string.localizable.whatsNew(appVersion), detail: detail)),
-                                     action: { _, _ in
-                        return .dismiss()
-                    })
-                    UserDefaults.standard.setValue(true, forKey: defaultKey)
-                }
-            })
         }
+        // QoL build: no "What's New" sheet after updates (it showed upstream Manic's changelog).
     }
     
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {

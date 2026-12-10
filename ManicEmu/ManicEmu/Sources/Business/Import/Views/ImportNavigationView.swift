@@ -12,11 +12,6 @@ class ImportNavigationView: BaseView {
         return view
     }()
     
-    var addServiceButton: ASButtonView = {
-        let view = ASButtonView(.iconOnlyWithSmallSize(icon: .symbolImage(R.image.addRegular_iconSymbols())).enableGlass(true))
-        return view
-    }()
-    
     lazy var toolsView: ASSymbolsButtonView = {
         let view = ASSymbolsButtonView(icons: getTools())
         view.containerInsets = .init(inset: R.Size.ContentSpaceTiny)
@@ -38,12 +33,8 @@ class ImportNavigationView: BaseView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         
-        addSubviews([addServiceButton, toolsView])
-        
-        addServiceButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(R.Size.ContentSpaceLarge)
-            make.centerY.equalToSuperview()
-        }
+        //QoL build: no "+" button. It added cloud drives and network shares, which are gone.
+        addSubview(toolsView)
         
         toolsView.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-R.Size.ContentSpaceLarge)
@@ -66,27 +57,15 @@ class ImportNavigationView: BaseView {
         fatalError("init(coder:) has not been implemented")
     }
     
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        addServiceButton.isHidden = UIDevice.isPad || UIDevice.isPhoneDuoInnerFullScreen
-    }
-    
     private func updateToolsView() {
         toolsView.icons = getTools()
     }
     
     private func getTools() -> [ASIcon] {
+        //QoL build: no help (?) button (it opened upstream Manic's web guide)
         return [
-            .symbolImage(R.image.cloudDownload_iconSymbols(), animated: DownloadManager.shared.hasDownloadTask),
-            .symbolImage(R.image.faq_iconSymbols())
+            .symbolImage(R.image.cloudDownload_iconSymbols(), animated: DownloadManager.shared.hasDownloadTask)
         ]
     }
 }
 
-extension ImportNavigationView: ViewTransition {
-    func viewAlongsideTransition() {
-        if UIDevice.isPad {
-            addServiceButton.isHidden = isWindowHasEnoughSpaceforIpadMultiColumnLayout
-        }
-    }
-}

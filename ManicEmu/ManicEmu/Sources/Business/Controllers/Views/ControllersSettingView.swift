@@ -130,11 +130,8 @@ class ControllersSettingView: BaseView {
                 self.hide()
                 
             } else if let index = navigationValue.tapToolsValue {
+                // QoL build: the help (?) button (upstream Manic's online guide) is gone.
                 if index == 0 {
-                    //faq
-                    ASWebView.show(url: R.URLs.ControllerUsageGuide)
-                    
-                } else if index == 1 {
                     //more
                     ChevronSheetView.show(stringOptions: [R.string.localizable.deadZoneSetting()],
                                           completion: { index in
@@ -201,7 +198,6 @@ class ControllersSettingView: BaseView {
         var navigation = ASListPage.Navigation.defaultNavigation(title: GameOption.controllerSetting.title,
                                                                  titleIcon: GameOption.controllerSetting.icon,
                                                                  tools: [
-                                                                    .symbolImage(R.image.faq_iconSymbols()),
                                                                     .symbolImage(R.image.ellipsis_iconSymbols())
                                                                  ])
         navigation.enableClose = !asSideMenu

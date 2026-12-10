@@ -1118,6 +1118,7 @@ enum GameOption: Int, CaseIterable {
         .wiiControllerMode, .dolphinCpuCore,
         .skinButtonBinding, // Flash only
         .editLink, // web/URL games
+        .airplay, // only opened upstream Manic's web guide; AirPlay itself works from Control Center
     ]
     
     static func availableOptions(game: Game, scene: Scene = .common) -> [Self] {

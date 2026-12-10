@@ -125,7 +125,7 @@ class SkinSettingsView: BaseView {
                                      detail: getNavigationDetail(),
                                      tools: [
                                         .symbolImage(R.image.selectedit_iconSymbols()),
-                                        .symbolImage(R.image.faq_iconSymbols()),
+                                        //QoL build: no help (?) button (it opened upstream Manic's web guide)
                                         .symbolImage(R.image.ellipsis_iconSymbols()),
                                      ],
                                      edit: R.string.localizable.selectAll(),
@@ -155,9 +155,6 @@ class SkinSettingsView: BaseView {
                 //edit mode
                 self.isEditMode = true
             } else if toolIndex == 1 {
-                //how to fetch
-                ASWebView.show(url: R.URLs.SkinUsageGuide)
-            } else if toolIndex == 2 {
                 //more...
                 var cells = [ASListPage.Cell]()
                 cells.append(.iconTitleChevronCell(icon: .symbolImage(R.image.refresh_iconSymbols()),
@@ -888,13 +885,8 @@ extension SkinSettingsView: UICollectionViewDelegate {
             return true
         } else {
             if indexPath.row == currentSkins.count {
-                UIView.makeAlert(title: R.string.localizable.skinAddTitle(), detail: R.string.localizable.newSkinDesc(), cancelTitle: R.string.localizable.visitSite("DELTASTYLES"), confirmTitle: R.string.localizable.openFile(), cancelAction: { [weak self] in
-                    guard let self else { return }
-                    ASWebView.show(url: R.URLs.DeltaStyles(gameType: self.gameType))
-                }, confirmAction: { [weak self] in
-                    guard let self else { return }
-                    FilesImporter.shared.presentImportController(supportedTypes: UTType.skinTypes, in: self.hostingWindowScene)
-                })
+                //QoL build: "+" opens the file picker straight away (the alert in between only added a link to a skin website)
+                FilesImporter.shared.presentImportController(supportedTypes: UTType.skinTypes, in: self.hostingWindowScene)
             } else {
                 if let currentUsingIndex, currentUsingIndex == indexPath.row {
                     return false

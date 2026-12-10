@@ -13,18 +13,14 @@ class AddCheatCodeView: BaseView {
 
     private lazy var navigationView: ASNavigationView = {
         let title = editGameCheat == nil ? R.string.localizable.addCheatCodes() : R.string.localizable.editCheatCodes()
+        //QoL build: no help (?) button (it opened upstream Manic's web guide)
         let view = ASNavigationView(.defaultNavigation(title: title,
-                                                       titleIcon: .symbolImage(R.image.cheat_iconSymbols()),
-                                                       tools: [.symbolImage(R.image.faq_iconSymbols())]))
+                                                       titleIcon: .symbolImage(R.image.cheat_iconSymbols())))
         view.didTapClose = { [weak self] in
             guard let self else { return }
             self.hide()
         }
-        
-        view.didTapTools = { _ in
-            ASWebView.show(url: R.URLs.CheatCodesGuide)
-        }
-        
+
         return view
     }()
     

@@ -1000,11 +1000,6 @@ extension GameListView: UICollectionViewDataSource {
                 }
                 self.collectionView.reloadSections([indexPath.section])
             }
-            header.didTapPlatform = {
-                if gameType != .unknown {
-                    ASWebView.show(url: R.URLs.History(gameType: gameType))
-                }
-            }
             return header
         } else {
             //随机游戏footer
