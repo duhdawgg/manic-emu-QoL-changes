@@ -160,9 +160,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   in 9 buffer scenarios. Run them after touching the audio driver.
 
 ## Installing on the iPhone
-Signing and installing is a separate repo, `duhdawgg/ipa-signer`. It checks hourly for new
-`build-N` releases here and signs them, using a read-only token, so this repo could be private
-(it is public as of Dec 2026, which also makes GitHub's standard runners free for it).
+Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
+(GitHub often runs it late) it takes the newest `build-N` release here and signs it, using a
+read-only token, so this repo could be private (it is public as of Dec 2026, which also makes
+GitHub's standard runners free for it). Only the newest: a build that is superseded before
+ipa-signer's next run never reaches SideStore, so start the next build only once the previous one
+is listed. ("Newest" is by the release's `createdAt`, which GitHub sets from the commit's date.)
 Keep the release naming (`build-N`, one `.ipa` asset). The SideStore copy of build N gets version
 2.0.N (SideStore only offers updates when the version goes up; Manic reads the version as the
 number 20N when deciding to refresh System.core and to run migrations). ipa-signer also hosts the SideStore
@@ -317,11 +320,17 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   changed only in zip timestamps; RealmSwift only in its UUID and which `_objc_msgSend` GOT slot its
   stubs read (every stub calls the same function). No new compiler warnings (same count in every
   file as build-73). The SideStore copy (2.0.82) matches the release except the version numbers.
-- Game rate, **building** (owner said go Dec 10; branch `claude/game-rate` = `claude/fsr-airplay`
-  (build-82) + the code commit of `claude/game-fps` (f30000ad, written Dec 7 on build-64), so the
+- Game rate, **build-88** (published Dec 10 2026, not tested yet; owner said go Dec 10; branch
+  `claude/game-rate`, commit a2f80cca = `claude/fsr-airplay` (build-82) + the code commit of
+  `claude/game-fps` (f30000ad, written Dec 7 on build-64) + the DS core CI built from it, so the
   owner keeps FSR on AirPlay; it applied without conflicts, and `CoreSource/tests/fps/run.sh` and
   `CoreSource/tests/gl/run.sh` pass on this base, Dec 10): the FPS counter also shows the game's
   own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
+  - IPA checked against build-82, same 471 files. Changed: the app, Libretro, the DS core (adds
+    the `retro_manic_game_frame_count` export; same imports and 75 options; byte-identical to
+    `Cores/`) and Info.plist (build 1088). System.core changed only in zip timestamps; RealmSwift's
+    binary is identical. Every Info.plist also has a new BuildMachineOSBuild (26A434 to 26B131:
+    GitHub updated the runner's macOS; same Xcode). Compiler warnings identical to build-82 (538).
   - DS: melonDS counts the 3D frames the game finishes (`GPU3D::FinishedFrames`: buffer swaps
     taken at VBlank while rendering is on; not saved in states) and the core exports it. A screen
     without 3D shows no game number. Needs a DS core build: `[melonds-gl] [build]` in one commit's
@@ -399,8 +408,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 1. **Owner tests build-82** (FSR on AirPlay, branch `claude/fsr-airplay`; see Done): FSR vs
    Original on the TV, DS at 1x and 2x-4x, touch on the DS bottom screen. If it works, merge it
    into main, with the owner's OK.
-2. **Game rate build** (DS + GB/GBC/GBA, see Done): owner said go Dec 10; building on
-   `claude/game-rate` (on top of build-82). Then the owner tests it; merge with their OK.
+2. **Owner tests build-88** (game rate, DS + GB/GBC/GBA; see Done): with the FPS counter on, a
+   DS game drawing 3D shows "60 FPS · game 60" (or 30), a GBA game "60 FPS · game 60" while the
+   picture moves. Merge with their OK.
 3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
