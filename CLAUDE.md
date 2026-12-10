@@ -173,6 +173,13 @@ read-only token, so this repo could be private (it is public as of Dec 2026, whi
 GitHub's standard runners free for it). Only the newest: a build that is superseded before
 ipa-signer's next run never reaches SideStore, so start the next build only once the previous one
 is listed. ("Newest" is by the release's `createdAt`, which GitHub sets from the commit's date.)
+GitHub runs that hourly job late or not at all (Dec 10: the 01:41 and 02:41 runs were skipped,
+then one ran at 03:21). Run it by hand once the build is out (owner OK'd it Dec 10): attach the
+repo with `add_repo` (push access), then `gh api -X POST
+repos/duhdawgg/ipa-signer/actions/workflows/manic-source.yml/dispatches -f ref=main`. It takes
+under a minute; raw.githubusercontent.com may serve the old `altstore.json` for up to 5 minutes,
+but the Install from URL link below works at once. (`gh release download` uses GraphQL, which
+these sessions refuse: download release assets by their `browser_download_url`.)
 Keep the release naming (`build-N`, one `.ipa` asset). The SideStore copy of build N gets version
 2.0.N (SideStore only offers updates when the version goes up; Manic reads the version as the
 number 20N when deciding to refresh System.core and to run migrations). ipa-signer also hosts the SideStore
@@ -351,7 +358,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   - 3DS: no game number in this build (hardware frames, and Azahar doesn't export a count); see
     "3DS game rate" below.
 - UI cleanup, build 3 (the owner's picks, Dec 10; branch `claude/cleanup`, on top of the game
-  rate build; building in one build with the 3DS game rate, the owner's call Dec 10):
+  rate build; shipped in **build-94** with the 3DS game rate, the owner's call Dec 10; see the
+  3DS game rate entry for the IPA check):
   - Gone: the What's New sheet after updates (it showed upstream Manic's changelog); Settings >
     App's About / Terms of Use / Privacy Policy rows; the "i" after each system's name in the
     library (Manic's console-history web pages) and the long-press on the manufacturer logos
@@ -370,13 +378,22 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     is always true here; the owner is a lifetime member of upstream Manic), the adventurer card,
     button click sounds, and every online feature (Nimbus, DS WFC, RetroAchievements, cover name
     translation). No new extras until 1.0 (owner, Dec 10).
-- 3DS game rate (owner asked Dec 10; branch `claude/3ds-game-rate`, on top of the cleanup;
-  building in one build with the cleanup, the owner's call Dec 10): the FPS counter's game number
+- 3DS game rate, **build-94** with the cleanup (published Dec 10 2026, not tested yet; owner asked
+  Dec 10, and to build both at once; branch `claude/3ds-game-rate`, commit 8b5d7039, on top of
+  build-88 + the cleanup; got a Mac at once): the FPS counter's game number
   for 3DS too, the frames the game showed on the top screen (the count behind Azahar's own "Game
   FPS"). No core change: the app reads the shipped core's count from its memory, only for that
   exact binary (see Gotchas, "FPS counter's game rate"). The count starts over when a game loads
   (the counter skips one reading then). A rebuild of the core with an exported count was tried
   first and dropped (`CoreSource/azahar/README.md`).
+  - IPA checked against build-88, same 471 files. Changed: the app, Libretro (new imports:
+    `dladdr`, `vm_read_overwrite`), Info.plist (build 1094) and System.core (minus `PlayCase/`
+    and its 4 skins, nothing else). All cores byte-identical to `Cores/`. Warnings 650 to 653: 3
+    new `-Wnullability-completeness` in `ui_cocoatouch.m` (the pointer parameters of
+    `manic_read_memory` and `manic_azahar_game_frames`; the file is included by griffin as a
+    header). Harmless; next time the code changes, annotate them (`_Nonnull`/`_Nullable`; the
+    Linux test then needs them defined empty for gcc). The SideStore copy (2.0.94) matches the
+    release except the version numbers. ipa-signer was run by hand (see Installing).
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -444,7 +461,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 1. **Owner tests build-82** (FSR on AirPlay, branch `claude/fsr-airplay`; see Done): FSR vs
    Original on the TV, DS at 1x and 2x-4x, touch on the DS bottom screen. If it works, merge it
    into main, with the owner's OK.
-2. **Owner tests the merged build** (owner, Dec 10: "Merge clean up with the FPS build"; see Done):
+2. **Owner tests build-94** (owner, Dec 10: "Merge clean up with the FPS build"; see Done):
    build-88's game rate (DS + GB/GBC/GBA) + cleanup 3 + the 3DS game rate in one build, from
    branch `claude/3ds-game-rate`. With the FPS counter on, a DS game drawing 3D shows "60 FPS ·
    game 60" (or 30), a GBA game "game 60" while the picture moves, a 3DS game "game 30" in 30 fps
