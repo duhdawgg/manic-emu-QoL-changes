@@ -195,6 +195,17 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   Files) with `https://github.com/duhdawgg/ipa-signer/releases/download/manic-builds/ManicEmu-QoL-build-N.ipa`;
   it installs over the old build and keeps the data. 2.0.73 didn't show up for the owner after
   pulling down on Sources; they got it after these steps (which one worked isn't known).
+  2.0.94 (Dec 10): SideStore still showed 2.0.82 (an old copy; the live file listed 2.0.94
+  first, and SideStore shows the first entry); it showed up after the owner was told to open Browse.
+- App IDs (free Apple ID; from SideStore's code, Dec 2026): Manic needs 2, the app and
+  `JITEnabler.appex` (the Built-in Debugger JIT's helper: StikJIT runs in it over XPC,
+  `JITEnablerRequestHandler`). Apple allows 10 new App IDs per 7 days, and free App IDs expire after
+  7 days. SideStore registers one only when it's gone from Apple's portal (`registerAppID` in
+  `FetchProvisioningProfilesOperation`), so an update can fail ("Maximum App ID limit reached") in a
+  week when they expired. Its "App Contains Extensions" prompt: "Keep App Extensions (Use Main
+  Profile)" signs the extension with the app's profile (1 App ID; not tried with Manic's JIT);
+  "Remove App Extensions" deletes the JIT helper, so JIT stops working. The owner got "Failed to
+  install … App ID" for build-94 on Dec 10 (full message not seen).
 - SideStore sign-in (Apple has returned 503 since Nov 20 for SideStore 0.7.0 and older), what
   worked for the owner: User Customizations: On-Device Anisette off, Reset adi.pb. Anisette
   Servers: `mac-ani.jkcoxson.com`, auto-rotation off. Anisette Client Configuration: Client Info
