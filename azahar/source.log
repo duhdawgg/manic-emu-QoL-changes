@@ -1,0 +1,2 @@
+fatal: remote error: upload-pack: not our ref a1ab1f3e7003a4bd0c7316624596ab9afcaed9b9
+fatal: Fetched in submodule path 'externals/dynarmic', but it did not contain a1ab1f3e7003a4bd0c7316624596ab9afcaed9b9. Direct fetching of that commit failed.
