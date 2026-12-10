@@ -165,6 +165,22 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   crackles built up over short taps). Tests: `CoreSource/tests/audio/run.sh` (Linux, gcc): pitch,
   clicks, lengths, memory safety (ASan/UBSan), and the real fast-forward block of `audio_driver.c`
   in 9 buffer scenarios. Run them after touching the audio driver.
+- **A core that stops itself (RetroArch fork):** when a core asks to shut down
+  (RETRO_ENVIRONMENT_SHUTDOWN), RetroArch unloads it at the next frame, before the queued tasks
+  are gathered (the draw observer in `ui_cocoatouch.m` skips `task_queue_check` when the loop
+  quits), and the app's quit (`-[RetroArch_iOS stop]`, `main_exit`) gathers them after the core's
+  functions were cleared. A state queued just before (Manic's reload keeping the state) crashed
+  the app there (build-94, Dec 10: `content_load_state_cb` > `content_save_state` >
+  `core_serialize_size`, a call through null). Now `content_load_state_cb` (`tasks/task_save.c`)
+  skips when no game is loaded, and the state helpers in `runloop.c` (`core_serialize_size` & co.,
+  `core_get_memory`) return nothing when the core's functions are null. The core's last errors
+  (its error-level log lines and error messages; Manic shows no on-screen messages and its log
+  monitor is off) are kept in `runloop.c` (`manic_core_errors_*`, cleared when a core loads) and
+  go with `LibretroDidShutdownNotification` as its object (`LibretroCore.m` `shutdownCallback`);
+  `PlayViewController` shows them in a "Game closed" alert once the game screen is gone. Tests:
+  `CoreSource/tests/core_stop/run.sh` (Linux, gcc + clang, ASan/UBSan, TSan): the error list,
+  the helpers and the callback, and the build-94 code must still crash the same way. Run them
+  after touching any of it.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -409,9 +425,19 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
   resolution, live) crashes Pokémon DS games at once, and the game keeps failing until the
-  resolution is set back in settings and the app is force-closed. Not looked into yet (DS 1x to 2x
-  is the software-to-OpenGL switch that reloads the game keeping its state). The owner's DS skin
-  (v3, made outside the repo) has no RES button any more.
+  resolution is set back in settings and the app is force-closed. The owner's DS skin (v3, made
+  outside the repo) has no RES button any more. Their crash report (build-94, game menu >
+  Resolution 1x to 2x, Dec 10): the DS core asked to shut down before the reloaded game's state
+  was loaded, then the app crashed while closing the game (fixed on `claude/res-fix`, see
+  Gotchas, "A core that stops itself"). Why the core stops isn't known. Its shutdown paths: the
+  OpenGL setup throwing (`HardwareContextReset` or the deferred start in `CoreState::Run`, e.g. a
+  shader Apple's compiler rejects), an emulated-console error (`Platform::SignalStop`,
+  BadExceptionRegion), or a power-off request (no message). Not JIT (its failures abort). All 26
+  of its GL shaders pass glslang as ES 3.00 (Linux capture, Dec 10). Since build-55, where the
+  owner's DS 4x test through the same menu worked (Dec 7), the DS core only gained the game
+  frame count, and the frontend's GL path only `ManicGLKView` (no change on the phone at
+  standard zoom). The fix build shows the core's own error text when it stops, which names the
+  path.
 - **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so
   quads with very different corner colors shade differently than on hardware. Its "Improved
   Polygon Splitting" option fixes that but adds texture seams (upstream behavior), so it stays
@@ -477,16 +503,20 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    branch `claude/3ds-game-rate`. With the FPS counter on, a DS game drawing 3D shows "60 FPS ·
    game 60" (or 30), a GBA game "game 60" while the picture moves, a 3DS game "game 30" in 30 fps
    scenes; plus the cleanup's removals. Merge with their OK.
-3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+3. **RES crash fix** (branch `claude/res-fix` = build-94 + the fix; built only with the owner's
+   OK): no app crash when a core stops itself, and a "Game closed" alert with the core's own
+   error text. Then the owner repeats the DS 1x to 2x switch and sends the alert's text; fix the
+   cause it names.
+4. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-4. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-5. Better texture filtering. (Async 3DS shader compilation needs a core rebuild, which isn't
+5. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+6. Better texture filtering. (Async 3DS shader compilation needs a core rebuild, which isn't
    possible: see Findings, "3DS core source".)
-6. Pokémon Omega Ruby compatibility on Azahar.
+7. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

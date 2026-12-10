@@ -1034,6 +1034,14 @@ static void content_load_state_cb(retro_task_t *task,
       return;
    }
 
+   /* Manic QoL build: no game left to load the state into. A core that asks to shut down
+    * (RETRO_ENVIRONMENT_SHUTDOWN) is unloaded at the next frame, before the queued tasks are
+    * gathered, so a state queued just before (e.g. Manic's reload keeping the state) is only
+    * gathered when the app stops RetroArch, after the core's functions were cleared: the
+    * undo backup below then called a null pointer (crash on quit). */
+   if (!(runloop_state_get_ptr()->current_core.flags & RETRO_CORE_FLAG_GAME_LOADED))
+      goto error;
+
    if (     savefile_list
          && savefile_list->size
          && config_get_ptr()->bools.block_sram_overwrite

@@ -338,6 +338,11 @@ void set_psp_custom_server_port(const char *port);
 typedef void (*LogCallback)(enum retro_log_level level, const char *fmt, va_list args);
 void log_register_callback(LogCallback callback);
 
+/* Manic QoL build: copies the last errors the running core reported (its error log lines and
+ * error messages, oldest first, one per line; at most 6, since the core loaded) into out and
+ * forgets them. Returns the length. Meant for the shutdown callback: says why a core stopped. */
+size_t manic_core_errors_take(char *out, size_t size);
+
 void runloop_path_fill_names(void);
 
 /**

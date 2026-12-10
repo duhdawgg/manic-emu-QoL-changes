@@ -386,6 +386,80 @@ void log_register_callback(LogCallback callback) {
    g_log_callback = callback;
 }
 
+/* Manic QoL build: the last errors the core reported, so the app can say why a core stopped
+ * (RETRO_ENVIRONMENT_SHUTDOWN): its log lines at error level and the error messages it asks
+ * the frontend to show (Manic shows no on-screen messages and drops the core's log). Started
+ * over when a core loads (runloop_event_init_core). A core can report from its own threads,
+ * hence the lock. */
+#define MANIC_CORE_ERRORS     6
+#define MANIC_CORE_ERROR_SIZE 320
+static char manic_core_errors[MANIC_CORE_ERRORS][MANIC_CORE_ERROR_SIZE];
+static unsigned manic_core_errors_total = 0;
+#if defined(HAVE_THREADS) && !defined(_WIN32)
+#include <pthread.h>
+static pthread_mutex_t manic_core_errors_lock = PTHREAD_MUTEX_INITIALIZER;
+#define MANIC_CORE_ERRORS_LOCK()   pthread_mutex_lock(&manic_core_errors_lock)
+#define MANIC_CORE_ERRORS_UNLOCK() pthread_mutex_unlock(&manic_core_errors_lock)
+#else
+#define MANIC_CORE_ERRORS_LOCK()
+#define MANIC_CORE_ERRORS_UNLOCK()
+#endif
+
+static void manic_core_errors_note(const char *text)
+{
+   char line[MANIC_CORE_ERROR_SIZE];
+   size_t len;
+
+   if (!text)
+      return;
+   strlcpy(line, text, sizeof(line));
+   len = strlen(line);
+   while (len && (line[len - 1] == '\n' || line[len - 1] == '\r' || line[len - 1] == ' '))
+      line[--len] = '\0';
+   if (!len)
+      return;
+
+   MANIC_CORE_ERRORS_LOCK();
+   /* The same error twice in a row (e.g. logged and shown) is kept once */
+   if (     !manic_core_errors_total
+         || strcmp(manic_core_errors[(manic_core_errors_total - 1) % MANIC_CORE_ERRORS], line))
+   {
+      memcpy(manic_core_errors[manic_core_errors_total % MANIC_CORE_ERRORS], line, len + 1);
+      manic_core_errors_total++;
+   }
+   MANIC_CORE_ERRORS_UNLOCK();
+}
+
+static void manic_core_errors_clear(void)
+{
+   MANIC_CORE_ERRORS_LOCK();
+   manic_core_errors_total = 0;
+   MANIC_CORE_ERRORS_UNLOCK();
+}
+
+size_t manic_core_errors_take(char *out, size_t size)
+{
+   unsigned i, first;
+
+   if (!out || !size)
+      return 0;
+   out[0] = '\0';
+
+   MANIC_CORE_ERRORS_LOCK();
+   first = (manic_core_errors_total > MANIC_CORE_ERRORS)
+         ? manic_core_errors_total - MANIC_CORE_ERRORS : 0;
+   for (i = first; i < manic_core_errors_total; i++)
+   {
+      if (i > first)
+         strlcat(out, "\n", size);
+      strlcat(out, manic_core_errors[i % MANIC_CORE_ERRORS], size);
+   }
+   manic_core_errors_total = 0;
+   MANIC_CORE_ERRORS_UNLOCK();
+
+   return strlen(out);
+}
+
 static runloop_state_t runloop_state      = {0};
 
 /* GLOBAL POINTER GETTERS */
@@ -980,6 +1054,17 @@ static void libretro_log_cb(
       va_start(vp_copy, fmt);
       g_log_callback(level, fmt, vp_copy);
       va_end(vp_copy);
+   }
+
+   /* Manic QoL build: keep the core's errors (see manic_core_errors_note) */
+   if (level >= RETRO_LOG_ERROR)
+   {
+      char text[MANIC_CORE_ERROR_SIZE];
+      va_list vp_note;
+      va_start(vp_note, fmt);
+      vsnprintf(text, sizeof(text), fmt, vp_note);
+      va_end(vp_note);
+      manic_core_errors_note(text);
    }
    
    va_list vp;
@@ -1885,6 +1970,10 @@ bool runloop_environment_cb(unsigned cmd, void *data)
       {
          const struct retro_message_ext *msg =
             (const struct retro_message_ext*)data;
+
+         /* Manic QoL build: keep the core's error messages (see manic_core_errors_note) */
+         if (msg->level >= RETRO_LOG_ERROR)
+            manic_core_errors_note(msg->msg);
 
          /* Log message, if required */
          if (msg->target != RETRO_MESSAGE_TARGET_OSD)
@@ -4802,6 +4891,9 @@ bool runloop_event_init_core(
       command_event(CMD_EVENT_LOAD_CORE_PERSIST, NULL);
    }
 #endif
+
+   /* Manic QoL build: errors from an earlier core or game aren't this one's */
+   manic_core_errors_clear();
 
    /* Load symbols */
    if (!runloop_init_libretro_symbols(runloop_st,
@@ -7798,6 +7890,15 @@ bool core_get_memory(retro_ctx_memory_info_t *info)
    runloop_state_t *runloop_st    = &runloop_state;
    if (!info)
       return false;
+   /* Manic QoL build: these helpers can run after the core was unloaded (its functions are
+    * cleared then), e.g. from a state task gathered when the app stops RetroArch. */
+   if (     !runloop_st->current_core.retro_get_memory_size
+         || !runloop_st->current_core.retro_get_memory_data)
+   {
+      info->size = 0;
+      info->data = NULL;
+      return true;
+   }
    info->size  = runloop_st->current_core.retro_get_memory_size(info->id);
    info->data  = runloop_st->current_core.retro_get_memory_data(info->id);
    return true;
@@ -7860,7 +7961,9 @@ bool core_get_system_info(struct retro_system_info *sysinfo)
 bool core_unserialize(retro_ctx_serialize_info_t *info)
 {
    runloop_state_t *runloop_st  = &runloop_state;
-   if (!info || !runloop_st->current_core.retro_unserialize(info->data_const, info->size))
+   if (     !info
+         || !runloop_st->current_core.retro_unserialize /* Manic: no core (see core_get_memory) */
+         || !runloop_st->current_core.retro_unserialize(info->data_const, info->size))
       return false;
 
 #ifdef HAVE_NETWORKING
@@ -7878,7 +7981,7 @@ bool core_unserialize_special(retro_ctx_serialize_info_t *info)
    bool ret;
    runloop_state_t *runloop_st = &runloop_state;
 
-   if (!info)
+   if (!info || !runloop_st->current_core.retro_unserialize) /* Manic: no core (see core_get_memory) */
       return false;
 
    runloop_st->flags |=  RUNLOOP_FLAG_REQUEST_SPECIAL_SAVESTATE;
@@ -7896,7 +7999,9 @@ bool core_unserialize_special(retro_ctx_serialize_info_t *info)
 bool core_serialize(retro_ctx_serialize_info_t *info)
 {
    runloop_state_t *runloop_st  = &runloop_state;
-   if (!info || !runloop_st->current_core.retro_serialize(info->data, info->size))
+   if (     !info
+         || !runloop_st->current_core.retro_serialize /* Manic: no core (see core_get_memory) */
+         || !runloop_st->current_core.retro_serialize(info->data, info->size))
       return false;
    return true;
 }
@@ -7906,7 +8011,7 @@ bool core_serialize_special(retro_ctx_serialize_info_t *info)
    bool ret;
    runloop_state_t *runloop_st = &runloop_state;
 
-   if (!info)
+   if (!info || !runloop_st->current_core.retro_serialize) /* Manic: no core (see core_get_memory) */
       return false;
 
    runloop_st->flags |=  RUNLOOP_FLAG_REQUEST_SPECIAL_SAVESTATE;
@@ -7920,6 +8025,8 @@ bool core_serialize_special(retro_ctx_serialize_info_t *info)
 size_t core_serialize_size(void)
 {
    runloop_state_t *runloop_st  = &runloop_state;
+   if (!runloop_st->current_core.retro_serialize_size) /* Manic: no core (see core_get_memory) */
+      return 0;
    return runloop_st->current_core.retro_serialize_size();
 }
 
@@ -7927,6 +8034,8 @@ size_t core_serialize_size_special(void)
 {
    size_t val;
    runloop_state_t *runloop_st = &runloop_state;
+   if (!runloop_st->current_core.retro_serialize_size) /* Manic: no core (see core_get_memory) */
+      return 0;
    runloop_st->flags |=  RUNLOOP_FLAG_REQUEST_SPECIAL_SAVESTATE;
    val                = runloop_st->current_core.retro_serialize_size();
    runloop_st->flags &= ~RUNLOOP_FLAG_REQUEST_SPECIAL_SAVESTATE;

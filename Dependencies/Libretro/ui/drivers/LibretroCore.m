@@ -976,8 +976,16 @@ static void cheevosDidTrigger(uint32_t type, void* object1, void* object2) {
 }
 
 static void shutdownCallback(void) {
+    // QoL build: the core's last errors go along as the notification's object, so the app can
+    // say why the core stopped ("" when it gave none; see manic_core_errors_take). Taken here,
+    // inside the core's shutdown request, before anything else is reported.
+    char errors[2048];
+    manic_core_errors_take(errors, sizeof(errors));
+    NSString *coreErrors = [NSString stringWithUTF8String:errors];
+    if (!coreErrors) // a line cut in the middle of a character: still show the text
+        coreErrors = [NSString stringWithCString:errors encoding:NSISOLatin1StringEncoding] ?: @"";
     dispatch_async(dispatch_get_main_queue(), ^{
-        [[NSNotificationCenter defaultCenter] postNotificationName:LibretroDidShutdownNotification object:nil];
+        [[NSNotificationCenter defaultCenter] postNotificationName:LibretroDidShutdownNotification object:coreErrors];
     });
 }
 

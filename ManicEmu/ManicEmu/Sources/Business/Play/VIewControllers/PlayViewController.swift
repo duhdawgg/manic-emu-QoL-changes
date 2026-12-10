@@ -551,6 +551,22 @@ class PlayViewController: GameViewController {
             }
             
             GameOption.quit.performAction(with: [self.manicGame], in: self.hostingWindowScene)
+            
+            //QoL build: say why the core closed the game. RetroArch passes the core's last errors as
+            //the notification's object ("" when it gave none; LibretroCore.m shutdownCallback): Manic
+            //shows no on-screen messages, so otherwise the game just closes. Shown once the game
+            //screen is gone (quit closes it after 0.5 s) and the sheets above were hidden.
+            if !self.manicGame.isAzaharArticBase, let coreErrors = notification.object as? String {
+                let detail = coreErrors.isEmpty
+                    ? "The emulator core closed the game without an error message."
+                    : "The emulator core closed the game:\n\n" + coreErrors
+                DispatchQueue.main.asyncAfter(delay: 1) {
+                    UIView.makeAlert(title: "Game closed",
+                                     detail: detail,
+                                     detailAlignment: .left,
+                                     cancelTitle: R.string.localizable.confirmTitle())
+                }
+            }
         })
         notificationTokens.append(center.addObserver(forName: R.NotificationName.MotionShake, object: nil, queue: .main) { [weak self] notification in
             //设备晃动通知
