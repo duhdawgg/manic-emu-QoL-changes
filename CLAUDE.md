@@ -317,12 +317,15 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   changed only in zip timestamps; RealmSwift only in its UUID and which `_objc_msgSend` GOT slot its
   stubs read (every stub calls the same function). No new compiler warnings (same count in every
   file as build-73). The SideStore copy (2.0.82) matches the release except the version numbers.
-- Done, **not built yet** (branch `claude/game-fps`, from `claude/fps-counter` 824c2f5a; owner
-  approved the work Dec 7, the build waits for their word): the FPS counter also shows the game's
+- Game rate, **building** (owner said go Dec 10; branch `claude/game-rate` = `claude/fsr-airplay`
+  (build-82) + the code commit of `claude/game-fps` (f30000ad, written Dec 7 on build-64), so the
+  owner keeps FSR on AirPlay): the FPS counter also shows the game's
   own rate, "60 FPS · game 30", while the game draws something new (else just "60 FPS").
   - DS: melonDS counts the 3D frames the game finishes (`GPU3D::FinishedFrames`: buffer swaps
     taken at VBlank while rendering is on; not saved in states) and the core exports it. A screen
-    without 3D shows no game number. Needs a DS core build: `[melonds] [build]` in one commit.
+    without 3D shows no game number. Needs a DS core build: `[melonds-gl] [build]` in one commit's
+    first line (the shipped core has the OpenGL ES renderer on; plain `[melonds]` builds it without
+    OpenGL, which would break DS 2x-4x).
   - GB/GBC/GBA (mGBA, no core change): frames where the picture changed. mGBA hands over RGB565
     rows padded to 256 px (only the picture's bytes are compared), one reused buffer, and NULL
     when its frameskip skips a frame (off by default). A still screen shows no game number, and
@@ -332,6 +335,11 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     `retro_manic_game_frame_count` in an Azahar rebuild (see Findings, "3DS core source").
 
 ## Findings that drive the next work
+- **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
+  resolution, live) crashes Pokémon DS games at once, and the game keeps failing until the
+  resolution is set back in settings and the app is force-closed. Not looked into yet (DS 1x to 2x
+  is the software-to-OpenGL switch that reloads the game keeping its state). The owner's DS skin
+  (v3, made outside the repo) has no RES button any more.
 - **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so
   quads with very different corner colors shade differently than on hardware. Its "Improved
   Polygon Splitting" option fixes that but adds texture seams (upstream behavior), so it stays
@@ -390,8 +398,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 1. **Owner tests build-82** (FSR on AirPlay, branch `claude/fsr-airplay`; see Done): FSR vs
    Original on the TV, DS at 1x and 2x-4x, touch on the DS bottom screen. If it works, merge it
    into main, with the owner's OK.
-2. **Game rate build** (DS + GB/GBC/GBA, see Done): code and tests done on `claude/game-fps`;
-   build only when the owner says. Rebase onto main after the builds before it are merged.
+2. **Game rate build** (DS + GB/GBC/GBA, see Done): owner said go Dec 10; building on
+   `claude/game-rate` (on top of build-82). Then the owner tests it; merge with their OK.
 3. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
