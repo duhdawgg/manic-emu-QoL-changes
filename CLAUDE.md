@@ -27,10 +27,6 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `Cores/melondsds.libretro.framework`. `[melonds-gl]` turns the OpenGL ES renderer on.
   If the message has both `[melonds]` and `[build]`, the IPA build is started by the melonDS
   workflow after the new core is committed (so it never ships the old core).
-- `.github/workflows/build-azahar.yml`: `[azahar]` rebuilds the 3DS core from `Daiuno/azahar`
-  37b58e2 (the shipped core's source) + `CoreSource/azahar/*.patch` on `xcode-27`, checks it
-  against the shipped core and commits it to `Cores/azahar.libretro.framework`; `[build]` too
-  starts the IPA build after that, as with melonDS. See `CoreSource/azahar/README.md`.
 - Manual runs without side effects: `build-melonds.yml` with `commit` off builds and checks the
   core (OpenGL ES builds: every GL import must be in the iOS SDK's ES 3.0 header) and uploads it
   as an artifact only; `build-ipa.yml` with `publish` off compile-checks the app without making a
@@ -133,6 +129,13 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   2 s after the last ask. Tests: `CoreSource/tests/fps/run.sh` (Linux, gcc + clang): the counter
   with frames shaped like mGBA's, and the real code extracted from `video_driver.c` and
   `ui_cocoatouch.m`, also under ASan/UBSan. Run them after touching any of it.
+  The 3DS core can't export a count (it can't be rebuilt: `CoreSource/azahar/README.md`), so for
+  that exact binary (its LC_UUID) `manic_azahar_game_frames` (`ui_cocoatouch.m`) reads Azahar's
+  own `PerfStats::game_frames` from its memory with `vm_read_overwrite` (a bad address fails, no
+  crash). The test reads the UUID and offsets from `Cores/azahar.libretro.framework` again
+  (llvm-nm, llvm-objdump) and fails if they don't match the code. If that core is ever replaced,
+  the 3DS game number just disappears (any other binary isn't read) until the constants are
+  redone from the new binary.
 - **Tests (Linux), FSR look:** `CoreSource/tests/fsr/run.sh`: both kinds of the look compile
   (GLSL ES 3.00, SPIR-V) and match a numpy reference pass by pass, through RetroArch's OpenGL
   path (power-of-two textures, software and OpenGL-core frames) and the slang path; the twins
@@ -336,8 +339,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     when its frameskip skips a frame (off by default). A still screen shows no game number, and
     with mGBA's interframe blending (off by default; Manic doesn't set it) every frame differs.
     The shipped mGBA is libretro/mgba affc86e ("0.11-dev affc86e" in the binary).
-  - 3DS: no game number in this build (hardware frames, and Azahar doesn't export a count); the
-    3DS game rate is its own build (Next steps).
+  - 3DS: no game number in this build (hardware frames, and Azahar doesn't export a count); see
+    "3DS game rate" below.
 - UI cleanup, build 3 (the owner's picks, Dec 10; branch `claude/cleanup`, on top of the game
   rate build; not built yet):
   - Gone: the What's New sheet after updates (it showed upstream Manic's changelog); Settings >
@@ -358,6 +361,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     is always true here; the owner is a lifetime member of upstream Manic), the adventurer card,
     button click sounds, and every online feature (Nimbus, DS WFC, RetroAchievements, cover name
     translation). No new extras until 1.0 (owner, Dec 10).
+- 3DS game rate (owner asked Dec 10; branch `claude/3ds-game-rate`, on top of the cleanup; not
+  built yet): the FPS counter's game number for 3DS too, the frames the game showed on the top
+  screen (the count behind Azahar's own "Game FPS"). No core change: the app reads the shipped
+  core's count from its memory, only for that exact binary (see Gotchas, "FPS counter's game
+  rate"). The count starts over when a game loads (the counter skips one reading then). A rebuild
+  of the core with an exported count was tried first and dropped (`CoreSource/azahar/README.md`).
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -373,17 +382,15 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   is the first thing to try. Not reported yet: AirPlay, fast-forward at 2x-4x.
 - **3DS shaders:** disk shader cache (preloading) is already on by default. Background
   (async) shader compilation exists in Azahar's settings but isn't exposed through the
-  libretro core: it needs an Azahar core rebuild (`Daiuno/azahar` fork exists).
-- **3DS core source:** the shipped Azahar core is built from branch `manic-alpha3` of
-  `Daiuno/azahar` (37b58e2): its `libretro.osx.def` matches the shipped core's 32 exports exactly,
-  including Manic's `retro_azahar_*` extensions (`libretro_azahar.h`), which master and
-  azahar-2122 lack. The fork has a libretro workflow with an `ios` job. Azahar already counts the
-  game's own frames (`PerfStats::EndGameFrame` when screen 0 swaps, in `video_core/gpu.cpp`).
-  The shipped core's strings say it was built (Oct 30, iOS 27.1 SDK) from a local branch
-  `manic-decryption` at 37b58e2 with uncommitted changes ("37b58e2db-dirty"), which aren't
-  published; its shader cache version matches the clean source. A rebuild must keep revision
-  37b58e2 (patches applied, not committed): Azahar only loads save states made by the same
-  revision. Details: `CoreSource/azahar/README.md`.
+  libretro core: it needs an Azahar core change, and the core can't be rebuilt (next entry).
+- **3DS core source (Dec 10):** the shipped Azahar core is `Daiuno/azahar` branch `manic-alpha3`
+  (37b58e2: its `libretro.osx.def` matches the core's 32 exports, including Manic's
+  `retro_azahar_*` extensions) plus uncommitted, unpublished changes (decryption of encrypted
+  games: without them encrypted .3ds/.cci games wouldn't load), and 37b58e2's submodule commits
+  for dynarmic (the CPU JIT) and oaknut were never published (a CI checkout failed: "not our
+  ref"). A newer revision would break every 3DS save state (they only load in the same revision).
+  So it can't be rebuilt as shipped; the 3DS game rate reads the core's memory instead. Details:
+  `CoreSource/azahar/README.md`.
 - GBA/GBC/GB are 2D: no internal resolution, only display filters.
 - **Frame rate (owner asked Dec 7 about 60/90/120):** games run at their console's own rate
   (about 60 fps; many 3DS games are made for 30), and anything faster is fast-forward, so 90/120
@@ -431,10 +438,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    `claude/game-rate` (on top of build-82). Then the owner tests it; merge with their OK.
 3. **Cleanup build 3** (see Done): build it on top of the game rate build; then the owner tests
    it; merge with their OK.
-4. **3DS game rate** (owner asked Dec 10): branch `claude/3ds-game-rate` (on top of the cleanup):
-   `build-azahar.yml` rebuilds 37b58e2 + `CoreSource/azahar/0001-game-frame-count.patch` (exports
-   `retro_manic_game_frame_count`, nothing else). Compare the new core with the shipped one
-   before the app build (function count and sizes, strings); then an app build with it.
+4. **3DS game rate** (owner asked Dec 10; see Done): branch `claude/3ds-game-rate` (on top of the
+   cleanup). Build it after the cleanup build (`[build]` only: no core changes); then the owner
+   tests it (a 3DS game should show "60 FPS · game 30" in 30 fps scenes); merge with their OK.
 5. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
@@ -442,8 +448,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
 6. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-7. Better texture filtering; async shader compilation (an Azahar core rebuild from
-   `manic-alpha3`, see Findings, "3DS core source").
+7. Better texture filtering. (Async 3DS shader compilation needs a core rebuild, which isn't
+   possible: see Findings, "3DS core source".)
 8. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for

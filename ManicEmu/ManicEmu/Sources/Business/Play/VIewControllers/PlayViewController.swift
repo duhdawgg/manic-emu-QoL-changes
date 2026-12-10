@@ -2621,7 +2621,8 @@ extension PlayViewController {
                 if fps < 0 {
                     label.text = "-- FPS"
                 } else if gameFps < 0 {
-                    //unknown (3DS), or the game drew nothing new (DS screen without 3D, still GBA screen)
+                    //unknown (no count, hardware frames), or the game drew nothing new (a DS screen
+                    //without 3D, a still GBA screen, a 3DS loading screen)
                     label.text = String(format: "%.0f FPS", fps)
                 } else {
                     label.text = String(format: "%.0f FPS · game %.0f", fps, gameFps)

@@ -20,6 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <dlfcn.h>
+#include <mach/mach.h>
+#include <mach-o/loader.h>
 
 #include <boolean.h>
 
@@ -840,6 +843,81 @@ enum
 - (void)restorePlaybackSpeedAfterDelay;
 @end
 
+/* Manic EMU QoL build: the FPS counter's game rate for the 3DS. The shipped Azahar core
+ * (Cores/azahar.libretro.framework) counts the frames the game shows itself
+ * (Core::PerfStats::game_frames: +1 each time the game swaps the top screen's framebuffer, back
+ * to 0 when a game loads) but doesn't export the count, and it can't be rebuilt as shipped (its
+ * source isn't fully published: CoreSource/azahar/README.md). So for that exact binary (its
+ * LC_UUID) the count is read from the core's memory: Core::System::s_instance (at 0x955d768 in
+ * the binary) starts with perf_stats (a std::unique_ptr<PerfStats>, null without a game), and
+ * game_frames is a u32 at 0x1a5e6c in PerfStats. Both reads go through vm_read_overwrite, so an
+ * unreadable address fails instead of crashing. Returns false for any other core. */
+static const uint8_t manic_azahar_uuid[16] = {
+   0xC6, 0xC2, 0x74, 0xC5, 0x70, 0x86, 0x38, 0xB8,
+   0xA4, 0x96, 0xAD, 0x6F, 0x0F, 0x7A, 0x64, 0xDF };
+#define MANIC_AZAHAR_SYSTEM_INSTANCE 0x955d768ULL /* Core::System::s_instance */
+#define MANIC_AZAHAR_GAME_FRAMES     0x1a5e6cULL  /* offset of PerfStats::game_frames */
+
+static bool manic_read_memory(uintptr_t address, void *out, size_t size)
+{
+   vm_size_t got = 0;
+   return vm_read_overwrite(mach_task_self(), (vm_address_t)address, (vm_size_t)size,
+         (vm_address_t)out, &got) == KERN_SUCCESS && got == size;
+}
+
+static bool manic_azahar_game_frames(void *lib_handle, uint64_t *count)
+{
+#ifdef HAVE_DYNAMIC
+   Dl_info info;
+   const struct mach_header_64 *mh;
+   const uint8_t *cmds;
+   uintptr_t slide = 0, perf_stats = 0;
+   uint32_t i, off = 0, frames = 0;
+   bool has_text = false, is_azahar = false;
+   function_t retro_run_fn;
+
+   if (!lib_handle)
+      return false;
+   retro_run_fn = dylib_proc(lib_handle, "retro_run");
+   if (!retro_run_fn || !dladdr((const void *)retro_run_fn, &info) || !info.dli_fbase)
+      return false;
+   mh = (const struct mach_header_64 *)info.dli_fbase;
+   if (mh->magic != MH_MAGIC_64)
+      return false;
+   cmds = (const uint8_t *)(mh + 1);
+   for (i = 0; i < mh->ncmds; i++)
+   {
+      const struct load_command *lc;
+      if (mh->sizeofcmds - off < sizeof(*lc))
+         break;
+      lc = (const struct load_command *)(cmds + off);
+      if (lc->cmdsize < sizeof(*lc) || lc->cmdsize > mh->sizeofcmds - off)
+         break;
+      if (lc->cmd == LC_UUID && lc->cmdsize >= sizeof(struct uuid_command))
+         is_azahar = !memcmp(((const struct uuid_command *)lc)->uuid, manic_azahar_uuid, 16);
+      else if (lc->cmd == LC_SEGMENT_64 && lc->cmdsize >= sizeof(struct segment_command_64)
+            && !strncmp(((const struct segment_command_64 *)lc)->segname, "__TEXT", 16))
+      {
+         slide    = (uintptr_t)mh - (uintptr_t)((const struct segment_command_64 *)lc)->vmaddr;
+         has_text = true;
+      }
+      off += lc->cmdsize;
+   }
+   if (!is_azahar || !has_text)
+      return false;
+   if (manic_read_memory(slide + MANIC_AZAHAR_SYSTEM_INSTANCE, &perf_stats, sizeof(perf_stats))
+         && perf_stats)
+      manic_read_memory(perf_stats + MANIC_AZAHAR_GAME_FRAMES, &frames, sizeof(frames));
+   *count = frames;
+   return true;
+#else
+   (void)lib_handle;
+   (void)count;
+   return false;
+#endif
+}
+/* end of the 3DS game rate */
+
 @implementation RetroArch_iOS
 
 #pragma mark - ApplePlatform
@@ -1411,28 +1489,35 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
 
 - (double)gameFramesPerSecond {
     // The frames per second in which the game itself drew something new (the FPS counter's
-    // game rate), since the previous call. Two sources:
+    // game rate), since the previous call. Three sources:
     //  - a core that counts them itself exports retro_manic_game_frame_count (QoL build of
     //    melonDS DS: the 3D frames the game finished);
+    //  - the shipped Azahar core (3DS) counts them too, read from its memory
+    //    (manic_azahar_game_frames: the frames the game showed on the top screen);
     //  - otherwise the video driver compares each software frame with the one before
     //    (gfx/video_game_frames.h; mGBA for GB, GBC and GBA), only while this keeps asking.
     // -1 when nothing new was drawn (e.g. a DS screen without 3D, a still GBA screen), when the
-    // frames can't be looked at (hardware-rendered: 3DS), and on the first call after a change.
-    // Called on the main thread, like the runloop that runs the core.
+    // frames can't be looked at (hardware-rendered, no count), and on the first call after a
+    // change. Called on the main thread, like the runloop that runs the core.
     static retro_time_t lastTime = 0;
     static uint64_t lastCount = 0;
-    static int lastSource = 0; // 1 = the core's own count, 2 = compared frames
+    static int lastSource = 0; // 1 = the core's own count, 2 = compared frames, 3 = Azahar's count
     uint64_t (*coreCount)(void) = NULL;
+    void *lib = NULL;
 #ifdef HAVE_DYNAMIC
     runloop_state_t *runloop_st = runloop_state_get_ptr();
-    if (runloop_st && runloop_st->lib_handle)
-        coreCount = (uint64_t (*)(void))dylib_proc(runloop_st->lib_handle, "retro_manic_game_frame_count");
+    if (runloop_st)
+        lib = runloop_st->lib_handle;
+    if (lib)
+        coreCount = (uint64_t (*)(void))dylib_proc(lib, "retro_manic_game_frame_count");
 #endif
     uint64_t count = 0;
     int source;
     if (coreCount) {
         count = coreCount();
         source = 1;
+    } else if (manic_azahar_game_frames(lib, &count)) {
+        source = 3;
     } else {
         video_driver_want_game_frames();
         video_driver_get_game_frames(&count, NULL);

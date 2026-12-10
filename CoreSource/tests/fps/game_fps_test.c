@@ -5,7 +5,10 @@
  *  - the code RetroArch runs (extracted by run.sh, not copied): video_driver.c's per-frame block
  *    and its want/get functions, and the body of ui_cocoatouch.m's gameFramesPerSecond, with a
  *    fake clock and a fake core (one that exports retro_manic_game_frame_count, like the DS
- *    core, or one that doesn't).
+ *    core, or one that doesn't);
+ *  - ui_cocoatouch.m's manic_azahar_game_frames (the 3DS game rate: the shipped Azahar core's
+ *    own count, read from its memory), on the real Mach-O header of the shipped core (argv[1])
+ *    and a fake System/PerfStats laid out at the offsets run.sh read from that binary.
  * Every check prints its numbers; any failure makes the program exit 1. */
 #include <stdbool.h>
 #include <stdint.h>
@@ -38,13 +41,80 @@ typedef void (*function_t)(void);
 static bool core_exports_count;
 static uint64_t core_count;
 static uint64_t fake_core_count_fn(void) { return core_count; }
+static void fake_retro_run(void) { }
 static function_t dylib_proc(void *lib, const char *sym)
 {
    if (lib && core_exports_count && !strcmp(sym, "retro_manic_game_frame_count"))
       return (function_t)fake_core_count_fn;
+   if (lib && !strcmp(sym, "retro_run"))
+      return fake_retro_run;
    return NULL;
 }
 #define HAVE_DYNAMIC 1
+
+/* What manic_azahar_game_frames uses from the iOS SDK (mach-o/loader.h, mach, dlfcn.h), with
+ * the SDK's layouts, and fakes: dladdr says the fake core's image starts at `image` (the real
+ * shipped core's first 16 KB: its Mach-O header and load commands); vm_read_overwrite reads
+ * s_instance.perf_stats (system_perf_stats) at image + SHIPPED_S_INSTANCE, and a fake PerfStats
+ * (perf_buf); anything else is an invalid address. Nothing past the header is dereferenced. */
+struct mach_header_64 { uint32_t magic; int32_t cputype, cpusubtype; uint32_t filetype, ncmds, sizeofcmds, flags, reserved; };
+struct load_command { uint32_t cmd, cmdsize; };
+struct uuid_command { uint32_t cmd, cmdsize; uint8_t uuid[16]; };
+struct segment_command_64 { uint32_t cmd, cmdsize; char segname[16]; uint64_t vmaddr, vmsize, fileoff, filesize; int32_t maxprot, initprot; uint32_t nsects, flags; };
+#define MH_MAGIC_64   0xfeedfacfu
+#define LC_SEGMENT_64 0x19u
+#define LC_UUID       0x1bu
+typedef int kern_return_t;
+typedef uintptr_t vm_address_t;
+typedef uintptr_t vm_size_t;
+typedef unsigned mach_port_t;
+#define KERN_SUCCESS         0
+#define KERN_INVALID_ADDRESS 1
+static mach_port_t mach_task_self(void) { return 1; }
+typedef struct { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; } Dl_info;
+#define IMAGE_SIZE 0x4000                 /* the shipped core's __text starts at 0x4000 */
+#define PERFSTATS_SIZE SHIPPED_PERFSTATS_SIZE /* what System::Load allocates for PerfStats */
+static uint8_t *image;
+static uint8_t *perf_buf;
+static uintptr_t system_perf_stats;
+static bool system_unreadable;
+static unsigned reads, bad_reads;
+static int dladdr(const void *addr, Dl_info *info)
+{
+   if (!image || addr != (const void *)fake_retro_run)
+      return 0;
+   memset(info, 0, sizeof(*info));
+   info->dli_fbase = image;
+   return 1;
+}
+static kern_return_t vm_read_overwrite(mach_port_t task, vm_address_t address, vm_size_t size,
+      vm_address_t data, vm_size_t *outsize)
+{
+   (void)task;
+   reads++;
+   if (image && address == (uintptr_t)image + SHIPPED_S_INSTANCE)
+   {
+      if (system_unreadable || size != sizeof(uintptr_t))
+      {
+         bad_reads++;
+         return KERN_INVALID_ADDRESS;
+      }
+      memcpy((void *)data, &system_perf_stats, size);
+      *outsize = size;
+      return KERN_SUCCESS;
+   }
+   if (perf_buf && address >= (uintptr_t)perf_buf && size <= PERFSTATS_SIZE
+         && address - (uintptr_t)perf_buf <= PERFSTATS_SIZE - size)
+   {
+      memcpy((void *)data, (const void *)address, size);
+      *outsize = size;
+      return KERN_SUCCESS;
+   }
+   bad_reads++;
+   return KERN_INVALID_ADDRESS;
+}
+#include "azahar_block.inc"
+
 static double game_frames_per_second(void)
 {
 #include "objc_block.inc"
@@ -402,11 +472,160 @@ static void test_rate(void)
    (void)fps;
 }
 
-int main(void)
+/* ---- the shipped Azahar core's count (3DS) ---- */
+static uint32_t *game_frames;   /* PerfStats::game_frames in the fake PerfStats */
+static double tick_3ds(unsigned frames)
 {
+   fake_now += 500000;
+   *game_frames += frames;
+   return game_frames_per_second();
+}
+
+static struct uuid_command *image_uuid(void)
+{
+   const struct mach_header_64 *mh = (const struct mach_header_64 *)image;
+   uint32_t i, off = 0;
+   for (i = 0; i < mh->ncmds; i++)
+   {
+      struct load_command *lc = (struct load_command *)(image + sizeof(*mh) + off);
+      if (lc->cmd == LC_UUID)
+         return (struct uuid_command *)lc;
+      off += lc->cmdsize;
+   }
+   return NULL;
+}
+
+static void test_azahar(const char *core_path)
+{
+   char what[200];
+   static int dummy_lib;
+   const struct mach_header_64 *mh;
+   struct uuid_command *uc;
+   struct load_command *first;
+   uint64_t count;
+   uint32_t saved;
+   double fps;
+   size_t got = 0;
+   FILE *f;
+
+   printf("== the shipped 3DS core's own count (manic_azahar_game_frames)\n");
+   image    = calloc(1, IMAGE_SIZE);
+   perf_buf = calloc(1, PERFSTATS_SIZE);
+   f        = fopen(core_path, "rb");
+   if (f)
+   {
+      got = fread(image, 1, IMAGE_SIZE, f);
+      fclose(f);
+   }
+   mh = (const struct mach_header_64 *)image;
+   snprintf(what, sizeof(what), "read the shipped core's header (%zu bytes; load commands: %u bytes)",
+         got, (unsigned)mh->sizeofcmds);
+   check(got == IMAGE_SIZE && mh->magic == MH_MAGIC_64 && sizeof(*mh) + mh->sizeofcmds <= IMAGE_SIZE, what);
+   if (got != IMAGE_SIZE || mh->magic != MH_MAGIC_64)
+      return;
+   game_frames = (uint32_t *)(perf_buf + SHIPPED_GAME_FRAMES);
+   fake_runloop.lib_handle = &dummy_lib;
+   core_exports_count = false;
+
+   /* no game yet: s_instance.perf_stats is null */
+   system_perf_stats = 0;
+   reads = bad_reads = 0;
+   count = 99;
+   check(manic_azahar_game_frames(&dummy_lib, &count) && count == 0,
+         "the shipped core is recognised (its UUID); no game yet: count 0");
+   fps = game_frames_per_second();
+   fake_now += 500000;
+   fps = game_frames_per_second();
+   snprintf(what, sizeof(what), "no game yet: %.2f (want -1), %u reads of s_instance only, none bad", fps, reads);
+   check(fps < 0 && reads == 3 && bad_reads == 0, what);
+
+   /* a game: PerfStats::game_frames counts from 0 */
+   system_perf_stats = (uintptr_t)perf_buf;
+   *game_frames = 0;
+   fps = tick_3ds(15);
+   snprintf(what, sizeof(what), "3DS game at 30: %.2f (want 30)", fps);
+   check(fabs(fps - 30.0) < 0.01, what);
+   fps = tick_3ds(30);
+   snprintf(what, sizeof(what), "3DS game at 60: %.2f (want 60)", fps);
+   check(fabs(fps - 60.0) < 0.01, what);
+   fps = tick_3ds(0);
+   snprintf(what, sizeof(what), "nothing new shown (loading, paused): %.2f (want -1)", fps);
+   check(fps < 0, what);
+   fps = tick_3ds(60);
+   snprintf(what, sizeof(what), "fast-forward 4x, game at 30: %.2f (want 120)", fps);
+   check(fabs(fps - 120.0) < 0.01, what);
+   count = 0;
+   check(manic_azahar_game_frames(&dummy_lib, &count) && count == *game_frames,
+         "reads PerfStats::game_frames at the offset in the shipped core");
+   *game_frames = 3;   /* game reloaded: a new PerfStats, counting from 0 */
+   fps = tick_3ds(0);
+   snprintf(what, sizeof(what), "count started over (game reloaded): %.2f (want -1)", fps);
+   check(fps < 0, what);
+   fps = tick_3ds(20);
+   snprintf(what, sizeof(what), "then: %.2f (want 40)", fps);
+   check(fabs(fps - 40.0) < 0.01, what);
+
+   /* unreadable memory: no crash, no number */
+   system_perf_stats = 0x10;
+   bad_reads = 0;
+   fps = tick_3ds(15);
+   snprintf(what, sizeof(what), "PerfStats unreadable: %.2f (want -1), the bad read failed safely", fps);
+   check(fps < 0 && bad_reads == 1, what);
+   system_perf_stats = (uintptr_t)perf_buf;
+   system_unreadable = true;
+   bad_reads = 0;
+   count = 99;
+   check(manic_azahar_game_frames(&dummy_lib, &count) && count == 0 && bad_reads == 1,
+         "s_instance unreadable: count 0, the bad read failed safely");
+   system_unreadable = false;
+
+   /* any other core: not read */
+   uc = image_uuid();
+   check(uc != NULL, "the header has an LC_UUID");
+   if (!uc)
+      return;
+   uc->uuid[15] ^= 1;
+   reads = 0;
+   check(!manic_azahar_game_frames(&dummy_lib, &count) && reads == 0,
+         "another core (other UUID): not recognised, nothing read");
+   fps = game_frames_per_second();
+   check(fps < 0 && reads == 0 && video_game_frames_wanted_until > fake_now,
+         "another core: back to the video driver's compared frames");
+   uc->uuid[15] ^= 1;
+   first = (struct load_command *)(image + sizeof(*mh));
+   saved = first->cmdsize;
+   first->cmdsize = 0;
+   check(!manic_azahar_game_frames(&dummy_lib, &count), "broken load command (size 0): stops, not recognised");
+   first->cmdsize = 0xffffff;
+   check(!manic_azahar_game_frames(&dummy_lib, &count), "load command past the header's end: stops, not recognised");
+   first->cmdsize = saved;
+   check(manic_azahar_game_frames(&dummy_lib, &count), "header restored: recognised again");
+
+   /* a core that exports its own count wins */
+   core_exports_count = true;
+   core_count = 1000;
+   reads = 0;
+   fps = game_frames_per_second();
+   check(fps < 0 && reads == 0, "a core exporting retro_manic_game_frame_count: its count, nothing read");
+   core_exports_count = false;
+   check(!manic_azahar_game_frames(NULL, &count), "no core loaded: not recognised");
+   fake_runloop.lib_handle = NULL;
+   free(perf_buf);
+   free(image);
+   perf_buf = image = NULL;
+}
+
+int main(int argc, char **argv)
+{
+   if (argc < 2)
+   {
+      fprintf(stderr, "usage: %s <shipped azahar.libretro>\n", argv[0]);
+      return 2;
+   }
    test_counter();
    test_driver_block();
    test_rate();
+   test_azahar(argv[1]);
    video_game_frames_free(&video_game_frames_st);
    if (failures)
    {
