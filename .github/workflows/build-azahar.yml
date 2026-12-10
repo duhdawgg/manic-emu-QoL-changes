@@ -133,8 +133,9 @@ jobs:
           exec > >(tee "$GITHUB_WORKSPACE/package.log") 2>&1
           LIB=azahar/build/ios-arm64/bin/Release/azahar_libretro.dylib
           [ -f "$LIB" ] || { echo "error: built core not found"; ls azahar/build/ios-arm64/bin/Release/; exit 1; }
+          # Not stripped: the shipped core keeps its function names too (crash reports, and
+          # the function-by-function comparison with the shipped core).
           cp "$LIB" /tmp/new.dylib
-          strip -x /tmp/new.dylib
           NEW=/tmp/new.dylib
           SIZE=$(stat -f %z "$NEW"); OLDSIZE=$(stat -f %z "$SHIPPED")
           echo "Size: $SIZE (shipped: $OLDSIZE)"
@@ -173,6 +174,9 @@ jobs:
           comm -23 /tmp/a.txt /tmp/b.txt > "$GITHUB_WORKSPACE/strings-only-shipped.txt"
           comm -13 /tmp/a.txt /tmp/b.txt > "$GITHUB_WORKSPACE/strings-only-new.txt"
           echo "Strings only in the shipped core: $(wc -l < "$GITHUB_WORKSPACE/strings-only-shipped.txt"); only in the new one: $(wc -l < "$GITHUB_WORKSPACE/strings-only-new.txt")"
+          # Function lists (address order) of both, for the comparison.
+          nm -nm "$NEW" | gzip -9 > "$GITHUB_WORKSPACE/new-syms.txt.gz"
+          echo "Functions: $(nm -nm "$NEW" | grep -c '(__TEXT,__text)') (shipped: $(nm -nm "$SHIPPED" | grep -c '(__TEXT,__text)'))"
           FW=Cores/azahar.libretro.framework
           cp "$NEW" "$FW/azahar.libretro"
           install_name_tool -id @rpath/azahar.libretro.framework/azahar.libretro "$FW/azahar.libretro"
@@ -221,7 +225,7 @@ jobs:
             echo "package: ${{ steps.package.outcome }}"
             echo "committed: ${{ steps.opts.outputs.commit }}"
           } > azahar/latest.txt
-          for f in source.log package.log strings-only-shipped.txt strings-only-new.txt; do
+          for f in source.log package.log strings-only-shipped.txt strings-only-new.txt new-syms.txt.gz; do
             if [ -f "$GITHUB_WORKSPACE/$f" ]; then cp "$GITHUB_WORKSPACE/$f" "azahar/$f"; else rm -f "azahar/$f"; fi
           done
           if [ -f "$GITHUB_WORKSPACE/azahar.log" ]; then
