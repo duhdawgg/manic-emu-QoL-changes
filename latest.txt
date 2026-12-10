@@ -1,5 +1,5 @@
-commit: 3992c98552e164b32288f6a04015ecfdd4b8a39b
-branch: claude/fsr-airplay
-run: 82
+commit: a2f80cca4b188bf939efd4492305fdaf7b3d57cf
+branch: claude/game-rate
+run: 88
 result: success
 published: success
