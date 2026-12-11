@@ -484,6 +484,16 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     (build 1111), RealmSwift (as before: UUID and GOT slot) and System.core (zip timestamps only).
     The SideStore copy (2.0.111) matches the release except the version numbers. ipa-signer was
     run by hand.
+- What's New, **build-114** (published Dec 11 2026, not tested yet; the owner said build it on top
+  of the DS fix, Dec 11; branch `claude/changelog`, commit 8d3506ea = build-111 + the changelog;
+  got a Mac at once): Settings > App > What's New lists this fork's builds, and after an update a
+  short note shows the build number (see Gotchas, "What's New").
+  - IPA checked against build-111, same 471 files. Changed: the app (with the changelog's text),
+    Info.plist (build 1114), System.core (zip timestamps only) and Assets.car (same size and
+    strings, only compressed data, as in the compile check). All cores byte-identical to `Cores/`.
+    Compiler warnings identical to build-111 (419 distinct; one moved line in
+    `SettingsListView.swift`). The SideStore copy (2.0.114) matches the release except the version
+    numbers. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -578,13 +588,10 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    the cause they name.
 3b. **Owner tests build-111** (DS OpenGL fix; branch `claude/ds-gl-fix` = build-101 + the `smooth` fix, owner said
    build it Dec 11): DS core rebuilt with `[melonds-gl]`, then the IPA. Owner tests DS 1x to 2x-4x.
-4. **What's New build** (branch `claude/changelog` = `claude/ds-gl-fix` (build-111) + the changelog; the owner
-   approved the design Dec 11: no pop-up, a short note after updates, the list in Settings >
-   App): owner said build it on top of the DS fix, Dec 11 (build-111 was listed in SideStore). See Gotchas, "What's New". Compile-checked Dec 11 (run 103, `publish`
-   off, commit 79ec4c12): warnings identical to build-101 (653); against build-101's IPA only the
-   app binary, Info.plist (1103) and System.core's zip timestamps changed, plus Assets.car's
-   compressed image data (no asset changed: same 2013 renditions, names and sizes; Apple's asset
-   compiler doesn't always give the same bytes).
+4. **Owner tests build-114** (What's New on top of the DS fix; branch `claude/changelog`; see
+   Done): DS Resolution 1x to 2x-4x (build-111's fix), Settings > App > What's New, and the note
+   after the update. The owner couldn't install it at first: their sideloading Apple ID was locked
+   (SideStore: "This Apple Account is not active. (-20755)"; Dec 11, unlocking at iforgot.apple.com).
 5. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
