@@ -162,6 +162,11 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 /// (FPS counter's game rate: DS 3D frames, GB/GBC/GBA frames that changed). -1 when unknown
 /// (3DS) or when nothing new was drawn.
 - (double)gameFramesPerSecond;
+/// QoL build: the 120 Hz option (Settings > Play > 120 Hz) for the game about to load, or
+/// running. Call it before each game: games keep their speed either way (ui_cocoatouch.m).
+- (void)setHighRefreshRate:(BOOL)enabled;
+/// QoL build: the game screen's measured refresh rate (120 or 60), 0 while not known.
+- (double)displayRefreshRate;
 /// QoL build: adds a line to the game log (Documents/Logs/game-log.txt, see runloop.c manic_game_log).
 - (void)logGameNote:(NSString *_Nonnull)note;
 - (NSArray<ShaderParameter *> *_Nullable)loadParameters;

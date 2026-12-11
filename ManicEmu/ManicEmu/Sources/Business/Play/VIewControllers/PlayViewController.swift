@@ -432,6 +432,11 @@ class PlayViewController: GameViewController {
         notificationTokens.append(center.addObserver(forName: R.NotificationName.FPSCounterChange, object: nil, queue: .main) { [weak self] _ in
             self?.updateFPSCounter()
         })
+        notificationTokens.append(center.addObserver(forName: R.NotificationName.HighRefreshRateChange, object: nil, queue: .main) { [weak self] _ in
+            //Settings > Play > 120 Hz switched while this game is open
+            guard let self, self.manicGame.isLibretroType else { return }
+            LibretroCore.sharedInstance().setHighRefreshRate(Self.highRefreshRateEnabled)
+        })
         notificationTokens.append(center.addObserver(forName: .externalGameControllerDidConnect, object: nil, queue: .main) { [weak self] notification in
             //手柄连接
             self?.updateExternalGameController()
@@ -2586,6 +2591,11 @@ extension PlayViewController {
         updateFPSCounter()
     }
     
+    ///Settings > Play > 120 Hz (offered on ProMotion screens only).
+    private static var highRefreshRateEnabled: Bool {
+        UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false)
+    }
+    
     ///Shows or hides the FPS counter (Settings > Play > FPS Counter): the game's frames per
     ///second, counted by RetroArch (so fast-forward shows its real rate), in the top corner.
     ///When known, it also shows how many of them the game itself drew something new in
@@ -2636,14 +2646,17 @@ extension PlayViewController {
                 let paused = self.isPaused
                 defer { self.fpsPausedAtLastTick = paused }
                 guard !paused, !self.fpsPausedAtLastTick else { return }
+                //The screen's refresh rate: shown at 120 Hz, and at 60 while 120 Hz is on (Low Power Mode)
+                let hz = LibretroCore.sharedInstance().displayRefreshRate()
+                let hzText = hz >= 100 ? " · 120 Hz" : ((hz > 0 && Self.highRefreshRateEnabled) ? " · 60 Hz" : "")
                 if fps < 0 {
                     label.text = "-- FPS"
                 } else if gameFps < 0 {
                     //unknown (no count, hardware frames), or the game drew nothing new (a DS screen
                     //without 3D, a still GBA screen, a 3DS loading screen)
-                    label.text = String(format: "%.0f FPS", fps)
+                    label.text = String(format: "%.0f FPS", fps) + hzText
                 } else {
-                    label.text = String(format: "%.0f FPS · game %.0f", fps, gameFps)
+                    label.text = String(format: "%.0f FPS · game %.0f", fps, gameFps) + hzText
                 }
             }
         }
@@ -3041,6 +3054,8 @@ extension PlayViewController {
                         }
                     }
                     self.updateDualScreenViews()
+                    //Settings > Play > 120 Hz, for this game (RetroArch measures the screen either way)
+                    LibretroCore.sharedInstance().setHighRefreshRate(Self.highRefreshRateEnabled)
                     LibretroCore.sharedInstance().setCustomSaveExtension(customSaveExtension)
                     if self.manicGame.isNDSHomeMenuGame || self.manicGame.isDSiHomeMenuGame || self.manicGame.isDOSHomeMenuGame {
                         LibretroCore.sharedInstance().loadWithoutContent(corePath)

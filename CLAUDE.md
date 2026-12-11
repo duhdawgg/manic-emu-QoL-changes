@@ -217,6 +217,33 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   has `build: nil` (shown as the running build); before adding a newer one, write the published
   build number into it. Plain words, a line or two per change (the owner reads it on the phone).
   Upstream's What's New text (`WhatsNew-*.strings`) stays unused.
+- **120 Hz option (from the 120 Hz build, branch `claude/120hz`):** Settings > Play > 120 Hz
+  (`ExtraKey.highRefreshRate`, off by default; listed only when `UIScreen.main.maximumFramesPerSecond
+  > 60`). The Info.plist has `CADisableMinimumFrameDurationOnPhone` (without it an iPhone app stays
+  at 60 Hz). The game loop is paced by the screen (vsync) and the sound, so at 120 Hz each frame of
+  a ~60 fps game must be shown twice (swap interval 2: the Vulkan driver repeats the frame, and
+  `gl2_frame` now does too on iOS, `gl->manic_swap_interval`); shown once, frames come out uneven
+  (the simulation: 33 of 42 uneven). `manic_refresh_tick` (`ui_cocoatouch.m`, from the draw
+  observer before each frame) measures the screen every 0.5 s of normal play and sets swap
+  interval 2 + `video_refresh_rate` 120 while the screen shows frames at 120 Hz, else 1 + 60
+  (`manic_refresh_apply`, `RARCH_DRIVER_CTL_SET_REFRESH_RATE`: the sound's rate control gets the
+  same 60 a second either way). Measured by MoltenVK's frame present times
+  (`VK_GOOGLE_display_timing`, an optional device extension; `vulkan_common.c` collects them after
+  each present, `manic_vulkan_take_present_stats`; a gap of one 8.3 ms refresh only exists at
+  120 Hz) and, with the option on, a CADisplayLink asking iOS for 120 Hz (its interval: what iOS
+  gives, 60 in Low Power Mode). Decisions in `gfx/manic_refresh.h`: down at once, up after two
+  windows in a row, after two downs in one game it stays at 60 and stops asking. With the option
+  off the measuring is a safety net: whether iOS runs the game screen at 120 Hz unasked now that
+  the app may isn't known. OpenGL (DS 2x-4x) has no present times: without the display link it's
+  taken as 60 (so if iOS did that for OpenGL with the option off, DS 2x-4x frames would be
+  uneven; nothing can measure it). AirPlay: no display link (it measures the phone's screen);
+  Vulkan measures the TV's frames, OpenGL is taken as 60. Reset to 1/60 at each `loadGame` and at
+  `stop`; only for games Manic set up (`setHighRefreshRate:` before each load and on changes).
+  The FPS counter adds "· 120 Hz" (and "· 60 Hz" while the option is on); game log lines start
+  "120 Hz". Tests: `CoreSource/tests/refresh/run.sh` (Linux: the header; the controller and the gl2
+  block extracted and run in a simulated phone: 60/120 Hz, Low Power Mode, iOS at 120 unasked,
+  AirPlay, OpenGL, fast-forward, pauses, heavy frames; the Vulkan collector with a stand-in for
+  MoltenVK 1.2.8's history; ASan/UBSan, TSan; hook checks). Run it after touching any of it.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -542,7 +569,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   `CAFrameRateRangeDefault` (`cocoa_common.m`) and drives the run loop (`step:` calls
   `runloop_iterate`), so a 120 Hz option must keep each core at its own rate (check with the FPS
   counter). 120 Hz adds no frames at normal speed; it would show more of fast-forward's frames and
-  cut a little input lag. The owner decides whether to build it.
+  cut a little input lag. The owner decides whether to build it. Owner said start on it Dec 11:
+  built on `claude/120hz` (see Gotchas, "120 Hz option").
 - **DLSS / FSR (owner asked Dec 7):** DLSS is NVIDIA-only. DLSS 2+, FSR 2/3 and MetalFX's temporal
   scaler need motion vectors and depth from the game engine, which emulated games don't give.
   FSR 1 (EASU upscale + RCAS sharpen, one image in) works on any image, and the RetroArch shader
@@ -598,7 +626,12 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-6. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+6. **120 Hz build** (branch `claude/120hz` = build-114 + the 120 Hz option; owner said start on it
+   Dec 11; code and Linux tests done Dec 12, see Gotchas): build only with the owner's OK. Owner
+   tests with the FPS counter on: option on shows "60 FPS · 120 Hz" in a game (and fast-forward
+   shows up to 120), Low Power Mode shows "· 60 Hz", games at normal speed, DS 2x-4x too; option off
+   looks as before (no Hz shown). If "· 120 Hz" shows with the option off, iOS raised it unasked
+   (the safety net handled it; note it here).
 7. Better texture filtering. (Async 3DS shader compilation needs a core rebuild, which isn't
    possible: see Findings, "3DS core source".)
 8. Pokémon Omega Ruby compatibility on Azahar.

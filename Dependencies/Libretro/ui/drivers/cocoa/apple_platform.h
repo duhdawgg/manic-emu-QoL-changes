@@ -147,6 +147,11 @@ UINavigationControllerDelegate> {
 /// (the FPS counter's game rate; poll it together with framesPerSecond). -1 when unknown or
 /// when nothing new was drawn.
 - (double)gameFramesPerSecond;
+/// Manic QoL: the 120 Hz option for the game about to load, or running (ui_cocoatouch.m,
+/// manic_refresh_tick). Call it before each game.
+- (void)setHighRefreshRate:(BOOL)enabled;
+/// The game screen's measured refresh rate (120 or 60), 0 while not known.
+- (double)displayRefreshRate;
 - (void)appendShader:(NSString *_Nonnull)path prepend:(BOOL)prepend;
 - (id _Nullable)loadParameters;
 - (void)updateParameterWith:(NSString *_Nonnull)identifier

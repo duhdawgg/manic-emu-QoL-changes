@@ -111,4 +111,6 @@ enum ExtraKey: String {
     case rommPlayDurationPushed
     /// Settings > Play > FPS Counter: show the game's frames per second while playing.
     case fpsCounter
+    /// Settings > Play > 120 Hz: the game screen may refresh at 120 Hz (ProMotion screens).
+    case highRefreshRate
 }

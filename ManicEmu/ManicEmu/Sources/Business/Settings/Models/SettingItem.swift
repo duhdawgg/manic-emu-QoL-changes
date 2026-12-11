@@ -35,6 +35,7 @@ struct SettingItem {
              coverScraping,
              resetTips,
              fpsCounter,
+             highRefreshRate,
              whatsNew
     }
     
@@ -94,6 +95,8 @@ struct SettingItem {
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.skinSoundEffects.rawValue) ?? true) ? .on : .off))
         case .fpsCounter:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off))
+        case .highRefreshRate:
+            return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) ? .on : .off))
         default:
             return nil
         }
@@ -109,6 +112,7 @@ struct SettingItem {
                 .rumble,
                 .skinSound,
                 .fpsCounter,
+                .highRefreshRate,
                 .appearance:
             return nil
             
@@ -140,7 +144,7 @@ struct SettingItem {
             [R.Color.Indigo]
         case .quickGame, .iCloud, .clearCache:
             [R.Color.Yellow]
-        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter:
+        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate:
             [R.Color.Cyan]
         case .bios, .shaders, .userAgreement:
             [R.Color.Magenta]
@@ -201,6 +205,8 @@ struct SettingItem {
             ASIcon.symbol(.textBubble, colors: iconColors)
         case .fpsCounter:
             ASIcon.symbolImage(R.image.show_iconSymbols(), colors: iconColors)
+        case .highRefreshRate:
+            ASIcon.symbol(.speedometer, colors: iconColors)
         case .whatsNew:
             ASIcon.symbol(.sparkles, colors: iconColors)
         }
@@ -258,6 +264,8 @@ struct SettingItem {
             R.string.localizable.resetTips()
         case .fpsCounter:
             "FPS Counter"
+        case .highRefreshRate:
+            "120 Hz"
         case .whatsNew:
             "What's New"
         }
@@ -306,6 +314,8 @@ struct SettingItem {
             return R.string.localizable.resetTipsDesc()
         } else if type == .fpsCounter {
             return "Shows how many frames per second the game runs at, in the top corner while playing."
+        } else if type == .highRefreshRate {
+            return "Lets the game screen refresh at 120 Hz: smoother fast-forward and a little less input lag. Games keep their normal speed. Uses more battery; Low Power Mode keeps it at 60."
         }
         return nil
     }

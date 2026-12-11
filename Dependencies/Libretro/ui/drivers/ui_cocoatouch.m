@@ -48,6 +48,7 @@
 #include "../../gfx/video_driver.h"
 #include "../../gfx/video_shader_parse.h"
 #include "../../runloop.h"
+#include "../../gfx/manic_refresh.h"
 #include "features/features_cpu.h"
 
 #ifdef HAVE_MENU
@@ -371,6 +372,175 @@ static uintptr_t ui_companion_cocoatouch_get_app_icon_texture(const char *icon)
    return [textures[iconName] unsignedLongValue];
 }
 
+/* Manic EMU QoL build: the 120 Hz option (Settings > Play > 120 Hz; gfx/manic_refresh.h).
+ * Manic sets it up before each game (setHighRefreshRate:). With the option on, a CADisplayLink
+ * asks iOS for 120 Hz; it only asks and measures, the game still runs from the draw observer.
+ * On or off, every half second of normal play (not fast-forward, slow motion or paused) the
+ * screen is measured and RetroArch's swap interval follows it: 2 (each frame shown twice)
+ * while the screen shows frames at 120 Hz, 1 otherwise, with video_refresh_rate 120 or 60 to
+ * match, so the sound's rate control works as it does at 60 Hz. With the option off this is
+ * a safety net: the app is allowed 120 Hz (CADisableMinimumFrameDurationOnPhone in its
+ * Info.plist), and iOS might use it for the game screen without being asked. Nothing
+ * measures OpenGL frames (DS 2x-4x), so without the display link they are taken as 60 Hz. */
+static bool                  manic_hz_game;       /* a game was set up (setHighRefreshRate:) */
+static bool                  manic_hz_wanted;     /* the option is on */
+static bool                  manic_hz_running;    /* the game runs (draw observer on) */
+static manic_refresh_state_t manic_hz_st;
+static manic_link_stats_t    manic_hz_link_stats;
+static retro_time_t          manic_hz_window_start;
+static bool                  manic_hz_window_bad;
+static unsigned              manic_hz_applied = 1; /* the swap interval set in RetroArch */
+static CADisplayLink        *_Nullable manic_hz_link; /* (annotated: this file counts as a header in griffin) */
+
+@interface ManicRefreshLinkTarget : NSObject
+@end
+
+@implementation ManicRefreshLinkTarget
+- (void)tick:(CADisplayLink *_Nonnull)link
+{
+   /* the link's frame interval: what iOS gives it (120 Hz, or 60 in Low Power Mode) */
+   if (manic_hz_running && !manic_hz_window_bad)
+      manic_link_stats_add(&manic_hz_link_stats,
+            (link.targetTimestamp - link.timestamp) * 1000000.0);
+}
+@end
+
+static bool manic_refresh_is_vulkan(void)
+{
+   return apple_platform && [apple_platform viewType] == APPLE_VIEW_TYPE_VULKAN;
+}
+
+/* false while the game is on another screen (AirPlay): the display link measures the phone's. */
+static bool manic_refresh_on_phone_screen(void)
+{
+   UIView *view     = apple_platform ? (UIView *)[apple_platform renderView] : nil;
+   UIWindow *window = view.window;
+   UIScreen *screen = window.windowScene.screen;
+   return !screen || screen == [UIScreen mainScreen];
+}
+
+/* Asks iOS for 120 Hz while the option is on and the game runs on the phone's screen. */
+static void manic_refresh_update_link(void)
+{
+   bool want = manic_hz_game && manic_hz_wanted && manic_hz_running
+         && manic_refresh_may_go_up(&manic_hz_st)
+         && [UIScreen mainScreen].maximumFramesPerSecond > 60
+         && manic_refresh_on_phone_screen();
+   if (want && !manic_hz_link)
+   {
+      if (@available(iOS 15.0, *))
+      {
+         memset(&manic_hz_link_stats, 0, sizeof(manic_hz_link_stats));
+         manic_hz_link = [CADisplayLink displayLinkWithTarget:[ManicRefreshLinkTarget new]
+                                                     selector:@selector(tick:)];
+         manic_hz_link.preferredFrameRateRange = CAFrameRateRangeMake(120, 120, 120);
+         [manic_hz_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
+         manic_game_log("Frontend", "120 Hz: asking iOS for 120 Hz");
+      }
+   }
+   else if (!want && manic_hz_link)
+   {
+      [manic_hz_link invalidate];
+      manic_hz_link = nil;
+      memset(&manic_hz_link_stats, 0, sizeof(manic_hz_link_stats));
+      manic_game_log("Frontend", "120 Hz: not asking for 120 Hz now");
+   }
+}
+
+/* Sets RetroArch's swap interval, and the refresh rate its sound rate control works from
+ * (120 Hz shown twice is the same 60 a second as 60 Hz shown once). */
+static void manic_refresh_apply(unsigned swap)
+{
+   settings_t *settings           = config_get_ptr();
+   video_driver_state_t *video_st = video_state_get_ptr();
+   float hz                       = (swap > 1) ? 120.0f : 60.0f;
+   if (     !settings || !video_st
+         || !(video_st->flags & VIDEO_FLAG_ACTIVE)
+         || !(video_st->av_info.timing.fps > 0.0))
+      return; /* tried again at the next window */
+   settings->uints.video_swap_interval = swap;
+   driver_ctl(RARCH_DRIVER_CTL_SET_REFRESH_RATE, &hz);
+   manic_hz_applied = swap;
+   manic_game_log("Frontend", "120 Hz: the screen shows frames at %u Hz, each frame is shown %s",
+         manic_hz_st.hz, (swap > 1) ? "twice" : "once");
+}
+
+static void manic_refresh_restart_window(void)
+{
+#if defined(HAVE_VULKAN) && defined(HAVE_THREADS)
+   manic_present_stats_t discard;
+   manic_vulkan_take_present_stats(&discard);
+#endif
+   memset(&manic_hz_link_stats, 0, sizeof(manic_hz_link_stats));
+   manic_hz_window_start = cpu_features_get_time_usec();
+   manic_hz_window_bad   = false;
+}
+
+/* Every pass of the draw observer: once a measuring window is over, decide. */
+static void manic_refresh_tick(void)
+{
+   manic_present_stats_t presents;
+   bool have_presents = false;
+   unsigned measured, swap;
+   retro_time_t now;
+
+   if (!manic_hz_game || !manic_hz_running)
+      return;
+   if (runloop_get_flags() & (RUNLOOP_FLAG_FASTMOTION | RUNLOOP_FLAG_SLOWMOTION
+            | RUNLOOP_FLAG_PAUSED))
+   {
+      manic_hz_window_bad = true; /* a window with any of these in it says nothing */
+      return;
+   }
+   now = cpu_features_get_time_usec();
+   if (now - manic_hz_window_start < 500000)
+      return;
+   if (manic_hz_window_bad || now - manic_hz_window_start > 1500000)
+   {
+      manic_refresh_restart_window();
+      return;
+   }
+
+   memset(&presents, 0, sizeof(presents));
+#if defined(HAVE_VULKAN) && defined(HAVE_THREADS)
+   if (manic_refresh_is_vulkan())
+      have_presents = manic_vulkan_take_present_stats(&presents);
+#endif
+   if (!have_presents && !manic_hz_link)
+      measured = 60; /* nothing measures this screen: as before, once per refresh */
+   else
+      measured = manic_refresh_classify(have_presents ? &presents : NULL,
+            manic_hz_link ? &manic_hz_link_stats : NULL);
+   swap = manic_refresh_decide(&manic_hz_st, measured);
+   if (swap != manic_hz_applied)
+      manic_refresh_apply(swap);
+   manic_refresh_update_link();
+   manic_refresh_restart_window();
+}
+
+/* The game runs / stops running (draw observer on or off: pause, background, close). */
+static void manic_refresh_set_running(bool running)
+{
+   manic_hz_running = running && manic_hz_game;
+   manic_refresh_update_link();
+   manic_refresh_restart_window();
+}
+
+/* Before a game (or a reload of it) loads: as before, until measured. Without the drivers
+ * (they are made from these settings when the game loads). */
+static void manic_refresh_reset_for_load(void)
+{
+   settings_t *settings = config_get_ptr();
+   manic_refresh_reset(&manic_hz_st);
+   manic_hz_applied = 1;
+   if (settings)
+   {
+      settings->uints.video_swap_interval = 1;
+      settings->floats.video_refresh_rate = 60.0f;
+   }
+}
+/* end of the 120 Hz option */
+
 static void rarch_draw_observer(CFRunLoopObserverRef observer,
     CFRunLoopActivity activity, void *info)
 {
@@ -381,6 +551,8 @@ static void rarch_draw_observer(CFRunLoopObserverRef observer,
 
    if (get_is_libretro_going_to_stop())
       return;
+
+   manic_refresh_tick(); /* Manic QoL: the 120 Hz option */
 
    /* rarch_pace_active() is false (and cached) for every core but jitless
     * Flycast, so this short-circuits before touching anything else. Leave the
@@ -457,6 +629,7 @@ static void rarch_draw_observer(CFRunLoopObserverRef observer,
 void rarch_start_draw_observer(void)
 {
    rarch_pace_reset();
+   manic_refresh_set_running(true);
 
    if (iterate_observer && CFRunLoopObserverIsValid(iterate_observer))
        return;
@@ -471,6 +644,7 @@ void rarch_start_draw_observer(void)
 void rarch_stop_draw_observer(void)
 {
     rarch_pace_reset();
+    manic_refresh_set_running(false);
     if (!iterate_observer || !CFRunLoopObserverIsValid(iterate_observer))
         return;
     CFRunLoopObserverInvalidate(iterate_observer);
@@ -1432,6 +1606,9 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     /* Stop the pump before unload so iterate cannot re-enter Flycast
      * while CLOSE_CONTENT waits on the same thread. */
     rarch_stop_draw_observer();
+    manic_hz_game   = false; // Manic QoL: the 120 Hz option, until the next game sets it up
+    manic_hz_wanted = false;
+    manic_refresh_reset_for_load();
     command_event(CMD_EVENT_CLOSE_CONTENT, NULL);
     command_event(CMD_EVENT_UNLOAD_CORE, NULL);
     main_exit(NULL);
@@ -1538,8 +1715,24 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     return fps;
 }
 
+- (void)setHighRefreshRate:(BOOL)enabled {
+    // Manic QoL: the 120 Hz option (see manic_refresh_tick). Called before each game, and
+    // when the option changes during one.
+    if (!manic_hz_game || manic_hz_wanted != (bool)enabled)
+        manic_game_log("Frontend", "120 Hz option: %s", enabled ? "on" : "off");
+    manic_hz_game   = true;
+    manic_hz_wanted = enabled;
+    manic_hz_running = manic_hz_running || (iterate_observer && CFRunLoopObserverIsValid(iterate_observer));
+    manic_refresh_update_link();
+}
+
+- (double)displayRefreshRate {
+    return manic_hz_game ? (double)manic_hz_st.hz : 0.0;
+}
+
 - (BOOL)loadGame:(NSString *_Nonnull)gamePath corePath:(NSString *_Nonnull)corePath completion:(void(^ _Nullable)(NSDictionary *_Nullable))completion {
     settings_t *settings = config_get_ptr();
+    manic_refresh_reset_for_load(); // Manic QoL: the 120 Hz option starts each load at 60 Hz
     settings->bools.video_font_enable = false;//禁用通知
     settings->bools.audio_respect_silent_mode = RespectSilentMode;
     set_custom_save_ext(g_customSaveExtension ? g_customSaveExtension.UTF8String : NULL);

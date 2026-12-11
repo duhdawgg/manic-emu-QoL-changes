@@ -19,7 +19,11 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 11, 2026", changes: [
+        Entry(build: nil, date: "Dec 12, 2026", changes: [
+            "120 Hz option (Settings > Play > 120 Hz, on ProMotion iPhones): the game screen can refresh at 120 Hz for smoother fast-forward and a little less input lag. Games keep their normal speed; each frame is shown twice.",
+            "If iOS can't give 120 Hz (Low Power Mode, a hot phone), it goes back to 60 Hz by itself. With the FPS counter on, it shows the screen's rate (\"60 FPS · 120 Hz\").",
+        ]),
+        Entry(build: 114, date: "Dec 11, 2026", changes: [
             "What's New is back, with this fork's own changes (this list).",
             "After an update, a short note shows the new build number for a few seconds.",
         ]),

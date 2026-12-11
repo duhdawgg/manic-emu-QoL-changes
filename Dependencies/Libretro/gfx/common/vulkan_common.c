@@ -53,6 +53,89 @@ static VkInstance                    cached_instance_vk;
 static VkDevice                      cached_device_vk;
 static retro_vulkan_destroy_device_t cached_destroy_device_vk;
 
+#if defined(HAVE_COCOATOUCH) && defined(HAVE_THREADS)
+#define MANIC_VK_PRESENT_TIMES
+#endif
+
+#ifdef MANIC_VK_PRESENT_TIMES
+/* Manic EMU QoL build: the 120 Hz option (gfx/manic_refresh.h). MoltenVK records when each
+ * frame reached the screen (Metal's presentedTime) and hands the times out through
+ * VK_GOOGLE_display_timing, which is enabled where MoltenVK offers it (it is in
+ * vulkan_optional_device_extensions; MoltenVK gives the function only when it is on). After
+ * each present the new times are added to manic_vk_present_stats, which the frontend takes
+ * every half second (manic_vulkan_take_present_stats). Not during emulated mailbox
+ * (fast-forward): frames are dropped there on purpose. */
+#include "../manic_refresh.h"
+
+static PFN_vkGetPastPresentationTimingGOOGLE manic_vk_get_past_presentation_timing;
+static manic_present_stats_t                 manic_vk_present_stats;
+static slock_t                              *manic_vk_present_lock;
+
+/* Copies the gaps counted since the last call into *out and starts counting again. Returns
+ * whether frame present times are available at all (the current device has the function). */
+bool manic_vulkan_take_present_stats(manic_present_stats_t *out)
+{
+   memset(out, 0, sizeof(*out));
+   if (!manic_vk_present_lock)
+      return false;
+   slock_lock(manic_vk_present_lock);
+   *out                            = manic_vk_present_stats;
+   manic_vk_present_stats.gaps     = 0;
+   manic_vk_present_stats.gaps_120 = 0;
+   manic_vk_present_stats.gaps_60  = 0;
+   slock_unlock(manic_vk_present_lock);
+   return manic_vk_get_past_presentation_timing != NULL;
+}
+
+static void manic_vulkan_collect_present_times(gfx_ctx_vulkan_data_t *vk)
+{
+   VkPastPresentationTimingGOOGLE timings[16];
+   uint32_t count, i;
+   unsigned batches;
+   VkResult res;
+
+   if (     !manic_vk_get_past_presentation_timing
+         || !manic_vk_present_lock
+         || (vk->swapchain == VK_NULL_HANDLE)
+         || (vk->flags & VK_DATA_FLAG_EMULATING_MAILBOX))
+      return;
+
+   /* MoltenVK keeps up to 60; normally one or two are new. */
+   for (batches = 0; batches < 4; batches++)
+   {
+      count = ARRAY_SIZE(timings);
+      res   = manic_vk_get_past_presentation_timing(vk->context.device,
+            vk->swapchain, &count, timings);
+      if ((res != VK_SUCCESS && res != VK_INCOMPLETE) || !count)
+         break;
+      slock_lock(manic_vk_present_lock);
+      for (i = 0; i < count; i++)
+         manic_present_stats_add(&manic_vk_present_stats,
+               timings[i].actualPresentTime);
+      slock_unlock(manic_vk_present_lock);
+      if (res != VK_INCOMPLETE)
+         break;
+   }
+}
+
+/* After the device's functions are loaded: take the timing function if it is on. */
+static void manic_vulkan_init_present_times(gfx_ctx_vulkan_data_t *vk)
+{
+   if (!manic_vk_present_lock)
+      manic_vk_present_lock = slock_new();
+   if (manic_vk_present_lock)
+   {
+      slock_lock(manic_vk_present_lock);
+      memset(&manic_vk_present_stats, 0, sizeof(manic_vk_present_stats));
+      slock_unlock(manic_vk_present_lock);
+   }
+   manic_vk_get_past_presentation_timing = (PFN_vkGetPastPresentationTimingGOOGLE)
+         vkGetDeviceProcAddr(vk->context.device, "vkGetPastPresentationTimingGOOGLE");
+   RARCH_LOG("[Vulkan]: Frame present times (120 Hz option): %s.\n",
+         manic_vk_get_past_presentation_timing ? "available" : "not available");
+}
+#endif
+
 #if 0
 #define WSI_HARDENING_TEST
 #endif
@@ -526,6 +609,9 @@ static const char *vulkan_device_extensions[]  = {
 
 static const char *vulkan_optional_device_extensions[] = {
    "VK_KHR_sampler_mirror_clamp_to_edge",
+#ifdef MANIC_VK_PRESENT_TIMES
+   "VK_GOOGLE_display_timing", /* Manic QoL: frame present times for the 120 Hz option */
+#endif
 };
 
 static VkDevice vulkan_context_create_device_wrapper(
@@ -825,6 +911,10 @@ static bool vulkan_context_init_device(gfx_ctx_vulkan_data_t *vk)
       RARCH_ERR("[Vulkan]: Failed to load device symbols.\n");
       return false;
    }
+
+#ifdef MANIC_VK_PRESENT_TIMES
+   manic_vulkan_init_present_times(vk);
+#endif
 
    if (vk->context.queue == VK_NULL_HANDLE)
    {
@@ -2642,6 +2732,10 @@ void vulkan_present(gfx_ctx_vulkan_data_t *vk, unsigned index)
       RARCH_LOG("[Vulkan]: QueuePresent failed, destroying swapchain.\n");
       vulkan_destroy_swapchain(vk);
    }
+#ifdef MANIC_VK_PRESENT_TIMES
+   else
+      manic_vulkan_collect_present_times(vk);
+#endif
 
 #ifdef HAVE_THREADS
    slock_unlock(vk->context.queue_lock);

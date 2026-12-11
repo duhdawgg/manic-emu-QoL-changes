@@ -63,8 +63,12 @@ class SettingsListView: BaseView {
             case .play:
                 datas[section] = [.init(type: .quickGame),
                                   .init(type: .autoSaveState),
-                                  .init(type: .fpsCounter),
-                                  .init(type: .globalCoreSwitch)]
+                                  .init(type: .fpsCounter)]
+                //120 Hz: only on screens that can (ProMotion)
+                if UIScreen.main.maximumFramesPerSecond > 60 {
+                    datas[section]?.append(.init(type: .highRefreshRate))
+                }
+                datas[section]?.append(.init(type: .globalCoreSwitch))
             case .lookAndSound:
                 datas[section] = [.init(type: .appearance),
                                   .init(type: .theme),
@@ -416,6 +420,11 @@ class SettingsListView: BaseView {
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.fpsCounter.rawValue, value: value)
                             NotificationCenter.default.post(name: R.NotificationName.FPSCounterChange, object: self)
+                            
+                        case .highRefreshRate:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: value)
+                            NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: self)
                             
                         case .coverScraping:
                             if isWindowHasEnoughSpaceforIpadMultiColumnLayout {

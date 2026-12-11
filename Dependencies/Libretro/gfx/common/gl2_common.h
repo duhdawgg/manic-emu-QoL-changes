@@ -226,6 +226,9 @@ struct gl2
 
    unsigned tex_index; /* For use with PREV. */
    unsigned textures;
+   /* Manic QoL (120 Hz option): how many times each frame is shown (0 or 1: once). iOS GL
+    * has no real swap interval (cocoa_gl_gfx_ctx_swap_interval), so gl2_frame repeats it. */
+   unsigned manic_swap_interval;
    unsigned fbo_feedback_pass;
    unsigned rotation;
    unsigned out_vp_width;

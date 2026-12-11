@@ -3713,6 +3713,31 @@ static bool gl2_frame(void *data, const void *frame,
    }
 #endif
 
+#if defined(IOS)
+   /* Manic QoL (120 Hz option, gfx/manic_refresh.h): show the frame manic_swap_interval
+    * times, as the Vulkan driver does for swap intervals above 1 (each present waits for a
+    * refresh, so a 60 fps game shows each frame for two refreshes of a 120 Hz screen). Not
+    * while fast-forwarding (no vsync then), with black frame insertion or in the menu. */
+   if (     (gl->manic_swap_interval > 1)
+         && !(gl->flags & GL2_FLAG_FRAME_DUPE_LOCK)
+         && !video_info->black_frame_insertion
+         && !input_driver_nonblock_state
+         && !(gl->flags & GL2_FLAG_MENU_TEXTURE_ENABLE))
+   {
+      unsigned k;
+      gl->flags |= GL2_FLAG_FRAME_DUPE_LOCK;
+      for (k = 1; k < gl->manic_swap_interval; k++)
+      {
+         if (!(gl2_frame(gl, NULL, 0, 0, frame_count, 0, msg, video_info)))
+         {
+            gl->flags &= ~GL2_FLAG_FRAME_DUPE_LOCK;
+            return false;
+         }
+      }
+      gl->flags &= ~GL2_FLAG_FRAME_DUPE_LOCK;
+   }
+#endif
+
    /* check if we are fast forwarding or in menu,
     * if we are ignore hard sync */
    if (     (gl->flags & GL2_FLAG_HAVE_SYNC)
@@ -3845,6 +3870,7 @@ static void gl2_set_nonblock_state(
          interval = -1;
       gl->ctx_driver->swap_interval(gl->ctx_data, interval);
    }
+   gl->manic_swap_interval      = state ? 0 : swap_interval;
 
    if (gl->flags & GL2_FLAG_SHARED_CONTEXT_USE)
       gl->ctx_driver->bind_hw_render(gl->ctx_data, true);
@@ -4262,6 +4288,7 @@ static void *gl2_init(const video_info_t *video,
 
    if (video->vsync)
       interval = video->swap_interval;
+   gl->manic_swap_interval = interval;
 
    if (gl->ctx_driver->swap_interval)
    {

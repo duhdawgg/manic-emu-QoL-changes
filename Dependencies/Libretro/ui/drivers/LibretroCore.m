@@ -685,6 +685,14 @@ static void startGameLog(void) {
     return [[self getRetroArch] gameFramesPerSecond];
 }
 
+- (void)setHighRefreshRate:(BOOL)enabled {
+    [[self getRetroArch] setHighRefreshRate:enabled];
+}
+
+- (double)displayRefreshRate {
+    return [[self getRetroArch] displayRefreshRate];
+}
+
 - (NSArray<ShaderParameter *> *_Nullable)loadParameters {
     return [[self getRetroArch] loadParameters];
 }
