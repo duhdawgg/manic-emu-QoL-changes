@@ -25,7 +25,7 @@ enum QoLChangelog {
         ]),
         Entry(build: 101, date: "Dec 11, 2026", changes: [
             "If a game stops by itself (seen after changing the DS resolution), the app no longer crashes, and a \"Game closed\" message shows the reason.",
-            "Game log, to send when something goes wrong: Files > On My iPhone > Manic EMU QoL > Logs.",
+            "Game log, to send when something goes wrong: Files > On My iPhone > Manic EMU > Logs.",
         ]),
         Entry(build: 94, date: "Dec 10, 2026", changes: [
             "FPS counter: the game's own rate for 3DS too (\"60 FPS · game 30\").",
