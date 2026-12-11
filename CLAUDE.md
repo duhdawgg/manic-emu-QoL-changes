@@ -551,6 +551,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    they force-close, open the app without starting a game and send Files > On My iPhone > Manic
    EMU > Logs > `game-log.txt` (`game-log-previous.txt` once a game has been started again). Fix
    the cause they name.
+3b. **DS OpenGL fix build** (branch `claude/ds-gl-fix` = build-101 + the `smooth` fix, owner said
+   build it Dec 11): DS core rebuilt with `[melonds-gl]`, then the IPA. Owner tests DS 1x to 2x-4x.
 4. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
