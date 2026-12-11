@@ -185,8 +185,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   the helpers and the callback, and the build-94 code must still crash the same way. Run them
   after touching any of it.
 - **Game log (RetroArch fork, from the RES fix build):** a text file the owner can send from the
-  Files app: On My iPhone > Manic EMU QoL > Logs > `game-log.txt` (this launch) and
-  `game-log-previous.txt` (the launch before, e.g. after a freeze and a force-close). Written by
+  Files app: On My iPhone > Manic EMU > Logs (the app's name on the phone is "Manic EMU",
+  `CFBundleDisplayName`; with the App Store Manic EMU installed too, ours is the folder with Logs).
+  `game-log.txt` starts over the first time RetroArch starts in a launch (a game, or a look's
+  preview in `ShaderInfoView`), and the one before becomes `game-log-previous.txt`: after a freeze
+  and a force-close, the frozen launch's log is `game-log.txt` until a game is started again,
+  then `game-log-previous.txt`. Written by
   `runloop.c` (`manic_game_log*`): the core's messages (info and up, from `libretro_log_cb`),
   RetroArch's own (`RARCH_LOG/WARN/ERR` in `verbosity.c`, written before their checks because
   RetroArch's log is off in the app), the frontend's steps (`ui_cocoatouch.m`: load game, load
@@ -272,7 +276,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   the Network Extension entitlement, which free Apple IDs can't get: it would need the $99
   account plus ipa-signer turning on NETWORK_EXTENSIONS for the app and extension IDs. The owner
   hasn't committed to that; build it only if they do. Free workaround: a Shortcuts automation,
-  App "Manic EMU QoL" Is Opened > Set VPN: Connect LocalDevVPN.
+  App "Manic EMU" (the app's name on the phone) Is Opened > Set VPN: Connect LocalDevVPN.
 - The cores' JIT is switched per game at launch from JIT availability (`PlayViewController`):
   `citra_use_cpu_jit` for 3DS (`Azahar.opt` ships `"disabled"`), `melonds_jit_enable` for DS.
 
@@ -449,6 +453,18 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     header). Harmless; next time the code changes, annotate them (`_Nonnull`/`_Nullable`; the
     Linux test then needs them defined empty for gcc). The SideStore copy (2.0.94) matches the
     release except the version numbers. ipa-signer was run by hand (see Installing).
+- RES crash fix + game log, **build-101** (published Dec 11 2026, not tested yet; the owner said
+  yes Dec 11; branch `claude/res-fix`, commit cac34552 = build-94 + the fix and the game log, with
+  main's README/QOL notes merged in; got a Mac at once): when a core stops itself, the app no
+  longer crashes, a "Game closed" alert shows the core's own error text, and the game log is
+  written (see Gotchas, "A core that stops itself" and "Game log").
+  - IPA checked against build-94, same 471 files. Changed: the app, Libretro (one new import,
+    `freopen`; the log's strings are in it) and Info.plist (build 1101). System.core changed only
+    in zip timestamps; all cores byte-identical to `Cores/`; RealmSwift's binary identical. This
+    runner had macOS 26A434 again (build-94's: 26B131), so every bundle's Info.plist changed only
+    its BuildMachineOSBuild, and Assets.car only the order of two appearance entries (same size,
+    same strings). Warnings identical to build-94 (653; same files and text). The SideStore copy
+    (2.0.101) matches the release except the version numbers. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -536,11 +552,11 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    branch `claude/3ds-game-rate`. With the FPS counter on, a DS game drawing 3D shows "60 FPS ·
    game 60" (or 30), a GBA game "game 60" while the picture moves, a 3DS game "game 30" in 30 fps
    scenes; plus the cleanup's removals. Merge with their OK.
-3. **RES crash fix** (branch `claude/res-fix` = build-94 + the fix; built only with the owner's
-   OK): no app crash when a core stops itself, a "Game closed" alert with the core's own error
-   text, and the game log. Then the owner repeats the DS 1x to 2x switch and sends the alert's
-   text and the log (`game-log.txt`, or `game-log-previous.txt` if the app had to be force-closed
-   and opened again); fix the cause they name.
+3. **Owner tests build-101** (RES crash fix + game log, branch `claude/res-fix`; see Done): the
+   DS 1x to 2x switch again. If a "Game closed" alert shows, they send its text; after a freeze,
+   they force-close, open the app without starting a game and send Files > On My iPhone > Manic
+   EMU > Logs > `game-log.txt` (`game-log-previous.txt` once a game has been started again). Fix
+   the cause they name.
 4. **What's New build** (branch `claude/changelog` = `claude/res-fix` + the changelog; the owner
    approved the design Dec 11: no pop-up, a short note after updates, the list in Settings >
    App): one feature per build, so build it only with the owner's OK and after build-101 is
