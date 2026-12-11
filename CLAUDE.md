@@ -226,7 +226,7 @@ then one ran at 03:21). Run it by hand once the build is out (owner OK'd it Dec 
 repo with `add_repo` (push access), then `gh api -X POST
 repos/duhdawgg/ipa-signer/actions/workflows/manic-source.yml/dispatches -f ref=main`. It takes
 under a minute; raw.githubusercontent.com may serve the old `altstore.json` for up to 5 minutes,
-but the Install from URL link below works at once. (`gh release download` uses GraphQL, which
+but the download link below works at once. (`gh release download` uses GraphQL, which
 these sessions refuse: download release assets by their `browser_download_url`.)
 Keep the release naming (`build-N`, one `.ipa` asset). The SideStore copy of build N gets version
 2.0.N (SideStore only offers updates when the version goes up; Manic reads the version as the
@@ -239,9 +239,14 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   Sources tab reloads nothing; Browse, News and My Apps reload the sources. My Apps' Updates
   list can miss an update (it filters on a saved `hasUpdate` field SideStore never writes); the
   button next to the app in Browse ("Update" / "Open") compares the versions directly. Fallback:
-  My Apps > + > Install from URL (newer SideStore; else download in Safari, + > Choose from
-  Files) with `https://github.com/duhdawgg/ipa-signer/releases/download/manic-builds/ManicEmu-QoL-build-N.ipa`;
-  it installs over the old build and keeps the data. 2.0.73 didn't show up for the owner after
+  download `https://github.com/duhdawgg/ipa-signer/releases/download/manic-builds/ManicEmu-QoL-build-N.ipa`
+  in Safari, then My Apps > + > Choose from Files. **Not Install from URL:** for a web link,
+  SideStore takes the bundle ID from the file name (`AppManager.resolveApp`), so its check fails
+  (owner, Dec 11: "The bundle ID "com.aoshuang.manicemu" does not match the one specified by the
+  source ("ManicEmu-QoL-build-101")"). Choose from Files reads the real ID from the IPA's
+  Info.plist (checked on build-101's file with a port of SideSign's zip reader) and, with
+  SideStore's default settings, signs it as the same `com.aoshuang.manicemu.<team>`, so it
+  installs over the old build and keeps the data. 2.0.73 didn't show up for the owner after
   pulling down on Sources; they got it after these steps (which one worked isn't known).
   2.0.94 (Dec 10): SideStore still showed 2.0.82 (an old copy; the live file listed 2.0.94
   first, and SideStore shows the first entry); it showed up after the owner was told to open Browse.
@@ -250,7 +255,9 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   `JITEnablerRequestHandler`). Apple allows 10 new App IDs per 7 days, and free App IDs expire after
   7 days. SideStore registers one only when it's gone from Apple's portal (`registerAppID` in
   `FetchProvisioningProfilesOperation`), so an update can fail ("Maximum App ID limit reached") in a
-  week when they expired. Its "App Contains Extensions" prompt: "Keep App Extensions (Use Main
+  week when they expired. Its "App Contains Extensions" prompt (every install and update, unless
+  a default is set in SideStore's settings): "Keep App Extensions (Register App ID for Each
+  Extension)" keeps the JIT helper with its own App ID (2 in all); "Keep App Extensions (Use Main
   Profile)" signs the extension with the app's profile (1 App ID; not tried with Manic's JIT);
   "Remove App Extensions" deletes the JIT helper, so JIT stops working. The owner got "Failed to
   install … App ID" for build-94 on Dec 10 (full message not seen).
