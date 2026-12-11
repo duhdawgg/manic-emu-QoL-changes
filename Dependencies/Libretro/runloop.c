@@ -460,12 +460,194 @@ size_t manic_core_errors_take(char *out, size_t size)
    return strlen(out);
 }
 
+/* Manic QoL build: the game log, a text file the Files app shows (Documents/Logs/game-log.txt,
+ * folder set by LibretroCore.m), so a game that freezes or closes on the phone can be looked
+ * into: the core's messages (info and up), RetroArch's own (verbosity.c, also while its
+ * logging is off), the frontend's steps (ui_cocoatouch.m, LibretroCore.m) and a line every
+ * 5 s while a game runs (manic_game_log_heartbeat). Each line is written out at once, so it
+ * survives a crash or a force-close. One file per app launch: the one before is kept as
+ * game-log-previous.txt. A file that reaches MANIC_GAME_LOG_MAX starts over (the last lines
+ * matter most), and lines over MANIC_GAME_LOG_RATE a second are counted, not written. */
+#ifndef MANIC_GAME_LOG_MAX
+#define MANIC_GAME_LOG_MAX  (2 * 1024 * 1024)
+#endif
+#define MANIC_GAME_LOG_RATE 200
+#define MANIC_GAME_LOG_LINE 1024
+static char manic_game_log_path[PATH_MAX_LENGTH];
+static char manic_game_log_previous_path[PATH_MAX_LENGTH];
+static FILE *manic_game_log_fp              = NULL;
+static bool manic_game_log_opened           = false;
+static size_t manic_game_log_size           = 0;
+static retro_time_t manic_game_log_start    = 0;
+static retro_time_t manic_game_log_second   = 0;
+static unsigned manic_game_log_in_second    = 0;
+static unsigned manic_game_log_dropped      = 0;
+#if defined(HAVE_THREADS) && !defined(_WIN32)
+static pthread_mutex_t manic_game_log_lock  = PTHREAD_MUTEX_INITIALIZER;
+#define MANIC_GAME_LOG_LOCK()   pthread_mutex_lock(&manic_game_log_lock)
+#define MANIC_GAME_LOG_UNLOCK() pthread_mutex_unlock(&manic_game_log_lock)
+#else
+#define MANIC_GAME_LOG_LOCK()
+#define MANIC_GAME_LOG_UNLOCK()
+#endif
+
+/* The folder of the game log (it must exist). Nothing is written before it's set, and the
+ * first folder set stays. */
+void manic_game_log_set_dir(const char *dir)
+{
+   if (!dir || !*dir)
+      return;
+   MANIC_GAME_LOG_LOCK();
+   if (!*manic_game_log_path)
+   {
+      snprintf(manic_game_log_path, sizeof(manic_game_log_path),
+            "%s/game-log.txt", dir);
+      snprintf(manic_game_log_previous_path, sizeof(manic_game_log_previous_path),
+            "%s/game-log-previous.txt", dir);
+   }
+   MANIC_GAME_LOG_UNLOCK();
+}
+
+/* Writes one line (the lock is held). */
+static void manic_game_log_put_locked(retro_time_t now, const char *tag, const char *text)
+{
+   int written;
+
+   if (!manic_game_log_opened)
+   {
+      if (!*manic_game_log_path)
+         return;
+      manic_game_log_opened = true;
+      /* The previous launch's log is kept (there's none the first time) */
+      remove(manic_game_log_previous_path);
+      rename(manic_game_log_path, manic_game_log_previous_path);
+      manic_game_log_fp     = fopen(manic_game_log_path, "w");
+      manic_game_log_start  = now;
+   }
+   if (!manic_game_log_fp)
+      return;
+
+   if (manic_game_log_size >= MANIC_GAME_LOG_MAX)
+   {
+      manic_game_log_fp   = freopen(manic_game_log_path, "w", manic_game_log_fp);
+      manic_game_log_size = 0;
+      if (!manic_game_log_fp)
+         return;
+      written = fprintf(manic_game_log_fp,
+            "[%10.3f] Log: the file reached %u bytes, so it started over\n",
+            (double)(now - manic_game_log_start) / 1000000.0,
+            (unsigned)MANIC_GAME_LOG_MAX);
+      if (written > 0)
+         manic_game_log_size += (size_t)written;
+   }
+
+   written = fprintf(manic_game_log_fp, "[%10.3f] %s: %s\n",
+         (double)(now - manic_game_log_start) / 1000000.0, tag, text);
+   fflush(manic_game_log_fp);
+   if (written > 0)
+      manic_game_log_size += (size_t)written;
+}
+
+void manic_game_log_v(const char *tag, const char *fmt, va_list ap)
+{
+   char text[MANIC_GAME_LOG_LINE];
+   size_t len, i;
+   retro_time_t now;
+
+   if (!fmt)
+      return;
+   vsnprintf(text, sizeof(text), fmt, ap);
+   /* One line each: no line breaks at the end, others shown as " | " */
+   len = strlen(text);
+   while (len && (text[len - 1] == '\n' || text[len - 1] == '\r' || text[len - 1] == ' '))
+      text[--len] = '\0';
+   if (!len)
+      return;
+   for (i = 0; i < len; i++)
+      if (text[i] == '\n' || text[i] == '\r')
+         text[i] = '|';
+
+   now = cpu_features_get_time_usec();
+   MANIC_GAME_LOG_LOCK();
+   if (now - manic_game_log_second >= 1000000)
+   {
+      if (manic_game_log_dropped)
+      {
+         char note[96];
+         snprintf(note, sizeof(note), "%u lines left out (over %u a second)",
+               manic_game_log_dropped, (unsigned)MANIC_GAME_LOG_RATE);
+         manic_game_log_put_locked(now, "Log", note);
+      }
+      manic_game_log_second    = now;
+      manic_game_log_in_second = 0;
+      manic_game_log_dropped   = 0;
+   }
+   if (manic_game_log_in_second < MANIC_GAME_LOG_RATE)
+   {
+      manic_game_log_in_second++;
+      manic_game_log_put_locked(now, tag ? tag : "?", text);
+   }
+   else
+      manic_game_log_dropped++;
+   MANIC_GAME_LOG_UNLOCK();
+}
+
+void manic_game_log(const char *tag, const char *fmt, ...)
+{
+   va_list ap;
+   va_start(ap, fmt);
+   manic_game_log_v(tag, fmt, ap);
+   va_end(ap);
+}
+
 static runloop_state_t runloop_state      = {0};
 
 /* GLOBAL POINTER GETTERS */
 runloop_state_t *runloop_state_get_ptr(void)
 {
    return &runloop_state;
+}
+
+/* Manic QoL build: a game log line (see manic_game_log_v) every 5 s while the frontend runs
+ * the core (ui_cocoatouch.m rarch_draw_observer, after runloop_iterate returned
+ * iterate_result): whether the game is loaded and running, the frames shown, the 3D frames a
+ * core that counts them finished (retro_manic_game_frame_count) and the video driver. */
+void manic_game_log_heartbeat(int iterate_result)
+{
+   static retro_time_t next_time = 0;
+   retro_time_t now              = cpu_features_get_time_usec();
+   video_driver_state_t *video_st;
+   struct retro_hw_render_callback *hwr;
+   const char *video_ident;
+   char game_frames[48];
+
+   if (now < next_time)
+      return;
+   next_time      = now + 5000000;
+   video_st       = video_state_get_ptr();
+   hwr            = video_driver_get_hw_context();
+   video_ident    = video_driver_get_ident();
+   game_frames[0] = '\0';
+#ifdef HAVE_DYNAMIC
+   if (runloop_state.lib_handle)
+   {
+      uint64_t (*count)(void) = (uint64_t (*)(void))dylib_proc(
+            runloop_state.lib_handle, "retro_manic_game_frame_count");
+      if (count)
+         snprintf(game_frames, sizeof(game_frames), ", game 3D frames %llu",
+               (unsigned long long)count());
+   }
+#endif
+   manic_game_log("Frontend",
+         "running: runloop_iterate %d, game %s%s%s, video frames %llu%s, last frame %ux%u, video driver %s%s",
+         iterate_result,
+         (runloop_state.current_core.flags & RETRO_CORE_FLAG_GAME_LOADED) ? "loaded" : "not loaded",
+         (runloop_state.flags & RUNLOOP_FLAG_PAUSED) ? ", paused" : "",
+         (runloop_state.flags & RUNLOOP_FLAG_SHUTDOWN_INITIATED) ? ", core asked to stop" : "",
+         (unsigned long long)video_st->frame_count, game_frames,
+         video_st->frame_cache_width, video_st->frame_cache_height,
+         video_ident ? video_ident : "none",
+         (hwr && hwr->context_type != RETRO_HW_CONTEXT_NONE) ? " (the core draws with the GPU)" : "");
 }
 
 bool state_manager_frame_is_reversed(void)
@@ -1066,7 +1248,18 @@ static void libretro_log_cb(
       va_end(vp_note);
       manic_core_errors_note(text);
    }
-   
+
+   /* Manic QoL build: the game log (see manic_game_log_v), info and up */
+   if (level >= RETRO_LOG_INFO)
+   {
+      va_list vp_log;
+      va_start(vp_log, fmt);
+      manic_game_log_v(  level >= RETRO_LOG_ERROR ? "Core ERROR"
+                       : level == RETRO_LOG_WARN  ? "Core warning"
+                       : "Core", fmt, vp_log);
+      va_end(vp_log);
+   }
+
    va_list vp;
    unsigned libretro_log_level = config_get_ptr()->uints.libretro_log_level;
 

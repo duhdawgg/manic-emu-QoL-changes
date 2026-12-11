@@ -343,6 +343,18 @@ void log_register_callback(LogCallback callback);
  * forgets them. Returns the length. Meant for the shutdown callback: says why a core stopped. */
 size_t manic_core_errors_take(char *out, size_t size);
 
+/* Manic QoL build: the game log (Documents/Logs/game-log.txt, see runloop.c). set_dir names its
+ * folder (it must exist; nothing is written before), manic_game_log adds a line ("tag: text",
+ * printf-style), heartbeat adds a status line every 5 s while the frontend runs the core. */
+void manic_game_log_set_dir(const char *dir);
+void manic_game_log(const char *tag, const char *fmt, ...)
+#if defined(__GNUC__)
+   __attribute__((format(printf, 2, 3)))
+#endif
+   ;
+void manic_game_log_v(const char *tag, const char *fmt, va_list ap);
+void manic_game_log_heartbeat(int iterate_result);
+
 void runloop_path_fill_names(void);
 
 /**

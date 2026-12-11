@@ -20,6 +20,7 @@
 #include <queues/task_queue.h>
 #include <string/stdstring.h>
 #include <retro_timers.h>
+#include <sys/utsname.h>
 
 #include "cocoa/cocoa_common.h"
 #include "cocoa/apple_platform.h"
@@ -178,7 +179,35 @@ static void netplay_start_task_pump_if_paused(BOOL advertise)
     return self;
 }
 
+// QoL build: the game log (runloop.c manic_game_log_v) goes to Documents/Logs, which the Files
+// app shows, so a game that freezes or closes can be looked into from the phone. Set up once,
+// before RetroArch starts, with a first line saying which app and phone wrote it.
+static void startGameLog(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+        if (!documents) return;
+        NSString *dir = [documents stringByAppendingPathComponent:@"Logs"];
+        if (![NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil]) return;
+        manic_game_log_set_dir(dir.fileSystemRepresentation);
+        NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+        struct utsname machineInfo;
+        if (uname(&machineInfo) != 0)
+            strlcpy(machineInfo.machine, "?", sizeof(machineInfo.machine));
+        manic_game_log("App", "Manic EMU QoL %s (build %s) on %s, iOS %s",
+                       [info[@"CFBundleShortVersionString"] description].UTF8String ?: "?",
+                       [info[@"CFBundleVersion"] description].UTF8String ?: "?",
+                       machineInfo.machine,
+                       UIDevice.currentDevice.systemVersion.UTF8String ?: "?");
+    });
+}
+
+- (void)logGameNote:(NSString *_Nonnull)note {
+    manic_game_log("App", "%s", note.UTF8String ?: "");
+}
+
 - (UIViewController *)startWithCustomSaveDir:(NSString *_Nullable)customSaveDir {
+    startGameLog();
     self.isRunning = YES;
     [[self getRetroArch] startWithCustomSaveDir:customSaveDir];
     cheevos_event_register_callback(cheevosDidTrigger);
@@ -981,6 +1010,7 @@ static void shutdownCallback(void) {
     // inside the core's shutdown request, before anything else is reported.
     char errors[2048];
     manic_core_errors_take(errors, sizeof(errors));
+    manic_game_log("Frontend", "the core asked to stop the game%s", errors[0] ? "" : " (it gave no error message)");
     NSString *coreErrors = [NSString stringWithUTF8String:errors];
     if (!coreErrors) // a line cut in the middle of a character: still show the text
         coreErrors = [NSString stringWithCString:errors encoding:NSISOLatin1StringEncoding] ?: @"";
@@ -1052,6 +1082,7 @@ static void libretroLogCallback(enum retro_log_level level, const char *fmt, va_
 }
 
 - (void)setNDSCustomLayout:(NSString *_Nullable)layout {
+    manic_game_log("App", "DS screen layout: %s", layout ? (layout.UTF8String ?: "?") : "none");
     if (layout) {
         if ([layout componentsSeparatedByString:@","].count == 10) {
             set_melonds_custom_layout([layout cStringUsingEncoding:NSUTF8StringEncoding]);

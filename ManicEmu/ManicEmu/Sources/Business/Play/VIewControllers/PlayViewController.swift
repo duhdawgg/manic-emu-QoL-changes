@@ -2167,6 +2167,8 @@ extension PlayViewController {
                         .melonds_opengl_resolution: "\(resolution.melonDSResolutionFactor)"
                     ])
                     dsRenderMode = resolution.melonDSRenderMode
+                    //QoL build: the game log (Documents/Logs/game-log.txt) says how the game was set up
+                    LibretroCore.sharedInstance().logGameNote("DS game: \(systemType), resolution \(resolution.melonDSResolutionFactor)x (\(resolution.melonDSRenderMode)), JIT \(enableJIT ? "on" : "off"), look \(shaderRelativePath(dsRenderMode: dsRenderMode) ?? "Original")")
                     //wfc
                     LibretroCore.sharedInstance().setNDSWFCDNS( WFC.currentDNS());
                     DSEmulatorBridge.shared.isDeSmuMECore = false
@@ -3705,6 +3707,8 @@ extension PlayViewController {
             //melonDS DS: 1x runs the software renderer, 2x-4x the OpenGL renderer at that scale.
             let renderMode = resolution.melonDSRenderMode
             let scale = "\(resolution.melonDSResolutionFactor)"
+            //QoL build: in the game log (Documents/Logs/game-log.txt), to look into what follows
+            LibretroCore.sharedInstance().logGameNote("DS resolution changed to \(scale)x (\(renderMode), was \(dsRenderMode ?? "?"))\(renderMode == dsRenderMode ? "" : ": reloading the game, keeping its state"), look \(shaderRelativePath(dsRenderMode: renderMode) ?? "Original")")
             if renderMode == dsRenderMode {
                 //Same renderer: the core picks up the new scale on its next frame, keeping the
                 //last picture meanwhile. Flushed so a later reload (cheats etc.) keeps it too.

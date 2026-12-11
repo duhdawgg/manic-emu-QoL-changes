@@ -78,6 +78,9 @@
 
 #include "verbosity.h"
 
+/* Manic QoL build: the game log (runloop.c) */
+void manic_game_log_v(const char *tag, const char *fmt, va_list ap);
+
 #ifdef HAVE_QT
 #include "ui/ui_companion_driver.h"
 #endif
@@ -385,6 +388,11 @@ void RARCH_LOG(const char *fmt, ...)
    va_list ap;
    verbosity_state_t *g_verbosity = &main_verbosity_st;
 
+   /* Manic QoL build: the game log, also while RetroArch's own log is off (runloop.c) */
+   va_start(ap, fmt);
+   manic_game_log_v("RetroArch", fmt, ap);
+   va_end(ap);
+
 #ifndef _DEBUG
    if (!g_verbosity->verbosity)
       return;
@@ -410,6 +418,11 @@ void RARCH_WARN(const char *fmt, ...)
    va_list ap;
    verbosity_state_t *g_verbosity = &main_verbosity_st;
 
+   /* Manic QoL build: the game log, also while RetroArch's own log is off (runloop.c) */
+   va_start(ap, fmt);
+   manic_game_log_v("RetroArch warning", fmt, ap);
+   va_end(ap);
+
 #ifndef _DEBUG
    if (!g_verbosity->verbosity)
       return;
@@ -426,6 +439,11 @@ void RARCH_ERR(const char *fmt, ...)
 {
    va_list ap;
    verbosity_state_t *g_verbosity = &main_verbosity_st;
+
+   /* Manic QoL build: the game log, also while RetroArch's own log is off (runloop.c) */
+   va_start(ap, fmt);
+   manic_game_log_v("RetroArch ERROR", fmt, ap);
+   va_end(ap);
 
 #ifndef _DEBUG
    if (!g_verbosity->verbosity)

@@ -162,6 +162,8 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 /// (FPS counter's game rate: DS 3D frames, GB/GBC/GBA frames that changed). -1 when unknown
 /// (3DS) or when nothing new was drawn.
 - (double)gameFramesPerSecond;
+/// QoL build: adds a line to the game log (Documents/Logs/game-log.txt, see runloop.c manic_game_log).
+- (void)logGameNote:(NSString *_Nonnull)note;
 - (NSArray<ShaderParameter *> *_Nullable)loadParameters;
 - (void)updateParameterWith:(NSString *_Nonnull)identifier
                       value:(float)value

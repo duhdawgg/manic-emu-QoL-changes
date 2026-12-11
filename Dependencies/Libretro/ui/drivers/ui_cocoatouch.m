@@ -415,6 +415,7 @@ static void rarch_draw_observer(CFRunLoopObserverRef observer,
    }
 
    ret = runloop_iterate();
+   manic_game_log_heartbeat(ret); /* Manic QoL build: the game log's status line (every 5 s) */
 
    if (ret == -1)
    {
@@ -1406,6 +1407,7 @@ static BOOL ManicPaused = false;
 
 - (void)pause {
     if (!LibretroInitial) { return; }
+    manic_game_log("Frontend", "pause");
     ManicPaused = YES;
     command_event(CMD_EVENT_PAUSE, NULL);
     rarch_stop_draw_observer();
@@ -1423,6 +1425,7 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     hasShaderAfterNextLoad = NO; // never carry a pending shader into the next game
     shaderAfterNextLoad = nil;
     if (!LibretroInitial) { return; }
+    manic_game_log("Frontend", "stop: closing the game");
     LibretroInitial = false;
     ManicPaused = false;
     set_libretro_is_going_to_stop(true);
@@ -1432,6 +1435,7 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     command_event(CMD_EVENT_CLOSE_CONTENT, NULL);
     command_event(CMD_EVENT_UNLOAD_CORE, NULL);
     main_exit(NULL);
+    manic_game_log("Frontend", "stop: done");
     self.gamePath = nil;
     self.corePath = nil;
     [[NSNotificationCenter defaultCenter] removeObserver:self name:AVAudioSessionInterruptionNotification object:[AVAudioSession sharedInstance]];
@@ -1439,6 +1443,7 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
 
 - (void)resume {
     if (!LibretroInitial) { return; }
+    manic_game_log("Frontend", "resume%s", needToLoadStatePath ? ": reloading the game, then loading its state" : "");
 
     ManicPaused = NO;
 
@@ -1554,12 +1559,15 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
         [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback withOptions:options error:&error];
     }
     
-    task_push_load_content_with_new_core_from_menu(corePath.UTF8String,
+    manic_game_log("Frontend", "load game: %s, core %s",
+                   gamePath.lastPathComponent.UTF8String ?: "?", corePath.lastPathComponent.UTF8String ?: "?");
+    bool loaded = task_push_load_content_with_new_core_from_menu(corePath.UTF8String,
                                                    gamePath.UTF8String,
                                                    &content_info,
                                                    CORE_TYPE_PLAIN,
                                                    NULL,
                                                    NULL);
+    manic_game_log("Frontend", "load game: %s", loaded ? "done" : "FAILED");
     rarch_start_draw_observer();
     
     self.gamePath = gamePath;
@@ -2105,7 +2113,9 @@ extern void manic_input_analog_event(unsigned port, unsigned stick_id, float x_v
 }
 
 - (BOOL)loadState:(NSString *_Nonnull)path {
-    return content_load_state(path.UTF8String, false, false);
+    BOOL queued = content_load_state(path.UTF8String, false, false);
+    manic_game_log("Frontend", "load state: %s", queued ? "queued" : "FAILED");
+    return queued;
 }
 
 // 存储自定义的快进速率，避免被配置重载覆盖
@@ -2271,8 +2281,11 @@ float get_custom_fastforward_ratio(void) {
 
 static NSString *_Nullable needToLoadStatePath = nil;
 - (void)reloadByKeepState:(BOOL)keepState {
+    manic_game_log("Frontend", "reload the game%s", keepState ? ", keeping its state: saving it" : "");
     if (keepState) {
-        [self saveState:^(NSString * _Nullable path) {
+        BOOL saving = [self saveState:^(NSString * _Nullable path) {
+            manic_game_log("Frontend", "reload: state %s; %s", path ? "saved" : "NOT saved",
+                           iterate_observer ? "running, so reloading now" : "paused, so reloading on resume");
             if (iterate_observer) {
                 // Running: reload content, then restore the save.
                 [self loadGame:self.gamePath corePath:self.corePath completion:nil];
@@ -2290,6 +2303,8 @@ static NSString *_Nullable needToLoadStatePath = nil;
                 needToLoadStatePath = path;
             }
         }];
+        if (!saving)
+            manic_game_log("Frontend", "reload: saving the state FAILED, so the game isn't reloaded");
     } else {
         [self loadGame:self.gamePath corePath:self.corePath completion:nil];
         [self restorePlaybackSpeedAfterDelay];
@@ -2607,6 +2622,7 @@ static NSString *_Nullable needToLoadStatePath = nil;
 }
 
 - (BOOL)setShaderWith:(NSString *_Nullable)path {
+    manic_game_log("Frontend", "shader: %s", path ? (path.lastPathComponent.UTF8String ?: "?") : "none");
     settings_t *settings = config_get_ptr();
     if (!settings) {
         return NO;

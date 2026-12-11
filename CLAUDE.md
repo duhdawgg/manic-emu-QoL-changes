@@ -181,6 +181,21 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `CoreSource/tests/core_stop/run.sh` (Linux, gcc + clang, ASan/UBSan, TSan): the error list,
   the helpers and the callback, and the build-94 code must still crash the same way. Run them
   after touching any of it.
+- **Game log (RetroArch fork, from the RES fix build):** a text file the owner can send from the
+  Files app: On My iPhone > Manic EMU QoL > Logs > `game-log.txt` (this launch) and
+  `game-log-previous.txt` (the launch before, e.g. after a freeze and a force-close). Written by
+  `runloop.c` (`manic_game_log*`): the core's messages (info and up, from `libretro_log_cb`),
+  RetroArch's own (`RARCH_LOG/WARN/ERR` in `verbosity.c`, written before their checks because
+  RetroArch's log is off in the app), the frontend's steps (`ui_cocoatouch.m`: load game, load
+  state, reload, pause/resume, stop, shader; `LibretroCore.m`: app/build/phone line, DS layout,
+  core stop), the app's notes (`-[LibretroCore logGameNote:]`, from `PlayViewController`: DS
+  setup and resolution changes) and a status line every 5 s while a game runs
+  (`manic_game_log_heartbeat`, after `runloop_iterate` in the draw observer: frames shown, the DS
+  3D count, video driver). Set up in `startGameLog` (`LibretroCore.m`) before RetroArch starts;
+  nothing is written before that. Each line is flushed at once (survives a crash or force-close);
+  over 200 lines a second are counted, not written; at 2 MB the file starts over. Its lock is a
+  leaf lock: nothing called under it may log. Tests: `CoreSource/tests/core_stop/run.sh` (the
+  `game_log_test.c` part, plus checks that each hook is where it should be).
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -437,7 +452,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   owner's DS 4x test through the same menu worked (Dec 7), the DS core only gained the game
   frame count, and the frontend's GL path only `ManicGLKView` (no change on the phone at
   standard zoom). The fix build shows the core's own error text when it stops, which names the
-  path.
+  path. Second try (build-94, Dec 10): no crash, it froze: both DS screens black with the
+  "Resolution x2" bubble and "60 FPS" still on screen (screenshot; can't tell a stuck main thread
+  from a running black screen). The owner's skin layout isn't it: the Linux GL test with its exact
+  layout strings (Original look 936x1518, other looks, FSR 2x), software 1x state loaded at
+  OpenGL 2x, ran clean (Dec 10). So the fix build also writes the game log (see Gotchas), which
+  shows how far the reload got.
 - **DS OpenGL, known limits:** melonDS's OpenGL renderer splits quads into two triangles, so
   quads with very different corner colors shade differently than on hardware. Its "Improved
   Polygon Splitting" option fixes that but adds texture seams (upstream behavior), so it stays
@@ -504,9 +524,10 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    game 60" (or 30), a GBA game "game 60" while the picture moves, a 3DS game "game 30" in 30 fps
    scenes; plus the cleanup's removals. Merge with their OK.
 3. **RES crash fix** (branch `claude/res-fix` = build-94 + the fix; built only with the owner's
-   OK): no app crash when a core stops itself, and a "Game closed" alert with the core's own
-   error text. Then the owner repeats the DS 1x to 2x switch and sends the alert's text; fix the
-   cause it names.
+   OK): no app crash when a core stops itself, a "Game closed" alert with the core's own error
+   text, and the game log. Then the owner repeats the DS 1x to 2x switch and sends the alert's
+   text and the log (`game-log.txt`, or `game-log-previous.txt` if the app had to be force-closed
+   and opened again); fix the cause they name.
 4. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
