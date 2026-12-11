@@ -3,6 +3,9 @@
 A stripped-down, performance-focused fork of Manic EMU (iOS emulator, Swift + C/C++ cores).
 Owner works from Windows + iPhone 17 Pro, **no Mac**: every build runs in GitHub Actions and
 is sideloaded (SideStore / AltStore / Sideloadly). See `QOL.md` for provenance and the plan.
+Upstream base: Manic EMU v2.0.2 (tag `v2.0.2` = commit 5840a80, Nov 2 2026). To pick up newer
+upstream features, compare `v2.0.2...main` there (link in README.md's top box); public
+upstream repos can be fetched anonymously from these sessions (`add_repo` says so).
 
 Everything is on `main`. Claude sessions work on a `claude/...` branch and merge to `main` when
 the owner approves.

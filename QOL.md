@@ -13,7 +13,8 @@ Upstream Manic EMU is licensed AGPL-3.0, so this modified version is too.
 
 ## Where this code came from
 
-- App: `Manic-EMU/manicemu` at commit `5840a80` ("Updated some resource files").
+- App: `Manic-EMU/manicemu` release `v2.0.2` (app version 2.0.2, build 5), commit `5840a80`
+  ("Updated some resource files", Nov 2, 2026).
 - Dependencies were git submodules upstream. They are copied in as plain folders here,
   so they can be edited and built without extra setup. Pinned commits:
 
