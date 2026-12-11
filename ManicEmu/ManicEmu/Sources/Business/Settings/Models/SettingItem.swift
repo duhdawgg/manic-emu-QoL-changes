@@ -34,7 +34,8 @@ struct SettingItem {
              privacyPolicy,
              coverScraping,
              resetTips,
-             fpsCounter
+             fpsCounter,
+             whatsNew
     }
     
     var type: ItemType
@@ -117,6 +118,9 @@ struct SettingItem {
         case .language:
             return .chevron(ASChevron(title: Locale.getSystemLanguageDisplayName(preferredLanguage: Settings.defalut.language)))
             
+        case .whatsNew:
+            return .chevron(ASChevron(title: QoLChangelog.currentBuild.map({ "Build \($0)" })))
+            
         default:
             return .chevron(ASChevron())
         }
@@ -126,7 +130,7 @@ struct SettingItem {
         switch type {
         case .appearance, .respectSilentMode, .globalCoreSwitch, .privacyPolicy:
             [R.Color.Purple]
-        case .theme, .onlinePlay:
+        case .theme, .onlinePlay, .whatsNew:
             [R.Color.Orange]
         case .autoSaveState, .rumble, .resetTips:
             [R.Color.Green]
@@ -197,6 +201,8 @@ struct SettingItem {
             ASIcon.symbol(.textBubble, colors: iconColors)
         case .fpsCounter:
             ASIcon.symbolImage(R.image.show_iconSymbols(), colors: iconColors)
+        case .whatsNew:
+            ASIcon.symbol(.sparkles, colors: iconColors)
         }
     }
     
@@ -252,6 +258,8 @@ struct SettingItem {
             R.string.localizable.resetTips()
         case .fpsCounter:
             "FPS Counter"
+        case .whatsNew:
+            "What's New"
         }
     }
     

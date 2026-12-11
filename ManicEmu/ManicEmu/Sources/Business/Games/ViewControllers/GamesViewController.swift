@@ -163,8 +163,13 @@ class GamesViewController: BaseViewController {
             if let game = realm.object(ofType: Game.self, forPrimaryKey: launchGameID) {
                 game.handleTapAction(forceQuick: true, in: hostingWindowScene)
             }
+        } else {
+            // QoL build: after an update, a short note instead of upstream's What's New sheet
+            // (this fork's own list is in Settings > App > What's New).
+            DispatchQueue.main.asyncAfter(delay: 5) {
+                QoLChangelog.showUpdateNoteIfNeeded()
+            }
         }
-        // QoL build: no "What's New" sheet after updates (it showed upstream Manic's changelog).
     }
     
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {

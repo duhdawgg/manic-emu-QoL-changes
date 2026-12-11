@@ -228,6 +228,7 @@
 		00000000000051A1000000F5 /* PersistedKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 576060172D22BC5200A98B0C /* PersistedKit.swift */; };
 		00000000000051A1000000F6 /* FocusShortcutsTipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57BA7463303486E20039E284 /* FocusShortcutsTipsView.swift */; };
 		00000000000051A1000000F7 /* GlobalCoreSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578E4B4F2F8A2AA50027E6D0 /* GlobalCoreSwitchView.swift */; };
+		562F5E2509E99024413BD63D /* WhatsNewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D01A5B3C057F152FA2BE7B /* WhatsNewView.swift */; };
 		00000000000051A1000000F8 /* ASProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57744AE42FD91CB800DECBC7 /* ASProgressView.swift */; };
 		00000000000051A1000000F9 /* ASListInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57BF60042FE05CC00073D318 /* ASListInputView.swift */; };
 		00000000000051A1000000FA /* HomeMenuImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E8B18A2E2553CC00F93E60 /* HomeMenuImage.swift */; };
@@ -731,6 +732,7 @@
 		578E26DE2FD41E4D00A2749A /* VisualEffectView in Frameworks */ = {isa = PBXBuildFile; productRef = 578E26DD2FD41E4D00A2749A /* VisualEffectView */; };
 		578E26E32FD41F8300A2749A /* Device in Frameworks */ = {isa = PBXBuildFile; productRef = 578E26E22FD41F8300A2749A /* Device */; };
 		578E4B502F8A2AA60027E6D0 /* GlobalCoreSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578E4B4F2F8A2AA50027E6D0 /* GlobalCoreSwitchView.swift */; };
+		2CBDADAD40F2B5422B93E567 /* WhatsNewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D01A5B3C057F152FA2BE7B /* WhatsNewView.swift */; };
 		578E4B592F8A2F480027E6D0 /* GlobalCoreSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578E4B582F8A2F430027E6D0 /* GlobalCoreSwitch.swift */; };
 		578E4BA52F8A9B230027E6D0 /* TitleSortCollectionCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578E4BA32F8A9B140027E6D0 /* TitleSortCollectionCell.swift */; };
 		578F28832F3780BC00D2D998 /* WFCSettingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578F28812F3780B700D2D998 /* WFCSettingView.swift */; };
@@ -946,6 +948,7 @@
 		5790945E303C7D9100A53656 /* PersistedKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 576060172D22BC5200A98B0C /* PersistedKit.swift */; };
 		5790945F303C7D9100A53656 /* FocusShortcutsTipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57BA7463303486E20039E284 /* FocusShortcutsTipsView.swift */; };
 		57909460303C7D9100A53656 /* GlobalCoreSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578E4B4F2F8A2AA50027E6D0 /* GlobalCoreSwitchView.swift */; };
+		E8B879F51248434D9B31F4CD /* WhatsNewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D01A5B3C057F152FA2BE7B /* WhatsNewView.swift */; };
 		57909461303C7D9100A53656 /* ASProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57744AE42FD91CB800DECBC7 /* ASProgressView.swift */; };
 		57909462303C7D9100A53656 /* ASListInputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57BF60042FE05CC00073D318 /* ASListInputView.swift */; };
 		57909463303C7D9100A53656 /* HomeMenuImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E8B18A2E2553CC00F93E60 /* HomeMenuImage.swift */; };
@@ -1523,6 +1526,7 @@
 		57CDCE412FD5CBD3005BA4C8 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 57BFBE4E2DD3326F00AABF98 /* Shaders.metal */; };
 		57CDCE422FD5CBD3005BA4C8 /* PersistedKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 576060172D22BC5200A98B0C /* PersistedKit.swift */; };
 		57CDCE432FD5CBD3005BA4C8 /* GlobalCoreSwitchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578E4B4F2F8A2AA50027E6D0 /* GlobalCoreSwitchView.swift */; };
+		B348C3012CF869F2B9B8F6F9 /* WhatsNewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D01A5B3C057F152FA2BE7B /* WhatsNewView.swift */; };
 		57CDCE452FD5CBD3005BA4C8 /* HomeMenuImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E8B18A2E2553CC00F93E60 /* HomeMenuImage.swift */; };
 		57CDCE462FD5CBD3005BA4C8 /* A5200.swift in Sources */ = {isa = PBXBuildFile; fileRef = 573CEE822F2338C000EA24F1 /* A5200.swift */; };
 		57CDCE482FD5CBD3005BA4C8 /* ArticBaseCollectionCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 572D02782F87EC3A000BD6F4 /* ArticBaseCollectionCell.swift */; };
@@ -2392,6 +2396,7 @@
 		578E24202FD33FFC00A2749A /* EmulatorBridgingBase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmulatorBridgingBase.swift; sourceTree = "<group>"; };
 		578E26872FD408BC00A2749A /* Exported.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Exported.swift; sourceTree = "<group>"; };
 		578E4B4F2F8A2AA50027E6D0 /* GlobalCoreSwitchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalCoreSwitchView.swift; sourceTree = "<group>"; };
+		66D01A5B3C057F152FA2BE7B /* WhatsNewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNewView.swift; sourceTree = "<group>"; };
 		578E4B582F8A2F430027E6D0 /* GlobalCoreSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalCoreSwitch.swift; sourceTree = "<group>"; };
 		578E4BA32F8A9B140027E6D0 /* TitleSortCollectionCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleSortCollectionCell.swift; sourceTree = "<group>"; };
 		578F28812F3780B700D2D998 /* WFCSettingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WFCSettingView.swift; sourceTree = "<group>"; };
@@ -13251,6 +13256,7 @@
 				57ABFBDC2FED2275001C1425 /* SettingsBottomView.swift */,
 				57ABFBBC2FED1793001C1425 /* SettingsInfoView.swift */,
 				57F632FD2D71822A007270E8 /* SettingsListView.swift */,
+				66D01A5B3C057F152FA2BE7B /* WhatsNewView.swift */,
 				570F590B2DC5B82F007BFD92 /* ThemeSettingView.swift */,
 				570F590D2DC5BAE1007BFD92 /* DesktopIconCollectionViewCell.swift */,
 				570F590F2DC5BAF4007BFD92 /* ThemeColorCollectionViewCell.swift */,
@@ -14307,6 +14313,7 @@
 				00000000000051A1000000F5 /* PersistedKit.swift in Sources */,
 				00000000000051A1000000F6 /* FocusShortcutsTipsView.swift in Sources */,
 				00000000000051A1000000F7 /* GlobalCoreSwitchView.swift in Sources */,
+				562F5E2509E99024413BD63D /* WhatsNewView.swift in Sources */,
 				00000000000051A1000000F8 /* ASProgressView.swift in Sources */,
 				00000000000051A1000000F9 /* ASListInputView.swift in Sources */,
 				00000000000051A1000000FA /* HomeMenuImage.swift in Sources */,
@@ -14723,6 +14730,7 @@
 				5790945E303C7D9100A53656 /* PersistedKit.swift in Sources */,
 				5790945F303C7D9100A53656 /* FocusShortcutsTipsView.swift in Sources */,
 				57909460303C7D9100A53656 /* GlobalCoreSwitchView.swift in Sources */,
+				E8B879F51248434D9B31F4CD /* WhatsNewView.swift in Sources */,
 				57909461303C7D9100A53656 /* ASProgressView.swift in Sources */,
 				57909462303C7D9100A53656 /* ASListInputView.swift in Sources */,
 				57909463303C7D9100A53656 /* HomeMenuImage.swift in Sources */,
@@ -15175,6 +15183,7 @@
 				57CDCE422FD5CBD3005BA4C8 /* PersistedKit.swift in Sources */,
 				57BA7467303486ED0039E284 /* FocusShortcutsTipsView.swift in Sources */,
 				57CDCE432FD5CBD3005BA4C8 /* GlobalCoreSwitchView.swift in Sources */,
+				B348C3012CF869F2B9B8F6F9 /* WhatsNewView.swift in Sources */,
 				57744AE52FD91CBF00DECBC7 /* ASProgressView.swift in Sources */,
 				57BF60082FE05CC90073D318 /* ASListInputView.swift in Sources */,
 				57CDCE452FD5CBD3005BA4C8 /* HomeMenuImage.swift in Sources */,
@@ -15610,6 +15619,7 @@
 				576060182D22BC5900A98B0C /* PersistedKit.swift in Sources */,
 				57BA7468303486ED0039E284 /* FocusShortcutsTipsView.swift in Sources */,
 				578E4B502F8A2AA60027E6D0 /* GlobalCoreSwitchView.swift in Sources */,
+				2CBDADAD40F2B5422B93E567 /* WhatsNewView.swift in Sources */,
 				57744AE62FD91CBF00DECBC7 /* ASProgressView.swift in Sources */,
 				57BF60092FE05CC90073D318 /* ASListInputView.swift in Sources */,
 				57E8B18D2E2553CE00F93E60 /* HomeMenuImage.swift in Sources */,

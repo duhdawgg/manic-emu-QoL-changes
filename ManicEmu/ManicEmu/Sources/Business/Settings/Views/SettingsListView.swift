@@ -91,8 +91,10 @@ class SettingsListView: BaseView {
                                   .init(type: .clearCache)]
 #endif
             case .app:
-                // QoL build: About / Terms of Use / Privacy Policy (upstream Manic's web pages) removed.
-                datas[section] = [.init(type: .language),
+                // QoL build: About / Terms of Use / Privacy Policy (upstream Manic's web pages) removed;
+                // What's New lists this fork's own changes.
+                datas[section] = [.init(type: .whatsNew),
+                                  .init(type: .language),
                                   .init(type: .resetTips)]
             }
         }
@@ -300,6 +302,13 @@ class SettingsListView: BaseView {
                         case .language:
                             if let settingsUrl = URL(string: UIApplication.openSettingsURLString) {
                                 UIApplication.shared.open(settingsUrl)
+                            }
+                            
+                        case .whatsNew:
+                            if isWindowHasEnoughSpaceforIpadMultiColumnLayout {
+                                didTapDetailView?(WhatsNewView(showClose: false))
+                            } else {
+                                WhatsNewView.show()
                             }
                             
                         case .userAgreement:

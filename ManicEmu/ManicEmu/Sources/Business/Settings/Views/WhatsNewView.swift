@@ -1,0 +1,208 @@
+//
+//  WhatsNewView.swift
+//  ManicEmu
+//
+//  QoL build: this fork's own changelog. Settings > App > What's New lists every build's
+//  changes, newest first; after an update, a short note says where to find it.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import UIKit
+
+enum QoLChangelog {
+    struct Entry {
+        /// nil = the build being made (shown with the running app's build number).
+        /// Only the first entry may be nil: give it its number before adding a newer entry.
+        let build: Int?
+        let date: String
+        let changes: [String]
+    }
+
+    static let entries: [Entry] = [
+        Entry(build: nil, date: "Dec 11, 2026", changes: [
+            "What's New is back, with this fork's own changes (this list).",
+            "After an update, a short note shows the new build number for a few seconds.",
+        ]),
+        Entry(build: 101, date: "Dec 11, 2026", changes: [
+            "If a game stops by itself (seen after changing the DS resolution), the app no longer crashes, and a \"Game closed\" message shows the reason.",
+            "Game log, to send when something goes wrong: Files > On My iPhone > Manic EMU QoL > Logs.",
+        ]),
+        Entry(build: 94, date: "Dec 10, 2026", changes: [
+            "FPS counter: the game's own rate for 3DS too (\"60 FPS · game 30\").",
+            "Cleanup: no web links or help buttons, no cloud drives or network shares in Import, no built-in PlayCase skins. Skin import still works.",
+        ]),
+        Entry(build: 88, date: "Dec 10, 2026", changes: [
+            "FPS counter: the game's own rate for DS, GBA, GBC and GB (\"60 FPS · game 30\").",
+        ]),
+        Entry(build: 82, date: "Dec 9, 2026", changes: [
+            "FSR look on AirPlay: the TV picture is drawn at the TV's own resolution.",
+        ]),
+        Entry(build: 73, date: "Dec 8, 2026", changes: [
+            "New \"FSR\" look (AMD FSR 1): DS and 3DS screens are drawn at the game's resolution and FSR enlarges and sharpens them.",
+        ]),
+        Entry(build: 64, date: "Dec 8, 2026", changes: [
+            "FPS counter: Settings > Play, or the game menu.",
+        ]),
+        Entry(build: 55, date: "Dec 4, 2026", changes: [
+            "DS upscaling: Resolution 2x to 4x. 1x stays as before.",
+            "Looks (shaders) work at DS 2x to 4x.",
+            "DS runs faster at 1x.",
+        ]),
+        Entry(build: 49, date: "Dec 1, 2026", changes: [
+            "Fast-forward keeps the sound at its normal pitch.",
+        ]),
+        Entry(build: 47, date: "Dec 1, 2026", changes: [
+            "No more crackling sound in fast-forward.",
+        ]),
+        Entry(build: 40, date: "Nov 30, 2026", changes: [
+            "Fixed: the app crashed at launch once the library had a game.",
+        ]),
+        Entry(build: 26, date: "Nov 28, 2026", changes: [
+            "Settings grouped: Play, Look & Sound, Controllers, System, Library, App.",
+        ]),
+        Entry(build: 25, date: "Nov 28, 2026", changes: [
+            "Removed promo links, Trigger Pro, and the screens of systems this build doesn't have.",
+        ]),
+        Entry(build: 23, date: "Nov 28, 2026", changes: [
+            "Games set to a removed core (e.g. from a Manic backup) move to the kept core, saves included.",
+        ]),
+        Entry(build: 12, date: "Nov 26, 2026", changes: [
+            "First build: 3DS (Azahar), DS (melonDS DS), GBA, GBC and GB (mGBA).",
+            "3DS: the resolution is kept between launches (1x to 4x).",
+        ]),
+    ]
+
+    /// The running app's build number N: the release IPA says 1000 + N, SideStore's copy N.
+    static var currentBuild: Int? {
+        guard let value = Int(R.Config.AppBuildVersion), value > 0 else { return nil }
+        return value >= 1000 ? value - 1000 : value
+    }
+
+    private static let lastSeenBuildKey = "QoLWhatsNewLastSeenBuild"
+
+    /// After an update: a short note with the new build number, once per build.
+    static func showUpdateNoteIfNeeded() {
+        guard let build = currentBuild,
+              build > UserDefaults.standard.integer(forKey: lastSeenBuildKey) else { return }
+        guard !PlayViewController.isGaming else { return } //shown at a later launch instead
+        UserDefaults.standard.set(build, forKey: lastSeenBuildKey)
+        UIView.makeToast(message: "Build \(build) · What's New is in Settings > App", duration: 5)
+    }
+
+    static func text(for entry: Entry) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+
+        let titleStyle = NSMutableParagraphStyle()
+        titleStyle.paragraphSpacing = R.Size.ContentSpaceExtraSmall
+        let build = entry.build ?? currentBuild
+        result.append(NSAttributedString(string: build.map({ "Build \($0)" }) ?? "This build",
+                                         attributes: [.font: R.Font.Headline(emphasis: true),
+                                                      .foregroundColor: R.Color.LabelPrimary,
+                                                      .paragraphStyle: titleStyle]))
+        result.append(NSAttributedString(string: "   " + entry.date + (entry.build == nil ? " · installed" : ""),
+                                         attributes: [.font: R.Font.Footnote(),
+                                                      .foregroundColor: R.Color.LabelSecondary,
+                                                      .paragraphStyle: titleStyle]))
+
+        //Bullets with wrapped lines lined up after the bullet
+        let bulletIndent: CGFloat = R.Size.ContentSpaceMedium
+        let bulletStyle = NSMutableParagraphStyle()
+        bulletStyle.headIndent = bulletIndent
+        bulletStyle.tabStops = [NSTextTab(textAlignment: .natural, location: bulletIndent, options: [:])]
+        bulletStyle.defaultTabInterval = bulletIndent
+        bulletStyle.paragraphSpacing = R.Size.ContentSpaceTiny
+        for change in entry.changes {
+            result.append(NSAttributedString(string: "\n•\t" + change,
+                                             attributes: [.font: R.Font.Body(),
+                                                          .foregroundColor: R.Color.LabelPrimary,
+                                                          .paragraphStyle: bulletStyle]))
+        }
+        return result
+    }
+}
+
+class WhatsNewView: BaseView {
+    private lazy var navigationView: ASNavigationView = {
+        var navigation = ASListPage.Navigation.defaultNavigation(title: "What's New",
+                                                                 titleIcon: .symbol(.sparkles))
+        navigation.enableClose = showClose
+        let view = ASNavigationView(navigation)
+        view.didTapClose = { [weak self] in
+            self?.hide()
+        }
+        return view
+    }()
+
+    private let scrollView: UIScrollView = {
+        let view = UIScrollView()
+        view.backgroundColor = .clear
+        view.alwaysBounceVertical = true
+        view.showsHorizontalScrollIndicator = false
+        return view
+    }()
+
+    private let stackView: UIStackView = {
+        let view = UIStackView()
+        view.axis = .vertical
+        view.spacing = R.Size.ContentSpaceSmall
+        return view
+    }()
+
+    private let showClose: Bool
+
+    required init?(parameters: Any...) {
+        self.showClose = parameters.compactMap({ $0 as? Bool }).first ?? true
+        super.init(frame: .zero)
+
+        let navigationTop: CGFloat = showClose ? R.Size.SheetGrabberTopInset : R.Size.ContentInsetTop(window: hostingWindow)
+        addSubview(navigationView)
+        navigationView.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(navigationTop)
+            make.leading.trailing.equalTo(safeAreaLayoutGuide)
+            make.height.equalTo(R.Size.NavigationHeight)
+        }
+
+        addSubview(scrollView)
+        scrollView.snp.makeConstraints { make in
+            make.top.equalTo(navigationView.snp.bottom)
+            make.leading.trailing.equalTo(safeAreaLayoutGuide)
+            make.bottom.equalToSuperview()
+        }
+
+        //A sheet's bottom is already in the safe area; as a detail page (iPad), leave room for the tab bar.
+        let bottomInset: CGFloat = R.Size.ContentSpaceLarge + R.Size.ContentInsetBottomForSettingPage(showAsDetail: (UIDevice.isPad && !showClose) || UIDevice.isPhoneDuoInnerFullScreen)
+        scrollView.addSubview(stackView)
+        stackView.snp.makeConstraints { make in
+            make.top.equalTo(scrollView.contentLayoutGuide).offset(R.Size.ContentSpaceSmall)
+            make.leading.trailing.equalTo(scrollView.contentLayoutGuide).inset(R.Size.ContentSpaceMedium)
+            make.bottom.equalTo(scrollView.contentLayoutGuide).inset(bottomInset)
+            make.width.equalTo(scrollView.frameLayoutGuide).offset(-2*R.Size.ContentSpaceMedium)
+        }
+
+        for entry in QoLChangelog.entries {
+            let card = UIView()
+            card.backgroundColor = R.Color.BackgroundSecondary
+            card.layerCornerRadius = R.Size.CornerRadiusLarge
+            let label = UILabel()
+            label.numberOfLines = 0
+            label.attributedText = QoLChangelog.text(for: entry)
+            card.addSubview(label)
+            label.snp.makeConstraints { make in
+                make.edges.equalToSuperview().inset(R.Size.ContentSpaceMedium)
+            }
+            stackView.addArrangedSubview(card)
+        }
+    }
+
+    convenience init(showClose: Bool = true) {
+        self.init(parameters: showClose)!
+    }
+
+    @MainActor required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+extension WhatsNewView: ShowableView {
+
+}

@@ -199,6 +199,16 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   over 200 lines a second are counted, not written; at 2 MB the file starts over. Its lock is a
   leaf lock: nothing called under it may log. Tests: `CoreSource/tests/core_stop/run.sh` (the
   `game_log_test.c` part, plus checks that each hook is where it should be).
+- **What's New (app, from the changelog build):** Settings > App > What's New lists this fork's
+  builds and their changes, newest first (`QoLChangelog.entries` in
+  `Business/Settings/Views/WhatsNewView.swift`); the row shows the running build number. 5 s after
+  launch (`GamesViewController.viewDidLoad`; not when opened from a game link or while a game
+  runs, then at a later launch), a toast "Build N · What's New is in Settings > App" shows once per
+  new build (UserDefaults `QoLWhatsNewLastSeenBuild`). N = CFBundleVersion minus 1000 (the release
+  IPA says 1000 + N, SideStore's copy N). **Every build that ships gets an entry:** the first entry
+  has `build: nil` (shown as the running build); before adding a newer one, write the published
+  build number into it. Plain words, a line or two per change (the owner reads it on the phone).
+  Upstream's What's New text (`WhatsNew-*.strings`) stays unused.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -531,16 +541,20 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    text, and the game log. Then the owner repeats the DS 1x to 2x switch and sends the alert's
    text and the log (`game-log.txt`, or `game-log-previous.txt` if the app had to be force-closed
    and opened again); fix the cause they name.
-4. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
+4. **What's New build** (branch `claude/changelog` = `claude/res-fix` + the changelog; the owner
+   approved the design Dec 11: no pop-up, a short note after updates, the list in Settings >
+   App): one feature per build, so build it only with the owner's OK and after build-101 is
+   listed in SideStore. See Gotchas, "What's New".
+5. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
    when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
-5. **120 Hz option** (owner to decide; see Findings, "Frame rate").
-6. Better texture filtering. (Async 3DS shader compilation needs a core rebuild, which isn't
+6. **120 Hz option** (owner to decide; see Findings, "Frame rate").
+7. Better texture filtering. (Async 3DS shader compilation needs a core rebuild, which isn't
    possible: see Findings, "3DS core source".)
-7. Pokémon Omega Ruby compatibility on Azahar.
+8. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
