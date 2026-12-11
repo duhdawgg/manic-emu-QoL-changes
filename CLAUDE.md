@@ -580,8 +580,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    build it Dec 11): DS core rebuilt with `[melonds-gl]`, then the IPA. Owner tests DS 1x to 2x-4x.
 4. **What's New build** (branch `claude/changelog` = `claude/ds-gl-fix` (build-111) + the changelog; the owner
    approved the design Dec 11: no pop-up, a short note after updates, the list in Settings >
-   App): one feature per build, so build it only with the owner's OK and after build-111 is
-   listed in SideStore. See Gotchas, "What's New". Compile-checked Dec 11 (run 103, `publish`
+   App): owner said build it on top of the DS fix, Dec 11 (build-111 was listed in SideStore). See Gotchas, "What's New". Compile-checked Dec 11 (run 103, `publish`
    off, commit 79ec4c12): warnings identical to build-101 (653); against build-101's IPA only the
    app binary, Info.plist (1103) and System.core's zip timestamps changed, plus Assets.car's
    compressed image data (no asset changed: same 2013 renditions, names and sizes; Apple's asset
