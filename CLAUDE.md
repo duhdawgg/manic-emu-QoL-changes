@@ -560,7 +560,11 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 4. **What's New build** (branch `claude/changelog` = `claude/res-fix` + the changelog; the owner
    approved the design Dec 11: no pop-up, a short note after updates, the list in Settings >
    App): one feature per build, so build it only with the owner's OK and after build-101 is
-   listed in SideStore. See Gotchas, "What's New".
+   listed in SideStore. See Gotchas, "What's New". Compile-checked Dec 11 (run 103, `publish`
+   off, commit 79ec4c12): warnings identical to build-101 (653); against build-101's IPA only the
+   app binary, Info.plist (1103) and System.core's zip timestamps changed, plus Assets.car's
+   compressed image data (no asset changed: same 2013 renditions, names and sizes; Apple's asset
+   compiler doesn't always give the same bytes).
 5. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
    "through the app"): the file passes every check the app's parser makes (zip, info.json, all
    6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
