@@ -1,3 +1,19 @@
+> [!NOTE]
+> **Manic EMU QoL** is a stripped-down, performance-focused fork of Manic EMU for 3DS, DS and
+> GBA/GBC/GB only. [QOL.md](QOL.md) says what was changed and why. Everything below this box is
+> upstream's own README.
+>
+> **Built from upstream Manic EMU v2.0.2** (app version 2.0.2, build 5): tag
+> [`v2.0.2`](https://github.com/Manic-EMU/manicemu/tree/v2.0.2), commit
+> [`5840a80`](https://github.com/Manic-EMU/manicemu/commit/5840a80d333753c22038420da5c111a7fa9103a4)
+> of Nov 2, 2026. Its dependencies came from the commits listed in
+> [QOL.md](QOL.md#where-this-code-came-from).
+>
+> **Newer upstream features:**
+> [compare v2.0.2 with upstream's main](https://github.com/Manic-EMU/manicemu/compare/v2.0.2...main).
+> Checked Dec 11, 2026: 2 commits since, both adding Bismuth as a second NES core (nothing for
+> the systems this fork keeps).
+
 <div align="center">
   <img src="docs/assets/branding/manic-emu-logo.svg" alt="Manic EMU" width="720">
   <br>
