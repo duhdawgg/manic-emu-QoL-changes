@@ -9,7 +9,7 @@ layout(std140) uniform uConfig
     bool cursorVisible;
 };
 uniform sampler2D ScreenTex;
-smooth in vec2 fTexcoord;
+in vec2 fTexcoord;
 OUT(0) vec4 oColor;
 void main()
 {

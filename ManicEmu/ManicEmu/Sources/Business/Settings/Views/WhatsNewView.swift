@@ -23,6 +23,9 @@ enum QoLChangelog {
             "What's New is back, with this fork's own changes (this list).",
             "After an update, a short note shows the new build number for a few seconds.",
         ]),
+        Entry(build: 111, date: "Dec 11, 2026", changes: [
+            "DS Resolution 2x to 4x works again (build 101 closed the game with an OpenGL error).",
+        ]),
         Entry(build: 101, date: "Dec 11, 2026", changes: [
             "If a game stops by itself (seen after changing the DS resolution), the app no longer crashes, and a \"Game closed\" message shows the reason.",
             "Game log, to send when something goes wrong: Files > On My iPhone > Manic EMU > Logs.",

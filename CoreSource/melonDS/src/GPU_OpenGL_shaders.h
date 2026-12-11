@@ -29,7 +29,7 @@ const char* kCompositorVS = kShaderHeader R"(
 in vec2 vPosition;
 in vec2 vTexcoord;
 
-smooth out vec2 fTexcoord;
+out vec2 fTexcoord;
 
 void main()
 {
@@ -50,7 +50,7 @@ uniform uint u3DScale;
 uniform usampler2D ScreenTex;
 uniform sampler2D _3DTex;
 
-smooth in vec2 fTexcoord;
+in vec2 fTexcoord;
 
 OUT(0) vec4 oColor;
 
@@ -184,7 +184,7 @@ uniform uint u3DScale;
 uniform usampler2D ScreenTex;
 uniform sampler2D _3DTex;
 
-smooth in vec2 fTexcoord;
+in vec2 fTexcoord;
 
 out vec4 oColor;
 
@@ -454,7 +454,7 @@ uniform uint u3DScale;
 uniform usampler2D ScreenTex;
 uniform sampler2D _3DTex;
 
-smooth in vec2 fTexcoord;
+in vec2 fTexcoord;
 
 out vec4 oColor;
 

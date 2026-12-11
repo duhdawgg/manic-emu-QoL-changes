@@ -251,8 +251,8 @@ in uvec4 vColor;
 in ivec2 vTexcoord;
 in ivec3 vPolygonAttr;
 
-smooth out vec4 fColor;
-smooth out vec2 fTexcoord;
+out vec4 fColor;
+out vec2 fTexcoord;
 flat out ivec3 fPolygonAttr;
 )";
 
@@ -275,8 +275,8 @@ layout(std140) uniform uConfig
     int uFogShift;
 };
 
-smooth in vec4 fColor;
-smooth in vec2 fTexcoord;
+in vec4 fColor;
+in vec2 fTexcoord;
 flat in ivec3 fPolygonAttr;
 
 OUT(0) vec4 oColor;
@@ -597,7 +597,7 @@ void main()
 
 const char* kRenderVS_W = R"(
 
-smooth out float fZ;
+out float fZ;
 
 void main()
 {
@@ -633,7 +633,7 @@ void main()
 
 const char* kRenderFS_WO = R"(
 
-smooth in float fZ;
+in float fZ;
 
 void main()
 {
@@ -659,7 +659,7 @@ void main()
 
 const char* kRenderFS_WE = R"(
 
-smooth in float fZ;
+in float fZ;
 
 void main()
 {
@@ -687,7 +687,7 @@ void main()
 
 const char* kRenderFS_WT = R"(
 
-smooth in float fZ;
+in float fZ;
 
 void main()
 {
@@ -711,7 +711,7 @@ void main()
 
 const char* kRenderFS_WSM = R"(
 
-smooth in float fZ;
+in float fZ;
 
 void main()
 {

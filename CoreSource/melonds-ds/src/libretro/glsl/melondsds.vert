@@ -12,7 +12,7 @@ layout(std140) uniform uConfig
 // (vPosition = 0, vTexcoord = 1); a mismatch silently leaves the driver to choose.
 in vec2 vPosition;
 in vec2 vTexcoord;
-smooth out vec2 fTexcoord;
+out vec2 fTexcoord;
 void main()
 {
     vec4 fpos;

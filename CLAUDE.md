@@ -112,6 +112,10 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   null pointers on iOS). glsm needs `CORE` defined for GLES3 or it breaks other VAOs (black
   screen). `glBindFragDataLocation` is declared in `glsym_private.h` (Apple clang rejects implicit
   declarations; Linux GCC 13 only warns) with a no-op in `glsym_private.cpp`.
+- **melonDS DS shaders on iOS:** no `smooth` qualifier (it's the default anyway). The phone's GLSL ES
+  compiler rejects it (build-101, owner's "Game closed" alert, Dec 11: "CompositorShader: ERROR: 0:12:
+  'smooth' : syntax error", then "Failed to initialize OpenGL renderer!"), while Mesa and glslang
+  accept it, so the Linux tests can't catch this kind of thing. DS 2x-4x was broken by it.
 - **melonDS DS + Manic's custom layout** (the only layout Manic uses): the OpenGL screen pass must
   handle `ScreenLayout::Custom` (it drew nothing before). In OpenGL mode the max output for the
   custom layout is 4096: RetroArch makes its framebuffer a power-of-two square of the max, and the
@@ -472,6 +476,14 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     its BuildMachineOSBuild, and Assets.car only the order of two appearance entries (same size,
     same strings). Warnings identical to build-94 (653; same files and text). The SideStore copy
     (2.0.101) matches the release except the version numbers. ipa-signer was run by hand.
+- DS OpenGL fix, **build-111** (published Dec 11 2026, not tested yet; owner said build it Dec 11;
+  branch `claude/ds-gl-fix`, commit 17fb6292 = build-101 + the `smooth` fix, see Gotchas; the DS
+  core got a Mac on the 6th try, the IPA at once): DS 2x-4x should work again.
+  - IPA checked against build-101, same 471 files. Changed: the DS core (no `smooth` left in its
+    shaders; byte-identical to `Cores/`), the app (only its LC_UUID and build date), Info.plist
+    (build 1111), RealmSwift (as before: UUID and GOT slot) and System.core (zip timestamps only).
+    The SideStore copy (2.0.111) matches the release except the version numbers. ipa-signer was
+    run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -564,9 +576,11 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    they force-close, open the app without starting a game and send Files > On My iPhone > Manic
    EMU > Logs > `game-log.txt` (`game-log-previous.txt` once a game has been started again). Fix
    the cause they name.
-4. **What's New build** (branch `claude/changelog` = `claude/res-fix` + the changelog; the owner
+3b. **Owner tests build-111** (DS OpenGL fix; branch `claude/ds-gl-fix` = build-101 + the `smooth` fix, owner said
+   build it Dec 11): DS core rebuilt with `[melonds-gl]`, then the IPA. Owner tests DS 1x to 2x-4x.
+4. **What's New build** (branch `claude/changelog` = `claude/ds-gl-fix` (build-111) + the changelog; the owner
    approved the design Dec 11: no pop-up, a short note after updates, the list in Settings >
-   App): one feature per build, so build it only with the owner's OK and after build-101 is
+   App): one feature per build, so build it only with the owner's OK and after build-111 is
    listed in SideStore. See Gotchas, "What's New". Compile-checked Dec 11 (run 103, `publish`
    off, commit 79ec4c12): warnings identical to build-101 (653); against build-101's IPA only the
    app binary, Info.plist (1103) and System.core's zip timestamps changed, plus Assets.car's
