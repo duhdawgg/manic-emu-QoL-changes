@@ -112,6 +112,10 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   null pointers on iOS). glsm needs `CORE` defined for GLES3 or it breaks other VAOs (black
   screen). `glBindFragDataLocation` is declared in `glsym_private.h` (Apple clang rejects implicit
   declarations; Linux GCC 13 only warns) with a no-op in `glsym_private.cpp`.
+- **melonDS DS shaders on iOS:** no `smooth` qualifier (it's the default anyway). The phone's GLSL ES
+  compiler rejects it (build-101, owner's "Game closed" alert, Dec 11: "CompositorShader: ERROR: 0:12:
+  'smooth' : syntax error", then "Failed to initialize OpenGL renderer!"), while Mesa and glslang
+  accept it, so the Linux tests can't catch this kind of thing. DS 2x-4x was broken by it.
 - **melonDS DS + Manic's custom layout** (the only layout Manic uses): the OpenGL screen pass must
   handle `ScreenLayout::Custom` (it drew nothing before). In OpenGL mode the max output for the
   custom layout is 4096: RetroArch makes its framebuffer a power-of-two square of the max, and the
