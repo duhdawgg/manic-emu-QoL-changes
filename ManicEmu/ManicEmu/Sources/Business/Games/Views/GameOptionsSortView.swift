@@ -55,6 +55,7 @@ class GameOptionsSortView: BaseView {
             }
             
             if isChangeSort {
+                UserDefaults.standard.set(true, forKey: GameOption.screenShotOnTopSeenKey)
                 if self.optionGroups == GameOption.defaultGroupAndSort {
                     Prefference.defalut.deletePrefference(kind: .gameOptionsSort,
                                                           storeKey: .global())

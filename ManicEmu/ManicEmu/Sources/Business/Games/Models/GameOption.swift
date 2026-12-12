@@ -485,10 +485,21 @@ enum GameOption: Int, CaseIterable {
         .ndsLidToggle
     ]
     
-    /// Default menu order, without the options hidden in this build.
-    static let defaultGroupAndSort: [[Self]] = upstreamGroupAndSort
+    /// Default menu order, without the options hidden in this build, with Screenshot on top.
+    static let defaultGroupAndSort: [[Self]] = screenShotOnTop(upstreamGroupAndSort
         .map { $0.filter { !hiddenInQoLBuild.contains($0) } }
-        .filter { !$0.isEmpty }
+        .filter { !$0.isEmpty })
+    
+    /// Screenshot in a group of its own at the top of the game menu (the owner's ask, Dec 12).
+    static func screenShotOnTop(_ groups: [[Self]]) -> [[Self]] {
+        [[.screenShot]] + groups
+            .map { $0.filter { $0 != .screenShot } }
+            .filter { !$0.isEmpty }
+    }
+    
+    /// Set once a menu order is saved or reset in this build: from then on a saved order is
+    /// used as it is. Orders saved before it get Screenshot moved to the top.
+    static let screenShotOnTopSeenKey = "QoLMenuScreenShotOnTop"
     
     private static let upstreamGroupAndSort: [[Self]] = [
         [
@@ -1520,7 +1531,7 @@ enum GameOption: Int, CaseIterable {
         var groupAndSort = defaultGroupAndSort
         if let prefference = Prefference.defalut.getPrefference(kind: .gameOptionsSort,
                                                                 storeKey: .global())?.gameOptionsSortValue {
-            groupAndSort = prefference
+            groupAndSort = UserDefaults.standard.bool(forKey: screenShotOnTopSeenKey) ? prefference : screenShotOnTop(prefference)
         }
         
         var result = groupAndSort.compactMap { group -> [Self]? in
