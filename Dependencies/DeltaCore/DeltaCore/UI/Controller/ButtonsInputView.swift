@@ -17,6 +17,8 @@ class ButtonsInputView: UIView
     var hapticFeedbackStyle: UIImpactFeedbackGenerator.FeedbackStyle = .soft {
         didSet {
             feedbackGenerator = UIImpactFeedbackGenerator(style: hapticFeedbackStyle)
+            // Wakes the Taptic Engine, so the first press taps at once.
+            feedbackGenerator.prepare()
         }
     }
     
@@ -218,7 +220,10 @@ private extension ButtonsInputView
             {
                 switch UIDevice.current.feedbackSupportLevel
                 {
-                case .feedbackGenerator: self.feedbackGenerator.impactOccurred()
+                case .feedbackGenerator:
+                    self.feedbackGenerator.impactOccurred()
+                    // Keeps it ready for the next press.
+                    self.feedbackGenerator.prepare()
                 case .basic, .unsupported: UIDevice.current.vibrate()
                 }
             }

@@ -61,6 +61,7 @@ class ThumbstickInputView: UIView
     var hapticFeedbackStyle: UIImpactFeedbackGenerator.FeedbackStyle = .soft {
         didSet {
             mediumFeedbackGenerator = UIImpactFeedbackGenerator(style: hapticFeedbackStyle)
+            mediumFeedbackGenerator.prepare()
         }
     }
     
@@ -161,6 +162,7 @@ private extension ThumbstickInputView
             if self.isHapticFeedbackEnabled
             {
                 self.mediumFeedbackGenerator.impactOccurred()
+                self.mediumFeedbackGenerator.prepare()
             }
             
             self.update()
@@ -243,6 +245,7 @@ private extension ThumbstickInputView
             if self.previousDirection != direction && self.isHapticFeedbackEnabled
             {
                 self.mediumFeedbackGenerator.impactOccurred()
+                self.mediumFeedbackGenerator.prepare()
             }
             
             self.previousDirection = direction
@@ -253,6 +256,7 @@ private extension ThumbstickInputView
             {
 //                self.lightFeedbackGenerator.selectionChanged()
                 self.mediumFeedbackGenerator.impactOccurred()
+                self.mediumFeedbackGenerator.prepare()
             }
             
             self.previousDirection = nil
