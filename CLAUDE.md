@@ -627,7 +627,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    (imports while a game is open show no message at all, even on failure: `FilesImporter`
    `silentMode` = `PlayViewController.isGaming`).
 6. **120 Hz build** (branch `claude/120hz` = build-114 + the 120 Hz option; owner said start on it
-   Dec 11; code and Linux tests done Dec 12, see Gotchas): build only with the owner's OK. Owner
+   Dec 11; code and Linux tests done Dec 12, see Gotchas; compile check run 117 passed, no new
+   warnings; owner said build it Dec 12). Owner
    tests with the FPS counter on: option on shows "60 FPS · 120 Hz" in a game (and fast-forward
    shows up to 120), Low Power Mode shows "· 60 Hz", games at normal speed, DS 2x-4x too; option off
    looks as before (no Hz shown). If "· 120 Hz" shows with the option off, iOS raised it unasked
