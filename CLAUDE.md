@@ -653,7 +653,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    iOS raised it unasked (the safety net handled it; note it here).
 7. **3DS texture filter build** (branch `claude/texture-filter` = `claude/120hz` + the filter; owner
    asked Dec 11 after 120 Hz; code and Linux tests done Dec 12, compile check run 118 passed with no
-   new warnings; see Gotchas): build with the owner's OK (its What's New entry is in). Owner tests a
+   new warnings; see Gotchas): owner said build it Dec 12 (its What's New entry is in). Owner tests a
    3DS game at 2x-4x: Off vs ScaleForce/xBRZ. (Async 3DS shader compilation needs a core rebuild,
    which isn't possible: see Findings, "3DS core source".)
 8. ~~Pokémon Omega Ruby compatibility on Azahar~~: dropped (owner, Dec 12).
