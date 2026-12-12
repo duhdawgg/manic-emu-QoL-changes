@@ -588,6 +588,15 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     1128), System.core (zip timestamps only) and RealmSwift (as before). All cores byte-identical to
     `Cores/`. The SideStore copy (2.0.128) matches the release except the version numbers.
     ipa-signer was run by hand.
+- Combined build, **build-141** (published Dec 12 2026, not tested yet; owner: "Merge all of those
+  into one build", Dec 12; branch `claude/backup`, commit 5c4c02fb = build-128 + the fixes, Screenshot
+  on top, haptics warm-up, Resume Games and Back Up Saves; got a Mac at once): see Gotchas,
+  "Combined build", "Core Settings, per game and per system" and "GET_VARIABLE copies".
+  - IPA checked against build-128, same 471 files. Changed: the app (has "Resume Games", "Back Up
+    Saves", `QoLMenuScreenShotOnTop`), Libretro (no new imports), Info.plist (only CFBundleVersion
+    1141), Assets.car (same size and strings), System.core (zip timestamps only) and RealmSwift (as
+    before). All cores byte-identical to `Cores/`. No warnings in the changed Swift files except
+    `SettingsListView.swift`'s old "default will never be executed". ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -698,7 +707,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    3DS game at 2x-4x: Off vs ScaleForce/xBRZ. (Async 3DS shader compilation needs a core rebuild,
    which isn't possible: see Findings, "3DS core source".)
 8. ~~Pokémon Omega Ruby compatibility on Azahar~~: dropped (owner, Dec 12).
-9. **Combined build** (fixes + Screenshot on top + haptics + Resume Games + Back Up Saves, see
+9. **Owner tests build-141**, the combined build (fixes + Screenshot on top + haptics + Resume Games + Back Up Saves, see
    Gotchas, "Combined build"; owner said build them as one, Dec 12; compile check run 139 passed).
    Owner tests: Core Settings per game, the game menu, button taps, closing and reopening a game
    (Continue / Start Fresh), Settings > Library > Back Up Saves.
