@@ -1,5 +1,5 @@
-commit: ced42319f46e87d14b373351e7f4352a5cba0754
-branch: claude/resume
-run: 131
-result: skipped
-published: skipped
+commit: 138574382b395c3ca5cfe2388d71566bf442b69e
+branch: claude/texture-filter
+run: 128
+result: success
+published: success
