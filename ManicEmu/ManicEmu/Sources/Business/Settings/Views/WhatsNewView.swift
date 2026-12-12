@@ -20,6 +20,10 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 12, 2026", changes: [
+            "Core Settings: a game's own settings now add to the ones set for its whole system, instead of replacing all of them.",
+            "Fixed a small memory leak each time a DS or 3DS layout setting changed.",
+        ]),
+        Entry(build: 128, date: "Dec 12, 2026", changes: [
             "3DS Texture Filter (game menu, 3DS games): Off, Bicubic, ScaleForce, xBRZ or MMPX smooths the game's textures at Resolution 2x to 4x. Changes at once; also shown in the game's Core Settings.",
             "xBRZ now works: the 3DS core's own xBRZ choice never did anything before.",
         ]),
