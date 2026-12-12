@@ -87,7 +87,8 @@ enum GameOption: Int, CaseIterable {
          editLink,
          skinButtonBinding,
          bitbop,
-         fpsCounter //QoL build: shows/hides the FPS counter (same switch as Settings > Play > FPS Counter)
+         fpsCounter, //QoL build: shows/hides the FPS counter (same switch as Settings > Play > FPS Counter)
+         azaharTextureFilter //QoL build: 3DS texture filter (Azahar's citra_texture_filter), per game
         
     //When adding a new option, make sure to add it at the end; otherwise, it might affect the existing Prefference configurations
     
@@ -241,6 +242,8 @@ enum GameOption: Int, CaseIterable {
                 .symbolImage(R.image.bitbop_iconSymbols(), colors: [R.Color.Main])
         case .fpsCounter:
                 .symbolImage(R.image.show_iconSymbols())
+        case .azaharTextureFilter:
+                .symbol(.wandAndStars)
         }
     }
     
@@ -402,6 +405,8 @@ enum GameOption: Int, CaseIterable {
             R.string.localizable.listenWithBitBop()
         case .fpsCounter:
             "FPS Counter"
+        case .azaharTextureFilter:
+            "Texture Filter"
         }
     }
     
@@ -431,6 +436,8 @@ enum GameOption: Int, CaseIterable {
             return R.string.localizable.snesvramEnable()
         case .azaharEmulationAccuracy:
             return R.string.localizable.emulationAccuracyDesc()
+        case .azaharTextureFilter:
+            return "Smooths the game's textures as they are enlarged, at Resolution 2x to 4x (no effect at 1x). Some filters cost speed."
         case .deadZone:
             return R.string.localizable.deadZoneDesc()
         case .ndsMicrophone:
@@ -555,6 +562,7 @@ enum GameOption: Int, CaseIterable {
             .orientation,
             .swapScreen,
             .resolution,
+            .azaharTextureFilter,
             .consoleHome,
             .amiibo,
             .hideControls,
@@ -934,6 +942,12 @@ enum GameOption: Int, CaseIterable {
             //One setting for all games (Settings > Play > FPS Counter)
             return .switch((Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off)
             
+        case .azaharTextureFilter:
+            let firstValue = AzaharTextureFilter.currentValue(for: firstGame)
+            if games.allSatisfy({ AzaharTextureFilter.currentValue(for: $0) == firstValue }) {
+                return .chevron(AzaharTextureFilter.title(forValue: firstValue))
+            }
+            
         case .deadZone:
             if let deadZoneValue = Settings.defalut.getExtraDouble(key: ExtraKey.deadZone.rawValue) {
                 return .chevron("\(deadZoneValue.roundedString(scale: 2, minFraction: 2, maxFraction: 2))")
@@ -1232,7 +1246,7 @@ enum GameOption: Int, CaseIterable {
         }
         
         if !game.isAzahar3DS {
-            allOptions.subtract([.azaharEmulationAccuracy])
+            allOptions.subtract([.azaharEmulationAccuracy, .azaharTextureFilter])
         }
         
         if game.gameType != .psp {

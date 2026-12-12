@@ -1721,6 +1721,63 @@ static void core_performance_counter_stop(struct retro_perf_counter *perf)
 }
 
 
+#if defined(HAVE_COCOATOUCH) && defined(HAVE_DYNAMIC)
+#include <dlfcn.h>
+#include <mach-o/loader.h>
+
+/* Manic EMU QoL build: the 3DS texture filter's xBRZ (GameOption.AzaharTextureFilter in the
+ * app). The shipped 3DS core (Cores/azahar.libretro.framework, LC_UUID
+ * C6C274C5-7086-38B8-A496-AD6F0F7A64DF) lists "xBRZ" for citra_texture_filter but only takes
+ * "xBRZ freescale" (its GetTextureFilter, inlined in LibRetro::ParseCoreOptions, compares with
+ * that 14-letter name), so choosing xBRZ gave no filter at all. For that exact binary the value
+ * the core reads is translated; any other core (a fixed one) gets the value as it is.
+ * CoreSource/tests/texture_filter/run.sh checks all of this against the shipped binary. */
+static const uint8_t manic_azahar_xbrz_uuid[16] = {
+   0xC6, 0xC2, 0x74, 0xC5, 0x70, 0x86, 0x38, 0xB8,
+   0xA4, 0x96, 0xAD, 0x6F, 0x0F, 0x7A, 0x64, 0xDF };
+
+/* true when the Mach-O image starting at `image` has this LC_UUID */
+static bool manic_core_image_has_uuid(const void *image, const uint8_t *uuid)
+{
+   const struct mach_header_64 *mh = (const struct mach_header_64 *)image;
+   const uint8_t *cmds;
+   uint32_t i, off = 0;
+
+   if (!mh || mh->magic != MH_MAGIC_64)
+      return false;
+   cmds = (const uint8_t *)(mh + 1);
+   for (i = 0; i < mh->ncmds; i++)
+   {
+      const struct load_command *lc;
+      if (mh->sizeofcmds - off < sizeof(*lc))
+         break;
+      lc = (const struct load_command *)(cmds + off);
+      if (lc->cmdsize < sizeof(*lc) || lc->cmdsize > mh->sizeofcmds - off)
+         break;
+      if (lc->cmd == LC_UUID && lc->cmdsize >= sizeof(struct uuid_command))
+         return !memcmp(((const struct uuid_command *)lc)->uuid, uuid, 16);
+      off += lc->cmdsize;
+   }
+   return false;
+}
+
+/* The value RETRO_ENVIRONMENT_GET_VARIABLE gives the core for `key`. */
+static const char *manic_core_variable_value(runloop_state_t *runloop_st,
+      const char *key, const char *value)
+{
+   Dl_info info;
+   if (     value
+         && string_is_equal(key, "citra_texture_filter")
+         && string_is_equal(value, "xBRZ")
+         && runloop_st->current_core.retro_get_system_info
+         && dladdr((const void *)runloop_st->current_core.retro_get_system_info, &info)
+         && manic_core_image_has_uuid(info.dli_fbase, manic_azahar_xbrz_uuid))
+      return "xBRZ freescale";
+   return value;
+}
+/* end of the 3DS xBRZ fix */
+#endif
+
 bool runloop_environment_cb(unsigned cmd, void *data)
 {
    unsigned p;
@@ -1821,6 +1878,9 @@ bool runloop_environment_cb(unsigned cmd, void *data)
                   var->key, &opt_idx))
                var->value = core_option_manager_get_val(
                      runloop_st->core_options, opt_idx);
+#if defined(HAVE_COCOATOUCH) && defined(HAVE_DYNAMIC)
+            var->value = manic_core_variable_value(runloop_st, var->key, var->value);
+#endif
 
             if (!var->value)
             {

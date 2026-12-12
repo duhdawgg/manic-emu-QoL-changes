@@ -575,3 +575,48 @@ extension GameOption {
         }
     }
 }
+
+extension GameOption {
+    ///QoL build: the 3DS texture filters (Azahar's citra_texture_filter option) that work with the
+    ///shipped core. They smooth the game's textures when the core enlarges them, so only at
+    ///Resolution 2x-4x. Left out: Anime4K (the core says OpenGL only; 3DS runs on Vulkan here).
+    ///xBRZ works through RetroArch: the shipped core lists "xBRZ" but only takes "xBRZ freescale"
+    ///(runloop.c translates it for that core).
+    ///Kept with the game's own Core Settings (the same per-game store as Core Settings, which
+    ///lists this option too), so both always show the same.
+    enum AzaharTextureFilter: String, CaseIterable {
+        case none, Bicubic, ScaleForce, xBRZ, MMPX
+        
+        static let coreOptionKey = "citra_texture_filter"
+        
+        var title: String { self == .none ? R.string.localizable.off() : rawValue }
+        
+        ///What a stored value shows as (a value set in Core Settings that isn't offered here, like
+        ///Anime4K, shows as it is).
+        static func title(forValue value: String) -> String {
+            AzaharTextureFilter(rawValue: value)?.title ?? value
+        }
+        
+        ///The value the game starts with: its own Core Settings, else the 3DS ones (as
+        ///SpecialCoreOption.resolvedCoreConfigs reads them), else the core's default (none).
+        static func currentValue(for game: Game) -> String {
+            Prefference.defalut.getPrefference(kind: .coreOptions,
+                                               storeKey: .coreOptionsKey(gameId: game.id, defaultCore: game.defaultCore),
+                                               bestEfforts: true)?.coreOptionsValue?[coreOptionKey] ?? AzaharTextureFilter.none.rawValue
+        }
+        
+        ///Stores the filter in the game's Core Settings. A game without settings of its own uses
+        ///the 3DS ones until now, so its new settings start from those.
+        static func set(_ filter: AzaharTextureFilter, for game: Game) {
+            let gameKey = Prefference.StoreKey.coreOptionsKey(gameId: game.id, defaultCore: game.defaultCore)
+            var configs = Prefference.defalut.getPrefference(kind: .coreOptions, storeKey: gameKey)?.coreOptionsValue
+                ?? Prefference.defalut.getPrefference(kind: .coreOptions,
+                                                      storeKey: .coreOptionsKey(gameType: game.gameType, defaultCore: game.defaultCore))?.coreOptionsValue
+                ?? [:]
+            configs[coreOptionKey] = filter.rawValue
+            if let json = configs.jsonString() {
+                Prefference.defalut.storePrefference(kind: .coreOptions, storeKey: gameKey, storeValue: json)
+            }
+        }
+    }
+}

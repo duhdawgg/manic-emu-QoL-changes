@@ -244,6 +244,22 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   block extracted and run in a simulated phone: 60/120 Hz, Low Power Mode, iOS at 120 unasked,
   AirPlay, OpenGL, fast-forward, pauses, heavy frames; the Vulkan collector with a stand-in for
   MoltenVK 1.2.8's history; ASan/UBSan, TSan; hook checks). Run it after touching any of it.
+- **3DS texture filter (from the texture filter build, branch `claude/texture-filter`):** game menu
+  and game settings > Texture Filter, Azahar games only (`GameOption.azaharTextureFilter`, the
+  enum's last case): Off, Bicubic, ScaleForce, xBRZ, MMPX (`GameOption.AzaharTextureFilter`). It's
+  Azahar's `citra_texture_filter`, kept in the game's own Core Settings store (Prefference
+  `.coreOptions`, per game; a game without its own starts from the 3DS ones, which it used until
+  then: `bestEfforts` reads the game's store whole or else the system's), so the Core Settings
+  screen shows the same; the boot path (`SpecialCoreOption.resolvedCoreConfigs`) already applies
+  it, and a change applies at once (`updateRunningCoreConfigs`; the core compares the filter every
+  frame in `RasterizerCache::TickFrame` and rebuilds its texture cache). Filters only run when the
+  core enlarges textures (Resolution 2x-4x; `Surface::Upload` at `res_scale != 1`). Left out:
+  Anime4K (the core says OpenGL only). The shipped core lists "xBRZ" but its parser
+  (`LibRetro::ParseCoreOptions`) only takes "xBRZ freescale", so `runloop.c`
+  (`manic_core_variable_value`, in GET_VARIABLE) hands that core "xBRZ freescale" for "xBRZ",
+  only for its exact LC_UUID. Tests: `CoreSource/tests/texture_filter/run.sh` (the UUID, the option
+  values and the parser's compared names read from the shipped binary; the block on its real Mach-O
+  header; the app's values and enum position).
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -632,8 +648,12 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    shows up to 120), Low Power Mode shows "· 60 Hz", games at normal speed, DS 2x-4x too; option off
    looks as before (no Hz shown). If "· 120 Hz" shows with the option off, iOS raised it unasked
    (the safety net handled it; note it here).
-7. Better texture filtering. (Async 3DS shader compilation needs a core rebuild, which isn't
-   possible: see Findings, "3DS core source".)
+7. **3DS texture filter build** (branch `claude/texture-filter` = `claude/120hz` + the filter; owner
+   asked Dec 11 after 120 Hz; code and Linux tests done Dec 12, see Gotchas): build after the 120 Hz
+   build is out, with the owner's OK. Before building, add its What's New entry (write the 120 Hz
+   build's number into that entry first). Owner tests a 3DS game at 2x-4x: Off vs ScaleForce/xBRZ.
+   (Async 3DS shader compilation needs a core rebuild, which isn't possible: see Findings, "3DS core
+   source".)
 8. Pokémon Omega Ruby compatibility on Azahar.
 
 ## Working style the owner asked for

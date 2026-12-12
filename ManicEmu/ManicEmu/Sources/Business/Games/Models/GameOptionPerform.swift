@@ -419,6 +419,9 @@ extension GameOption {
         case .azaharEmulationAccuracy:
             performStringAction(with: games, in: scene, accessoryChange: accessoryChange)
             
+        case .azaharTextureFilter:
+            performStringAction(with: games, in: scene, accessoryChange: accessoryChange)
+            
         case .pspJitType:
             break
             
@@ -1234,6 +1237,9 @@ extension GameOption {
         if self == .azaharEmulationAccuracy {
             options = ["HLE", "LLE"]
             detail = R.string.localizable.emulationAccuracyDesc()
+        } else if self == .azaharTextureFilter {
+            options = GameOption.AzaharTextureFilter.allCases.map({ $0.title })
+            detail = self.detail
         } else if self == .pspRenderer {
             options = ["Automatic", "OpenGL", "Vulkan"]
         } else if self == .ps1ControllerMode {
@@ -1354,6 +1360,18 @@ extension GameOption {
                     games.forEach({
                         $0.updateExtra(key: ExtraKey.emulationAccuracy.rawValue, value: index)
                     })
+                } else if self == .azaharTextureFilter {
+                    //Kept with each game's Core Settings; the running game changes at once (the
+                    //core rebuilds its texture cache when the filter changes)
+                    let filter = GameOption.AzaharTextureFilter.allCases[index]
+                    games.forEach({
+                        GameOption.AzaharTextureFilter.set(filter, for: $0)
+                    })
+                    if PlayViewController.isGaming {
+                        LibretroCore.sharedInstance().updateRunningCoreConfigs([
+                            GameOption.AzaharTextureFilter.coreOptionKey: filter.rawValue
+                        ], flush: false)
+                    }
                 } else if self == .pspRenderer {
                     games.forEach({
                         $0.updateExtra(key: ExtraKey.pspRenderer.rawValue, value: index)
