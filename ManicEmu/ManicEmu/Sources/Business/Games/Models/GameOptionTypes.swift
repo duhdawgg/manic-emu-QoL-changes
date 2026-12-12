@@ -597,22 +597,16 @@ extension GameOption {
             AzaharTextureFilter(rawValue: value)?.title ?? value
         }
         
-        ///The value the game starts with: its own Core Settings, else the 3DS ones (as
+        ///The value the game starts with: its Core Settings (its own over the 3DS ones, as
         ///SpecialCoreOption.resolvedCoreConfigs reads them), else the core's default (none).
         static func currentValue(for game: Game) -> String {
-            Prefference.defalut.getPrefference(kind: .coreOptions,
-                                               storeKey: .coreOptionsKey(gameId: game.id, defaultCore: game.defaultCore),
-                                               bestEfforts: true)?.coreOptionsValue?[coreOptionKey] ?? AzaharTextureFilter.none.rawValue
+            SpecialCoreOption.storedCoreConfigs(game: game)[coreOptionKey] ?? AzaharTextureFilter.none.rawValue
         }
         
-        ///Stores the filter in the game's Core Settings. A game without settings of its own uses
-        ///the 3DS ones until now, so its new settings start from those.
+        ///Stores the filter in the game's own Core Settings (its other 3DS settings still apply).
         static func set(_ filter: AzaharTextureFilter, for game: Game) {
             let gameKey = Prefference.StoreKey.coreOptionsKey(gameId: game.id, defaultCore: game.defaultCore)
-            var configs = Prefference.defalut.getPrefference(kind: .coreOptions, storeKey: gameKey)?.coreOptionsValue
-                ?? Prefference.defalut.getPrefference(kind: .coreOptions,
-                                                      storeKey: .coreOptionsKey(gameType: game.gameType, defaultCore: game.defaultCore))?.coreOptionsValue
-                ?? [:]
+            var configs = Prefference.defalut.getPrefference(kind: .coreOptions, storeKey: gameKey)?.coreOptionsValue ?? [:]
             configs[coreOptionKey] = filter.rawValue
             if let json = configs.jsonString() {
                 Prefference.defalut.storePrefference(kind: .coreOptions, storeKey: gameKey, storeValue: json)

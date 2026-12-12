@@ -248,9 +248,8 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   and game settings > Texture Filter, Azahar games only (`GameOption.azaharTextureFilter`, the
   enum's last case): Off, Bicubic, ScaleForce, xBRZ, MMPX (`GameOption.AzaharTextureFilter`). It's
   Azahar's `citra_texture_filter`, kept in the game's own Core Settings store (Prefference
-  `.coreOptions`, per game; a game without its own starts from the 3DS ones, which it used until
-  then: `bestEfforts` reads the game's store whole or else the system's), so the Core Settings
-  screen shows the same; the boot path (`SpecialCoreOption.resolvedCoreConfigs`) already applies
+  `.coreOptions`, per game; read merged with the 3DS-wide store, `SpecialCoreOption.storedCoreConfigs`),
+  so the Core Settings screen shows the same; the boot path (`SpecialCoreOption.resolvedCoreConfigs`) already applies
   it, and a change applies at once (`updateRunningCoreConfigs`; the core compares the filter every
   frame in `RasterizerCache::TickFrame` and rebuilds its texture cache). Filters only run when the
   core enlarges textures (Resolution 2x-4x; `Surface::Upload` at `res_scale != 1`). Left out:
@@ -260,6 +259,17 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   only for its exact LC_UUID. Tests: `CoreSource/tests/texture_filter/run.sh` (the UUID, the option
   values and the parser's compared names read from the shipped binary; the block on its real Mach-O
   header; the app's values and enum position).
+- **Core Settings, per game and per system (fixes branch `claude/fixes`):** a game's Core Settings
+  are the system's (all games of its type, `.coreOptionsKey(gameType:)`) with the game's own on
+  top (`SpecialCoreOption.storedCoreConfigs`, used at game start by `resolvedCoreConfigs`), as the
+  Core Settings screen shows them. Upstream read them with `getPrefference(..., bestEfforts: true)`,
+  which returns the game's store whole if it exists, so one setting of a game's own dropped all
+  the system's for that game.
+- **GET_VARIABLE copies (fixes branch):** the values the app hands cores through GET_VARIABLE
+  (DS/3DS layouts, WFC DNS, PSP server) were `strdup`'d at every request and never freed (a few
+  dozen bytes per settings change). `runloop.c` `manic_variable_copy` keeps one copy per key,
+  freed when the key is asked again (cores copy the value at once: melonDS DS `ParseConfig`,
+  Azahar `FetchVariable`). Test: `CoreSource/tests/variables/run.sh` (ASan/LeakSanitizer).
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -650,6 +660,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    (Async 3DS shader compilation needs a core rebuild, which isn't possible: see Findings, "3DS core
    source".)
 8. ~~Pokémon Omega Ruby compatibility on Azahar~~: dropped (owner, Dec 12).
+9. **Fixes build** (branch `claude/fixes` = `claude/texture-filter` + two fixes the owner OK'd Dec
+   12, see Gotchas: Core Settings per game/system, GET_VARIABLE copies): build after the texture
+   filter build, with the owner's OK, plus its What's New entry.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

@@ -1778,6 +1778,19 @@ static const char *manic_core_variable_value(runloop_state_t *runloop_st,
 /* end of the 3DS xBRZ fix */
 #endif
 
+/* Manic EMU QoL build: the values the app hands cores through GET_VARIABLE (its layouts, WFC DNS,
+ * PSP server; see below) were strdup'd at every request and never freed. Cores copy a variable's
+ * value at once (melonDS DS's ParseConfig, Azahar's LibRetro::FetchVariable), so the copy for a
+ * key only has to live until that key is asked for again: the previous one is freed then. */
+static char *manic_variable_copies[6];
+
+static const char *manic_variable_copy(char **slot, const char *value)
+{
+   free(*slot);
+   *slot = strdup(value);
+   return *slot;
+}
+
 bool runloop_environment_cb(unsigned cmd, void *data)
 {
    unsigned p;
@@ -1845,32 +1858,32 @@ bool runloop_environment_cb(unsigned cmd, void *data)
             
             //通过option的方式传递布局信息局限性太大了，只能这样破坏性的进行传递
             if (g_melonds_custom_layout && string_is_equal(var->key, "melonds_custom_layout_config")) {
-               var->value = strdup(g_melonds_custom_layout);
+               var->value = manic_variable_copy(&manic_variable_copies[0], g_melonds_custom_layout);
                break;
             }
             
             if (g_melonds_wfc_dns && string_is_equal(var->key, "melonds_firmware_wfc_dns")) {
-               var->value = strdup(g_melonds_wfc_dns);
+               var->value = manic_variable_copy(&manic_variable_copies[1], g_melonds_wfc_dns);
                break;
             }
             
             if (g_azahar_custom_layout && string_is_equal(var->key, "citra_custom_layout_config")) {
-               var->value = strdup(g_azahar_custom_layout);
+               var->value = manic_variable_copy(&manic_variable_copies[2], g_azahar_custom_layout);
                break;
             }
             
             if (g_desmume_custom_layout && string_is_equal(var->key, "desmume_custom_layout_config")) {
-               var->value = strdup(g_desmume_custom_layout);
+               var->value = manic_variable_copy(&manic_variable_copies[3], g_desmume_custom_layout);
                break;
             }
             
             if (g_psp_custom_server_address && string_is_equal(var->key, "ppsspp_change_pro_ad_hoc_server_address")) {
-               var->value = strdup(g_psp_custom_server_address);
+               var->value = manic_variable_copy(&manic_variable_copies[4], g_psp_custom_server_address);
                break;
             }
             
             if (g_psp_custom_server_port && string_is_equal(var->key, "ppsspp_port_offset")) {
-               var->value = strdup(g_psp_custom_server_port);
+               var->value = manic_variable_copy(&manic_variable_copies[5], g_psp_custom_server_port);
                break;
             }
 

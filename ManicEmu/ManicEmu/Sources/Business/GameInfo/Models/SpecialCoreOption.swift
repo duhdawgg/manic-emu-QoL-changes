@@ -580,17 +580,26 @@ enum SpecialCoreOption: String {
             ($0.key.rawValue, $0.value)
         })
         resolvedCoreConfigs = bestSetupCoreConfigs + resolvedCoreConfigs
-        if !safeMode,
-           let storeCoreConfigs = Prefference.defalut.getPrefference(kind: .coreOptions,
-                                                                     storeKey: .coreOptionsKey(gameId: game.id, defaultCore: game.defaultCore),
-                                                                     bestEfforts: true)?.coreOptionsValue {
-            resolvedCoreConfigs += storeCoreConfigs
+        if !safeMode {
+            resolvedCoreConfigs += storedCoreConfigs(game: game)
         }
         // SoftGPU stays available; only its rasterizer JIT needs executable memory.
         if game.gameType == .psp, !LibretroCore.jitAvailable() || !game.jit {
             resolvedCoreConfigs[Self.ppsspp_software_rendering_jit.rawValue] = "disabled"
         }
         return resolvedCoreConfigs
+    }
+    
+    ///QoL build: the user's Core Settings for this game: the system's (all games of its type)
+    ///with the game's own on top, as the Core Settings screen shows them. (Before, a game with
+    ///any setting of its own started without the system's: getPrefference's bestEfforts reads
+    ///the game's store whole, or else the system's.)
+    static func storedCoreConfigs(game: Game) -> [String: String] {
+        let systemConfigs = Prefference.defalut.getPrefference(kind: .coreOptions,
+                                                               storeKey: .coreOptionsKey(gameType: game.gameType, defaultCore: game.defaultCore))?.coreOptionsValue ?? [:]
+        let gameConfigs = Prefference.defalut.getPrefference(kind: .coreOptions,
+                                                             storeKey: .coreOptionsKey(gameId: game.id, defaultCore: game.defaultCore))?.coreOptionsValue ?? [:]
+        return systemConfigs.merging(gameConfigs, uniquingKeysWith: { _, own in own })
     }
     
     static func ppssppServerAddressConfig(index: String) -> Self? {
