@@ -20,6 +20,10 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 12, 2026", changes: [
+            "3DS Texture Filter (game menu, 3DS games): Off, Bicubic, ScaleForce, xBRZ or MMPX smooths the game's textures at Resolution 2x to 4x. Changes at once; also shown in the game's Core Settings.",
+            "xBRZ now works: the 3DS core's own xBRZ choice never did anything before.",
+        ]),
+        Entry(build: 122, date: "Dec 12, 2026", changes: [
             "120 Hz option (Settings > Play > 120 Hz, on ProMotion iPhones): the game screen can refresh at 120 Hz for smoother fast-forward and a little less input lag. Games keep their normal speed; each frame is shown twice.",
             "If iOS can't give 120 Hz (Low Power Mode, a hot phone), it goes back to 60 Hz by itself. With the FPS counter on, it shows the screen's rate (\"60 FPS · 120 Hz\").",
         ]),
