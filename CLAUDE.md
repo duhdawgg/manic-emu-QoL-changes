@@ -553,7 +553,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   - IPA checked against build-122, same 471 files. Changed: the app (has "Texture Filter" and the
     filter names), Libretro (no new imports; has "xBRZ freescale"), Info.plist (only CFBundleVersion
     1128), System.core (zip timestamps only) and RealmSwift (as before). All cores byte-identical to
-    `Cores/`. ipa-signer was run by hand.
+    `Cores/`. The SideStore copy (2.0.128) matches the release except the version numbers.
+    ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
