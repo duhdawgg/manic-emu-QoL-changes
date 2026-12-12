@@ -44,7 +44,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- Last good build: **build-73** (commit edc57a8c, from branch `claude/fsr`, merged into main by
+- **main = build-141's branch** (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
+  it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
+  main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
+  log) and the superseded `claude/fsr-on-hold`, `claude/game-fps` and `claude/modest-galileo-eeyepu`
+  (their work is on main through `claude/fsr` and `claude/game-rate`; the rest is old notes).
+- Last good (tested) build: **build-73** (commit edc57a8c, from branch `claude/fsr`, merged into main by
   fast-forward on Dec 8 2026) = build-64 + the FSR look (see "FSR 1 look" under Done). Tested on
   the owner's iPhone 17 Pro: works (smoothing visible in zoomed screenshots; no difference seen at
   normal size on the phone). The IPA check against build-64 is under Done.
