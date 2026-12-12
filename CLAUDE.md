@@ -649,7 +649,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    build's number into that entry first). Owner tests a 3DS game at 2x-4x: Off vs ScaleForce/xBRZ.
    (Async 3DS shader compilation needs a core rebuild, which isn't possible: see Findings, "3DS core
    source".)
-8. Pokémon Omega Ruby compatibility on Azahar.
+8. ~~Pokémon Omega Ruby compatibility on Azahar~~: dropped (owner, Dec 12).
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
