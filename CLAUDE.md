@@ -270,6 +270,29 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   dozen bytes per settings change). `runloop.c` `manic_variable_copy` keeps one copy per key,
   freed when the key is asked again (cores copy the value at once: melonDS DS `ParseConfig`,
   Azahar `FetchVariable`). Test: `CoreSource/tests/variables/run.sh` (ASan/LeakSanitizer).
+- **Combined build (owner, Dec 12: "Merge all of those into one build"; branch `claude/backup` =
+  `claude/fixes` + `claude/menu-screenshot` + `claude/haptics` + `claude/resume` + backup, each
+  branch on the one before):**
+  - Screenshot on top of the game menu: `GameOption.defaultGroupAndSort` puts `.screenShot` in its
+    own first group (`screenShotOnTop`). A menu order saved before is shown with it moved to the top
+    until an order is saved or reset in this build (UserDefaults `QoLMenuScreenShotOnTop`, set by
+    `GameOptionsSortView`); from then on the saved order is used as it is.
+  - Haptics: DeltaCore's `ButtonsInputView` and `ThumbstickInputView` call `prepare()` when the
+    style is set and after each tap (the first tap no longer waits for the Taptic Engine). Owner
+    turned down a strength setting and a release tap.
+  - Resume Games (`ExtraKey.resumeGames`, on by default, Settings > Play): `PlayViewController.quit`
+    saves an auto save state first (`saveResumeStateIfNeeded`, libretro games, not in hardcore or
+    safe mode; at most 4 s, then it closes anyway; `isSavingResumeState` ignores a second quit),
+    then `closeGame` (upstream's quit). `startGame` asks Continue / Start Fresh when the game's
+    newest auto save state is from its current core (`resumeState(for:)`), then starts with that
+    state through the normal `loadSaveState` path. Auto save states are capped at
+    `R.Numbers.AutoSaveGameCount` as before.
+  - Back Up Saves (Settings > Library): `ShareManager.backupSavesAndStates` copies each game's save
+    (`gameSaveUrl`; 3DS: its save folder) and save states (+ thumbnails) into
+    `Saves/<system>/<game>` and `States/<system>/<game>` under ShareWorkSpace/Backup, zips it
+    (ZIPFoundation) and opens the share sheet. Export only; nothing restores from it.
+  - Already in upstream Manic (nothing built): per-game haptic styles, library search, "last
+    played" sort.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -675,7 +698,11 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    3DS game at 2x-4x: Off vs ScaleForce/xBRZ. (Async 3DS shader compilation needs a core rebuild,
    which isn't possible: see Findings, "3DS core source".)
 8. ~~Pokémon Omega Ruby compatibility on Azahar~~: dropped (owner, Dec 12).
-9. **Fixes build** (branch `claude/fixes` = `claude/texture-filter` + two fixes the owner OK'd Dec
+9. **Combined build** (fixes + Screenshot on top + haptics + Resume Games + Back Up Saves, see
+   Gotchas, "Combined build"; owner said build them as one, Dec 12; compile check run 139 passed).
+   Owner tests: Core Settings per game, the game menu, button taps, closing and reopening a game
+   (Continue / Start Fresh), Settings > Library > Back Up Saves.
+   Earlier plan: **Fixes build** (branch `claude/fixes` = `claude/texture-filter` + two fixes the owner OK'd Dec
    12, see Gotchas: Core Settings per game/system, GET_VARIABLE copies): build after the texture
    filter build, with the owner's OK, plus its What's New entry.
 

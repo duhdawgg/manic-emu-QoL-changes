@@ -22,6 +22,10 @@ enum QoLChangelog {
         Entry(build: nil, date: "Dec 12, 2026", changes: [
             "Core Settings: a game's own settings now add to the ones set for its whole system, instead of replacing all of them.",
             "Fixed a small memory leak each time a DS or 3DS layout setting changed.",
+            "Screenshot is now at the top of the game menu.",
+            "Button haptics tap at once: the vibration is warmed up, so the first press doesn't lag.",
+            "Resume Games (Settings > Play, on by default): closing a game saves its spot, and opening it again asks whether to continue from there or start fresh.",
+            "Back Up Saves (Settings > Library): every game's save and save states in one zip, to keep in Files.",
         ]),
         Entry(build: 128, date: "Dec 12, 2026", changes: [
             "3DS Texture Filter (game menu, 3DS games): Off, Bicubic, ScaleForce, xBRZ or MMPX smooths the game's textures at Resolution 2x to 4x. Changes at once; also shown in the game's Core Settings.",
