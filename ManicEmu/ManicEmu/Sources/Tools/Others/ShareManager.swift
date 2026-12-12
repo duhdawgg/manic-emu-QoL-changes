@@ -10,6 +10,7 @@
 import UIKit
 import LinkPresentation
 import ZIPFoundation
+import RealmSwift
 import UniformTypeIdentifiers
 
 enum ShareFileType {
