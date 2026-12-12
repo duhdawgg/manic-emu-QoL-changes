@@ -547,6 +547,13 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     byte-identical to `Cores/`. Compiler warnings identical to build-114. The SideStore copy
     (2.0.122) matches the release except the version numbers and keeps the 120 Hz key.
     ipa-signer was run by hand.
+- 3DS texture filter, **build-128** (published Dec 12 2026, not tested yet; owner said build it Dec 12;
+  branch `claude/texture-filter`, commit 13857438 = build-122 + the filter; got a Mac at once): see
+  Gotchas, "3DS texture filter".
+  - IPA checked against build-122, same 471 files. Changed: the app (has "Texture Filter" and the
+    filter names), Libretro (no new imports; has "xBRZ freescale"), Info.plist (only CFBundleVersion
+    1128), System.core (zip timestamps only) and RealmSwift (as before). All cores byte-identical to
+    `Cores/`. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -651,7 +658,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    120 Hz" in a game (fast-forward shows up to 120), Low Power Mode "· 60 Hz", games at normal speed,
    DS 2x-4x too; option off looks as before (no Hz shown). If "· 120 Hz" shows with the option off,
    iOS raised it unasked (the safety net handled it; note it here).
-7. **3DS texture filter build** (branch `claude/texture-filter` = `claude/120hz` + the filter; owner
+7. **Owner tests build-128** (3DS texture filter; branch `claude/texture-filter` = `claude/120hz` + the filter; owner
    asked Dec 11 after 120 Hz; code and Linux tests done Dec 12, compile check run 118 passed with no
    new warnings; see Gotchas): owner said build it Dec 12 (its What's New entry is in). Owner tests a
    3DS game at 2x-4x: Off vs ScaleForce/xBRZ. (Async 3DS shader compilation needs a core rebuild,
