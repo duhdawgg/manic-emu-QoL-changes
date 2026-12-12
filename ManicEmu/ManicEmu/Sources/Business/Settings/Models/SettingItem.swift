@@ -37,7 +37,8 @@ struct SettingItem {
              fpsCounter,
              highRefreshRate,
              whatsNew,
-             resumeGames
+             resumeGames,
+             backupSaves
     }
     
     var type: ItemType
@@ -146,7 +147,7 @@ struct SettingItem {
             [R.Color.Pink]
         case .airPlay, .coverScraping:
             [R.Color.Indigo]
-        case .quickGame, .iCloud, .clearCache:
+        case .quickGame, .iCloud, .clearCache, .backupSaves:
             [R.Color.Yellow]
         case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate:
             [R.Color.Cyan]
@@ -215,6 +216,8 @@ struct SettingItem {
             ASIcon.symbol(.sparkles, colors: iconColors)
         case .resumeGames:
             ASIcon.symbol(.playFill, colors: iconColors)
+        case .backupSaves:
+            ASIcon.symbol(.archiveboxFill, colors: iconColors)
         }
     }
     
@@ -276,6 +279,8 @@ struct SettingItem {
             "What's New"
         case .resumeGames:
             "Resume Games"
+        case .backupSaves:
+            "Back Up Saves"
         }
     }
     
@@ -322,6 +327,8 @@ struct SettingItem {
             return R.string.localizable.resetTipsDesc()
         } else if type == .fpsCounter {
             return "Shows how many frames per second the game runs at, in the top corner while playing."
+        } else if type == .backupSaves {
+            return "Puts every game's save file and save states into one zip, to keep in Files or elsewhere."
         } else if type == .resumeGames {
             return "When you close a game, its spot is saved. The next time you open it, you can continue from there or start fresh."
         } else if type == .highRefreshRate {

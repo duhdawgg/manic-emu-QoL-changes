@@ -88,7 +88,8 @@ class SettingsListView: BaseView {
                                   .init(type: .retro)]
             case .library:
 #if SIDE_LOAD
-                datas[section] = [.init(type: .coverScraping),
+                datas[section] = [.init(type: .backupSaves),
+                                  .init(type: .coverScraping),
                                   .init(type: .clearCache)]
 #else
                 datas[section] = [.init(type: .iCloud),
@@ -308,6 +309,9 @@ class SettingsListView: BaseView {
                             if let settingsUrl = URL(string: UIApplication.openSettingsURLString) {
                                 UIApplication.shared.open(settingsUrl)
                             }
+                            
+                        case .backupSaves:
+                            ShareManager.backupSavesAndStates(in: hostingWindowScene)
                             
                         case .whatsNew:
                             if isWindowHasEnoughSpaceforIpadMultiColumnLayout {
