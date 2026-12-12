@@ -36,7 +36,8 @@ struct SettingItem {
              resetTips,
              fpsCounter,
              highRefreshRate,
-             whatsNew
+             whatsNew,
+             resumeGames
     }
     
     var type: ItemType
@@ -97,6 +98,8 @@ struct SettingItem {
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off))
         case .highRefreshRate:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) ? .on : .off))
+        case .resumeGames:
+            return .switch(.init(state: PlayViewController.resumeGamesEnabled ? .on : .off))
         default:
             return nil
         }
@@ -113,6 +116,7 @@ struct SettingItem {
                 .skinSound,
                 .fpsCounter,
                 .highRefreshRate,
+                .resumeGames,
                 .appearance:
             return nil
             
@@ -136,7 +140,7 @@ struct SettingItem {
             [R.Color.Purple]
         case .theme, .onlinePlay, .whatsNew:
             [R.Color.Orange]
-        case .autoSaveState, .rumble, .resetTips:
+        case .autoSaveState, .rumble, .resetTips, .resumeGames:
             [R.Color.Green]
         case .skin, .skinSound, .about:
             [R.Color.Pink]
@@ -209,6 +213,8 @@ struct SettingItem {
             ASIcon.symbol(.speedometer, colors: iconColors)
         case .whatsNew:
             ASIcon.symbol(.sparkles, colors: iconColors)
+        case .resumeGames:
+            ASIcon.symbol(.playFill, colors: iconColors)
         }
     }
     
@@ -268,6 +274,8 @@ struct SettingItem {
             "120 Hz"
         case .whatsNew:
             "What's New"
+        case .resumeGames:
+            "Resume Games"
         }
     }
     
@@ -314,6 +322,8 @@ struct SettingItem {
             return R.string.localizable.resetTipsDesc()
         } else if type == .fpsCounter {
             return "Shows how many frames per second the game runs at, in the top corner while playing."
+        } else if type == .resumeGames {
+            return "When you close a game, its spot is saved. The next time you open it, you can continue from there or start fresh."
         } else if type == .highRefreshRate {
             return "Lets the game screen refresh at 120 Hz: smoother fast-forward and a little less input lag. Games keep their normal speed. Uses more battery; Low Power Mode keeps it at 60."
         }

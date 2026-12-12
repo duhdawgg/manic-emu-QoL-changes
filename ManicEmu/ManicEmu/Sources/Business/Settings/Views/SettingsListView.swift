@@ -62,6 +62,7 @@ class SettingsListView: BaseView {
                 datas[section] = []
             case .play:
                 datas[section] = [.init(type: .quickGame),
+                                  .init(type: .resumeGames),
                                   .init(type: .autoSaveState),
                                   .init(type: .fpsCounter)]
                 //120 Hz: only on screens that can (ProMotion)
@@ -420,6 +421,10 @@ class SettingsListView: BaseView {
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.fpsCounter.rawValue, value: value)
                             NotificationCenter.default.post(name: R.NotificationName.FPSCounterChange, object: self)
+                            
+                        case .resumeGames:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.resumeGames.rawValue, value: value)
                             
                         case .highRefreshRate:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)

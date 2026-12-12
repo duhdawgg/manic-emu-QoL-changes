@@ -120,6 +120,8 @@ class PlayViewController: GameViewController {
     private var settingsUpdateToken: Any? = nil
     
     private var lastSaveDate: Date? = nil
+    /// Resume Games: the game's spot is being saved before it closes.
+    private var isSavingResumeState = false
     private var lastLoadDate: Date? = nil
     
     private var isFullScreen = false
@@ -209,7 +211,7 @@ class PlayViewController: GameViewController {
                     PlatformSelectionView.show(games: [game])
                     return
                 }
-                func launchGameByDismissOtherVC() {
+                func launchGame(saveState: GameSaveState?) {
                     holdTabletopPause = true
                     if #available(iOS 27.1, *) {
                         DuoTabletopKit.pauseTabletopForPlay()
@@ -242,6 +244,26 @@ class PlayViewController: GameViewController {
                         }
                     } else {
                         topApplicationViewController()?.present(PlayViewController(game: game, saveState: saveState), animated: true)
+                    }
+                }
+                func launchGameByDismissOtherVC() {
+                    //Resume Games: offer the spot saved when the game last closed
+                    if saveState == nil, let resumeState = resumeState(for: game) {
+                        let formatter = DateFormatter()
+                        formatter.dateStyle = .medium
+                        formatter.timeStyle = .short
+                        UIView.makeAlert(title: "Continue?",
+                                         detail: "Continue from where you left off (\(formatter.string(from: resumeState.date))), or start fresh.",
+                                         cancelTitle: "Start Fresh",
+                                         confirmTitle: "Continue",
+                                         enableForceHide: false,
+                                         cancelAction: {
+                            launchGame(saveState: nil)
+                        }, confirmAction: {
+                            launchGame(saveState: resumeState)
+                        })
+                    } else {
+                        launchGame(saveState: saveState)
                     }
                 }
                 if game.gameType == ._3ds, !UIDevice.current.hasA11ProcessorOrBetter, !UserDefaults.standard.bool(forKey: R.DefaultKey.HasShow3DSNotSupportAlert) {
@@ -1091,8 +1113,8 @@ extension PlayViewController {
         }
     }
     
-    private func saveState(type: GameSaveStateType) {
-        guard manicGame.supportSaveState else { return }
+    private func saveState(type: GameSaveStateType, completion: (() -> Void)? = nil) {
+        guard manicGame.supportSaveState else { completion?(); return }
         let now = Date.now
         if type == .manualSaveState,
            let lastSaveDate = lastSaveDate,
@@ -1157,20 +1179,22 @@ extension PlayViewController {
             
         } else if manicGame.isLibretroType {
             LibretroCore.sharedInstance().snapshot { [weak self] snapshot in
-                guard let self else { return }
+                guard let self else { completion?(); return }
                 var image = snapshot
                 if (self.manicGame.gameType == .ds || self.manicGame.isAzahar3DS), let i = image {
                     image = self.snapShotForDualScreen(topOnly: true, source: i)?.first
                 }
-                LibretroCore.sharedInstance().saveState { [weak self] statePath in
-                    guard let self else { return }
+                let saving = LibretroCore.sharedInstance().saveState { [weak self] statePath in
+                    guard let self else { completion?(); return }
                     if let statePath {
                         persistentSaveState(stateName: self.manicGame.fileName,
                                             image: image,
                                             statePath: statePath,
                                             stateData: nil)
                     }
+                    completion?()
                 }
+                if !saving { completion?() }
             }
             
         } else if manicGame.isJGenesisCore {
@@ -2591,6 +2615,23 @@ extension PlayViewController {
         updateFPSCounter()
     }
     
+    /// Settings > Play > Resume Games (on by default).
+    static var resumeGamesEnabled: Bool {
+        Settings.defalut.getExtraBool(key: ExtraKey.resumeGames.rawValue) ?? true
+    }
+    
+    /// The newest auto save state of the game, if Resume Games may offer it: libretro games
+    /// (every core this build ships), not in RetroAchievements hardcore mode, saved by the
+    /// game's current core.
+    private static func resumeState(for game: Game) -> GameSaveState? {
+        guard resumeGamesEnabled, game.isLibretroType, game.supportSaveState, !game.safeMode else { return nil }
+        if game.enableAchievements && game.enableHarcore { return nil }
+        return game.gameSaveStates
+            .where({ $0.type == .autoSaveState && !$0.isDeleted })
+            .sorted(by: \GameSaveState.date, ascending: false)
+            .first(where: { ($0.getExtraInt(key: ExtraKey.saveStateCore.rawValue) ?? game.defaultCore) == game.defaultCore })
+    }
+    
     ///Settings > Play > 120 Hz (offered on ProMotion screens only).
     private static var highRefreshRateEnabled: Bool {
         UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false)
@@ -3561,7 +3602,36 @@ extension PlayViewController {
         airPlayViewController.setDrawingScale(drawingScale)
     }
     
+    /// Resume Games: save the game's spot (an auto save state) before it closes. Waits at most
+    /// 4 s, then closes anyway.
+    private func saveResumeStateIfNeeded(then finish: @escaping () -> Void) {
+        guard Self.resumeGamesEnabled, manicGame.isLibretroType, manicGame.supportSaveState,
+              !manicGame.safeMode, !isHardcoreMode else {
+            finish()
+            return
+        }
+        isSavingResumeState = true
+        var finished = false
+        let done = { [weak self] in
+            guard !finished else { return }
+            finished = true
+            self?.isSavingResumeState = false
+            finish()
+        }
+        saveState(type: .autoSaveState, completion: { DispatchQueue.main.async { done() } })
+        DispatchQueue.main.asyncAfter(delay: 4) { done() }
+    }
+    
     private func quit() {
+        guard !isSavingResumeState else { return }
+        if manicGame.isLibretroType, Self.resumeGamesEnabled {
+            saveResumeStateIfNeeded { [weak self] in self?.closeGame() }
+        } else {
+            closeGame()
+        }
+    }
+    
+    private func closeGame() {
         if manicGame.isCitra3DS {
             citraCore?.stop()
             DispatchQueue.main.asyncAfter(delay: 0.5) {

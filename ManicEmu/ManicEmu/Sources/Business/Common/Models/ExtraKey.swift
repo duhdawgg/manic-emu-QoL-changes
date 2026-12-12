@@ -113,4 +113,6 @@ enum ExtraKey: String {
     case fpsCounter
     /// Settings > Play > 120 Hz: the game screen may refresh at 120 Hz (ProMotion screens).
     case highRefreshRate
+    /// Settings > Play > Resume Games: save the game's spot when it closes and offer it next time (on by default).
+    case resumeGames
 }
