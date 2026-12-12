@@ -1,5 +1,5 @@
-commit: bb9edc1ecb5e584dc87dc8493e4d0347ad5c0d1e
-branch: claude/120hz
-run: 117
+commit: d7d0a20c529fd4301660d37fb4b2a7d851bd06e7
+branch: claude/texture-filter
+run: 118
 result: success
 published: skipped
