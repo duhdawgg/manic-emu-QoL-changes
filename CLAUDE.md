@@ -636,12 +636,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    Done): DS Resolution 1x to 2x-4x (build-111's fix), Settings > App > What's New, and the note
    after the update. The owner couldn't install it at first: their sideloading Apple ID was locked
    (SideStore: "This Apple Account is not active. (-20755)"; Dec 11, unlocking at iforgot.apple.com).
-5. **Skin import** (owner's custom GBA skin, `BoroSashikoGBA_v5.manicskin`, doesn't import
-   "through the app"): the file passes every check the app's parser makes (zip, info.json, all
-   6 layouts incl. iPhone edge-to-edge, 11 buttons each, 31 PDFs). Waiting for the exact message
-   when importing from Settings > Look & Sound > Assign Skin > GBA > + with no game open
-   (imports while a game is open show no message at all, even on failure: `FilesImporter`
-   `silentMode` = `PlayViewController.isGaming`).
+5. ~~Skin import~~: owner, Dec 12: skin import works fine (the GBA skin imported). Nothing to do.
 6. **120 Hz build** (branch `claude/120hz` = build-114 + the 120 Hz option; owner said start on it
    Dec 11; code and Linux tests done Dec 12, see Gotchas): build only with the owner's OK. Owner
    tests with the FPS counter on: option on shows "60 FPS · 120 Hz" in a game (and fast-forward
