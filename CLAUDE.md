@@ -537,6 +537,16 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     Compiler warnings identical to build-111 (419 distinct; one moved line in
     `SettingsListView.swift`). The SideStore copy (2.0.114) matches the release except the version
     numbers. ipa-signer was run by hand.
+- 120 Hz option, **build-122** (published Dec 12 2026, not tested yet; owner said build it Dec 12;
+  branch `claude/120hz`, commit 98619be1 = build-114 + the 120 Hz option; got a Mac at once): see
+  Gotchas, "120 Hz option".
+  - IPA checked against build-114, same 471 files. Changed: the app (the setting and FPS label's
+    text), Libretro (new import: `CADisplayLink`; has `vkGetPastPresentationTimingGOOGLE` and
+    `VK_GOOGLE_display_timing`), Info.plist (build 1122 and `CADisableMinimumFrameDurationOnPhone`
+    = true), System.core (zip timestamps only) and Assets.car (same size and strings). All cores
+    byte-identical to `Cores/`. Compiler warnings identical to build-114. The SideStore copy
+    (2.0.122) matches the release except the version numbers and keeps the 120 Hz key.
+    ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -637,18 +647,15 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    after the update. The owner couldn't install it at first: their sideloading Apple ID was locked
    (SideStore: "This Apple Account is not active. (-20755)"; Dec 11, unlocking at iforgot.apple.com).
 5. ~~Skin import~~: owner, Dec 12: skin import works fine (the GBA skin imported). Nothing to do.
-6. **120 Hz build** (branch `claude/120hz` = build-114 + the 120 Hz option; owner said start on it
-   Dec 11; code and Linux tests done Dec 12, see Gotchas): build only with the owner's OK. Owner
-   tests with the FPS counter on: option on shows "60 FPS · 120 Hz" in a game (and fast-forward
-   shows up to 120), Low Power Mode shows "· 60 Hz", games at normal speed, DS 2x-4x too; option off
-   looks as before (no Hz shown). If "· 120 Hz" shows with the option off, iOS raised it unasked
-   (the safety net handled it; note it here).
+6. **Owner tests build-122** (120 Hz; see Done): with the FPS counter on, option on shows "60 FPS ·
+   120 Hz" in a game (fast-forward shows up to 120), Low Power Mode "· 60 Hz", games at normal speed,
+   DS 2x-4x too; option off looks as before (no Hz shown). If "· 120 Hz" shows with the option off,
+   iOS raised it unasked (the safety net handled it; note it here).
 7. **3DS texture filter build** (branch `claude/texture-filter` = `claude/120hz` + the filter; owner
-   asked Dec 11 after 120 Hz; code and Linux tests done Dec 12, see Gotchas): build after the 120 Hz
-   build is out, with the owner's OK. Before building, add its What's New entry (write the 120 Hz
-   build's number into that entry first). Owner tests a 3DS game at 2x-4x: Off vs ScaleForce/xBRZ.
-   (Async 3DS shader compilation needs a core rebuild, which isn't possible: see Findings, "3DS core
-   source".)
+   asked Dec 11 after 120 Hz; code and Linux tests done Dec 12, compile check run 118 passed with no
+   new warnings; see Gotchas): build with the owner's OK (its What's New entry is in). Owner tests a
+   3DS game at 2x-4x: Off vs ScaleForce/xBRZ. (Async 3DS shader compilation needs a core rebuild,
+   which isn't possible: see Findings, "3DS core source".)
 8. ~~Pokémon Omega Ruby compatibility on Azahar~~: dropped (owner, Dec 12).
 
 ## Working style the owner asked for
