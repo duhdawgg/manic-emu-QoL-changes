@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-152's branch** (`claude/fsr-switch`, fast-forwarded Dec 13 2026 on the owner's word; before
+- **main = build-157's branch** (`claude/trim`, Dec 13 2026); before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -636,6 +636,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     Textures", "High Resolution"), Info.plist (only CFBundleVersion 1152), Libretro (19 bytes: ID and
     date; same imports, same code), Assets.car (same size and strings) and System.core (zip timestamps
     only). All cores byte-identical to `Cores/`. ipa-signer was run by hand.
+- Trim, **build-157** (published Dec 13 2026, not tested yet; owner: "Merge and push", "Build now";
+  branch `claude/trim`, commit 711f100f = build-152 + the trim, see Gotchas, "Trim"; got a Mac at once).
+  IPA 108 MB to 78 MB (System.core 43 MB to 14 MB).
+  - IPA checked against build-152, same 471 files. Changed: System.core (only Extras.db, Games.db and
+    PSV.keymapping gone), the app, Info.plist (only CFBundleVersion 1157) and RealmSwift (as before).
+    Libretro byte-identical; all cores byte-identical to `Cores/`. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
