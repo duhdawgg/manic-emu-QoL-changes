@@ -556,6 +556,8 @@ extension _R {
         static let VICEx64sc = Document.appendingPathComponent(EmulationCore.VICEx64sc.name)
         static let PUAE = Document.appendingPathComponent(EmulationCore.PUAE.name)
         static let LibretroSavePath = Document
+        ///QoL build: not bundled (Games.db and Extras.db are locked with Manic's private key, which
+        ///this build doesn't have); lookups find no file and return nothing, as they did before.
         static let GamesDB = Resource.appendingPathComponent("Games.db")
         static let MAMEDB = Resource.appendingPathComponent("MAME.db")
         static let ExtrasDB = Resource.appendingPathComponent("Extras.db")

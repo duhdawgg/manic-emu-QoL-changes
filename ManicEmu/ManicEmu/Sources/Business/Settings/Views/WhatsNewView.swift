@@ -20,6 +20,9 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 13, 2026", changes: [
+            "Smaller app: two locked game databases (about 30 MB) that this build could never read are gone, plus a leftover PS Vita button map.",
+        ]),
+        Entry(build: 152, date: "Dec 13, 2026", changes: [
             "FSR switch in the game menu (under Shaders): one tap turns the FSR look on or off for that game. Off brings back the look the game had before.",
             "More one-tap switches in the game menu: 120 Hz, Battery Saver (1x, Original look and 60 Hz for that game; off puts them back), High Resolution (1x or the game's last higher resolution, DS and 3DS) and Smooth Textures (3DS texture filter on or off).",
         ]),

@@ -175,8 +175,8 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         } else {
             return true
         }
+        //QoL build: Extras.db is no longer bundled (it is locked with Manic's private key)
         return !FileManager.default.fileExists(atPath: R.Path.Resource)
-            || !FileManager.default.fileExists(atPath: R.Path.ExtrasDB)
     }
     
     func sceneWillResignActive(_ scene: UIScene) {

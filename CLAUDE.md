@@ -315,6 +315,14 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   game menu only: keeps resolution, own look and the 120 Hz setting in `QoLBatterySaver.<id>`,
   sets 1x + Original + 60 Hz; off puts them back). Mute already existed: the Volume item is a
   switch.
+- **Trim (branch `claude/trim`, Dec 13, owner: "Find more bloat to get rid of"):** `System.core/Extras.db`
+  (25 MB, game metadata) and `Games.db` (4.6 MB, MobyGames links) are gone: both are SQLCipher files
+  keyed with `R.Cipher.ManicKey`, which is empty in this public build, so they could never be read
+  (`GameMetadataKit`/`MobyGamesKit` already failed). The resource refresh no longer checks for
+  Extras.db (`ApplicationSceneDelegate`, `ResourcesKit`), or it would refresh at every launch.
+  Also gone: `System.core/PSV.keymapping` (PS Vita, unused) and `Dependencies/CollectionViewPagingLayout/Samples`
+  (38 MB sample apps, not part of the package's `Lib` target). Kept on purpose: Citra.framework
+  (CIA import), sounds (button clicks; library background music), Nimbus, RomPatcher, languages.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
