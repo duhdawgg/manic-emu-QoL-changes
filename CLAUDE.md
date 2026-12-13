@@ -737,7 +737,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    filter build, with the owner's OK, plus its What's New entry.
 
 10. **One-tap switches build** (branch `claude/fsr-switch`: FSR, 120 Hz, Battery Saver, High
-    Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13).
+    Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13);
+    compile check run 150 passed (no warnings in the changed files).
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
