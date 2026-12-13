@@ -44,7 +44,8 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-141's branch** (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
+- **main = build-152's branch** (`claude/fsr-switch`, fast-forwarded Dec 13 2026 on the owner's word; before
+  that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
   log) and the superseded `claude/fsr-on-hold`, `claude/game-fps` and `claude/modest-galileo-eeyepu`
@@ -618,6 +619,14 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     1141), Assets.car (same size and strings), System.core (zip timestamps only) and RealmSwift (as
     before). All cores byte-identical to `Cores/`. No warnings in the changed Swift files except
     `SettingsListView.swift`'s old "default will never be executed". ipa-signer was run by hand.
+- One-tap switches, **build-152** (published Dec 13 2026, not tested yet; owner: "Add it all, compile
+  it one build and merge with main when done"; branch `claude/fsr-switch`, commit 81ffecff = build-141
+  + the FSR, 120 Hz, Battery Saver, High Resolution and Smooth Textures switches + docs/HISTORY.md; got
+  a Mac on the 10th try, 16:20-19:10 UTC): see Gotchas, "FSR switch".
+  - IPA checked against build-141, same 471 files. Changed: the app (has "Battery Saver", "Smooth
+    Textures", "High Resolution"), Info.plist (only CFBundleVersion 1152), Libretro (19 bytes: ID and
+    date; same imports, same code), Assets.car (same size and strings) and System.core (zip timestamps
+    only). All cores byte-identical to `Cores/`. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -736,7 +745,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    12, see Gotchas: Core Settings per game/system, GET_VARIABLE copies): build after the texture
    filter build, with the owner's OK, plus its What's New entry.
 
-10. **One-tap switches build** (branch `claude/fsr-switch`: FSR, 120 Hz, Battery Saver, High
+10. **Owner tests build-152**, the one-tap switches build (branch `claude/fsr-switch`: FSR, 120 Hz, Battery Saver, High
     Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13);
     compile check run 150 passed (no warnings in the changed files).
 

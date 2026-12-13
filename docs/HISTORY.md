@@ -30,9 +30,9 @@ Every build runs on GitHub's Macs (the owner has no Mac). A build is published a
 | 122 | Dec 12 | 120 Hz option | not yet |
 | 128 | Dec 12 | 3DS texture filter (and xBRZ actually works) | not yet |
 | 141 | Dec 12 | Core Settings fix, small memory leak fix, Screenshot at the top of the game menu, faster first haptic tap, Resume Games, Back Up Saves | not yet |
-| next | Dec 13 | One-tap game-menu switches: FSR, 120 Hz, Battery Saver, High Resolution, Smooth Textures | not built yet |
+| 152 | Dec 13 | One-tap game-menu switches: FSR, 120 Hz, Battery Saver, High Resolution, Smooth Textures | not yet |
 
-On Dec 12 the owner had everything merged into `main` (main = build 141's code). Build 73 is the
+On Dec 12 the owner had everything merged into `main` (main = build 141's code; on Dec 13 build 152's). Build 73 is the
 last build the owner tested; everything after it is waiting for a test on the phone.
 
 ### What was learned about building
