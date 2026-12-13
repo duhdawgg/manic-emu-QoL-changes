@@ -21,6 +21,7 @@ enum QoLChangelog {
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 13, 2026", changes: [
             "FSR switch in the game menu (under Shaders): one tap turns the FSR look on or off for that game. Off brings back the look the game had before.",
+            "More one-tap switches in the game menu: 120 Hz, Battery Saver (1x, Original look and 60 Hz for that game; off puts them back), High Resolution (1x or the game's last higher resolution, DS and 3DS) and Smooth Textures (3DS texture filter on or off).",
         ]),
         Entry(build: 141, date: "Dec 12, 2026", changes: [
             "Core Settings: a game's own settings now add to the ones set for its whole system, instead of replacing all of them.",

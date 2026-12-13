@@ -89,7 +89,11 @@ enum GameOption: Int, CaseIterable {
          bitbop,
          fpsCounter, //QoL build: shows/hides the FPS counter (same switch as Settings > Play > FPS Counter)
          azaharTextureFilter, //QoL build: 3DS texture filter (Azahar's citra_texture_filter), per game
-         fsrToggle //QoL build: one-tap FSR look on/off, per game (the look it replaced comes back)
+         fsrToggle, //QoL build: one-tap FSR look on/off, per game (the look it replaced comes back)
+         highRefreshToggle, //QoL build: game-menu switch for Settings > Play > 120 Hz
+         textureFilterToggle, //QoL build: 3DS texture filter Off <-> the game's last filter
+         highResToggle, //QoL build: Resolution 1x <-> the game's last higher resolution (DS/3DS)
+         batterySaver //QoL build: per game, 1x + Original look + 60 Hz; off puts them back
         
     //When adding a new option, make sure to add it at the end; otherwise, it might affect the existing Prefference configurations
     
@@ -247,6 +251,14 @@ enum GameOption: Int, CaseIterable {
                 .symbol(.wandAndStars)
         case .fsrToggle:
                 .symbol(.sparkles)
+        case .highRefreshToggle:
+                .symbol(.speedometer)
+        case .textureFilterToggle:
+                .symbol(.wandAndStars)
+        case .highResToggle:
+                .symbolImage(R.image.resolution_iconSymbols())
+        case .batterySaver:
+                .symbol(.battery)
         }
     }
     
@@ -412,6 +424,14 @@ enum GameOption: Int, CaseIterable {
             "Texture Filter"
         case .fsrToggle:
             "FSR"
+        case .highRefreshToggle:
+            "120 Hz"
+        case .textureFilterToggle:
+            "Smooth Textures"
+        case .highResToggle:
+            "High Resolution"
+        case .batterySaver:
+            "Battery Saver"
         }
     }
     
@@ -441,6 +461,14 @@ enum GameOption: Int, CaseIterable {
             return R.string.localizable.snesvramEnable()
         case .azaharEmulationAccuracy:
             return R.string.localizable.emulationAccuracyDesc()
+        case .highRefreshToggle:
+            return "Same as Settings > Play > 120 Hz, for all games."
+        case .textureFilterToggle:
+            return "Texture Filter on or off in one tap: on uses the game's last filter (ScaleForce at first). Works at Resolution 2x to 4x."
+        case .highResToggle:
+            return "Resolution 1x or the game's last higher resolution (2x at first)."
+        case .batterySaver:
+            return "Resolution 1x, the Original look and 60 Hz for this game. Off puts them back."
         case .fsrToggle:
             return "Sharp upscaling of the whole picture (the FSR look). Off puts the game's earlier look back."
         case .azaharTextureFilter:
@@ -573,6 +601,8 @@ enum GameOption: Int, CaseIterable {
             .slowMotion,
             .shaders,
             .fsrToggle,
+            .batterySaver,
+            .highRefreshToggle,
             .screenShot,
             .haptic,
             .airplay,
@@ -581,7 +611,9 @@ enum GameOption: Int, CaseIterable {
             .orientation,
             .swapScreen,
             .resolution,
+            .highResToggle,
             .azaharTextureFilter,
+            .textureFilterToggle,
             .consoleHome,
             .amiibo,
             .hideControls,
@@ -964,6 +996,18 @@ enum GameOption: Int, CaseIterable {
         case .fsrToggle:
             return .switch(games.allSatisfy({ Self.isFSROn(for: $0) }) ? .on : .off)
             
+        case .highRefreshToggle:
+            return .switch((Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) ? .on : .off)
+            
+        case .textureFilterToggle:
+            return .switch(games.allSatisfy({ AzaharTextureFilter.currentValue(for: $0) != AzaharTextureFilter.none.rawValue }) ? .on : .off)
+            
+        case .highResToggle:
+            return .switch(games.allSatisfy({ Self.isHighRes($0) }) ? .on : .off)
+            
+        case .batterySaver:
+            return .switch(games.allSatisfy({ Self.isBatterySaverOn(for: $0) }) ? .on : .off)
+            
         case .azaharTextureFilter:
             let firstValue = AzaharTextureFilter.currentValue(for: firstGame)
             if games.allSatisfy({ AzaharTextureFilter.currentValue(for: $0) == firstValue }) {
@@ -1099,6 +1143,8 @@ enum GameOption: Int, CaseIterable {
                 .ndsLidToggle,
                 .pspJitType,
                 .fpsCounter,
+                .highRefreshToggle,
+                .batterySaver,
             ]
         case .gameInfo:
             return disableOptionsForScene(.common) + [.rename, .genHomeMenu, .coverScraping]
@@ -1427,6 +1473,24 @@ enum GameOption: Int, CaseIterable {
             allOptions.remove(.fsrToggle)
         }
         
+        if !game.isLibretroType || UIScreen.main.maximumFramesPerSecond <= 60 {
+            //120 Hz is offered on ProMotion screens only (as in Settings > Play)
+            allOptions.remove(.highRefreshToggle)
+        }
+        
+        if !game.isAzahar3DS {
+            allOptions.remove(.textureFilterToggle)
+        }
+        
+        if !(game.gameType == .ds || game.isAzahar3DS) || !game.supportResolution {
+            allOptions.remove(.highResToggle)
+        }
+        
+        if !game.isLibretroType || !game.supportSlangShaders || game.supportGlslShaders {
+            //Battery Saver sets the slang look like the FSR switch
+            allOptions.remove(.batterySaver)
+        }
+        
         allOptions.subtract(disableOptionsForScene(scene))
         
         return Array(allOptions)
@@ -1606,5 +1670,95 @@ extension GameOption {
                 Prefference.defalut.storePrefference(kind: .shader, storeKey: storeKey, storeValue: "")
             }
         }
+    }
+}
+
+//MARK: One-tap switches (QoL build)
+extension GameOption {
+    private static func lastTextureFilterKey(for game: Game) -> String { "QoLLastTextureFilter.\(game.id)" }
+    private static func lastHighResKey(for game: Game) -> String { "QoLLastHighRes.\(game.id)" }
+    private static func batterySaverKey(for game: Game) -> String { "QoLBatterySaver.\(game.id)" }
+    
+    /// Texture Filter on: the game's last filter (ScaleForce at first). Off: kept, then Off.
+    static func toggledTextureFilter(for game: Game) -> AzaharTextureFilter {
+        let current = AzaharTextureFilter.currentValue(for: game)
+        if current != AzaharTextureFilter.none.rawValue {
+            UserDefaults.standard.set(current, forKey: lastTextureFilterKey(for: game))
+            return .none
+        }
+        if let last = UserDefaults.standard.string(forKey: lastTextureFilterKey(for: game)),
+           let filter = AzaharTextureFilter(rawValue: last), filter != .none {
+            return filter
+        }
+        return .ScaleForce
+    }
+    
+    /// The resolution the game runs at (DS: at most 4x, as the menu shows it).
+    static func effectiveResolution(_ game: Game) -> Resolution {
+        if game.gameType == .ds {
+            return Resolution(rawValue: game.resolution.melonDSResolutionFactor) ?? .one
+        }
+        return game.resolution == .undefine ? .one : game.resolution
+    }
+    
+    static func isHighRes(_ game: Game) -> Bool {
+        effectiveResolution(game).rawValue > Resolution.one.rawValue
+    }
+    
+    /// High Resolution on: the game's last higher resolution (2x at first). Off: kept, then 1x.
+    static func toggledResolution(for game: Game) -> Resolution {
+        if isHighRes(game) {
+            UserDefaults.standard.set(effectiveResolution(game).rawValue, forKey: lastHighResKey(for: game))
+            return .one
+        }
+        let allowed = game.gameType == .ds ? Resolution.ResolutionForDS : Resolution.ResolutionFor3DS
+        if let last = Resolution(rawValue: UserDefaults.standard.integer(forKey: lastHighResKey(for: game))),
+           last != .one, allowed.contains(last) {
+            return last
+        }
+        return .two
+    }
+    
+    static func isBatterySaverOn(for game: Game) -> Bool {
+        UserDefaults.standard.dictionary(forKey: batterySaverKey(for: game)) != nil
+    }
+    
+    /// Battery Saver on: keeps the game's resolution, its own look and the 120 Hz setting, then sets
+    /// 1x (DS/3DS), Original and 60 Hz. Returns the resolution to apply (nil: none to change).
+    static func batterySaverOn(for game: Game) -> Resolution? {
+        guard !isBatterySaverOn(for: game) else { return nil }
+        let storeKey = Prefference.StoreKey.shaderKey(gameId: game.id, isGlsl: false)
+        let ownLook = Prefference.defalut.getPrefference(kind: .shader, storeKey: storeKey)?.shaderValue
+        let highRefresh = Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false
+        let hasResolution = game.gameType == .ds || game.isAzahar3DS
+        var saved: [String: Any] = ["highRefresh": highRefresh,
+                                    "resolution": hasResolution ? effectiveResolution(game).rawValue : 0]
+        if let ownLook { saved["look"] = ownLook }
+        UserDefaults.standard.set(saved, forKey: batterySaverKey(for: game))
+        Prefference.defalut.storePrefference(kind: .shader, storeKey: storeKey, storeValue: "")
+        if highRefresh {
+            Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: false)
+        }
+        return hasResolution && isHighRes(game) ? .one : nil
+    }
+    
+    /// Battery Saver off: puts back what batterySaverOn kept. Returns the resolution to apply.
+    static func batterySaverOff(for game: Game) -> Resolution? {
+        guard let saved = UserDefaults.standard.dictionary(forKey: batterySaverKey(for: game)) else { return nil }
+        UserDefaults.standard.removeObject(forKey: batterySaverKey(for: game))
+        let storeKey = Prefference.StoreKey.shaderKey(gameId: game.id, isGlsl: false)
+        if let look = saved["look"] as? String {
+            Prefference.defalut.storePrefference(kind: .shader, storeKey: storeKey, storeValue: look)
+        } else {
+            Prefference.defalut.deletePrefference(kind: .shader, storeKey: storeKey)
+        }
+        if (saved["highRefresh"] as? Bool) == true {
+            Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: true)
+        }
+        if let raw = saved["resolution"] as? Int, let resolution = Resolution(rawValue: raw),
+           resolution != .one, resolution != effectiveResolution(game) {
+            return resolution
+        }
+        return nil
     }
 }

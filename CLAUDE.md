@@ -306,6 +306,14 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   comes back (or the game's own look is removed); if FSR would still apply through the system's or
   global look, the game gets Original (""). While playing it applies at once
   (`PlayViewController.updateShader`, which also redoes the upscaler layout) and closes the menu.
+  Same build, more game-menu switches (owner, Dec 13: "Add it all"; all after `fsrToggle`, in this
+  order): `highRefreshToggle` (Settings > Play > 120 Hz's key, ProMotion only, game menu only),
+  `textureFilterToggle` (3DS: Off <-> last filter, UserDefaults `QoLLastTextureFilter.<id>`,
+  ScaleForce at first), `highResToggle` (DS/3DS: 1x <-> last higher, `QoLLastHighRes.<id>`, 2x at
+  first; goes through `performResolution` like the Resolution item) and `batterySaver` (per game,
+  game menu only: keeps resolution, own look and the 120 Hz setting in `QoLBatterySaver.<id>`,
+  sets 1x + Original + 60 Hz; off puts them back). Mute already existed: the Volume item is a
+  switch.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -728,8 +736,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    12, see Gotchas: Core Settings per game/system, GET_VARIABLE copies): build after the texture
    filter build, with the owner's OK, plus its What's New entry.
 
-10. **FSR switch** (branch `claude/fsr-switch`, see Gotchas): pushed Dec 13, not built yet; build
-    with the owner's OK.
+10. **One-tap switches build** (branch `claude/fsr-switch`: FSR, 120 Hz, Battery Saver, High
+    Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13).
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

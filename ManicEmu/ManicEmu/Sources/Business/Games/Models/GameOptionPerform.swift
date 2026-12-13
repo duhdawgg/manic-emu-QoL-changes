@@ -422,6 +422,51 @@ extension GameOption {
         case .azaharTextureFilter:
             performStringAction(with: games, in: scene, accessoryChange: accessoryChange)
             
+        case .highRefreshToggle:
+            //One setting for all games (Settings > Play > 120 Hz); the running game follows at once
+            let on = !(Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false)
+            Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: on)
+            NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: nil)
+            accessoryChange?()
+            UIView.makeToast(message: on ? "120 Hz on" : "120 Hz off", identifier: "highRefreshToggle")
+            hideSheetInGaming()
+            
+        case .textureFilterToggle:
+            let filter = GameOption.toggledTextureFilter(for: firstGame)
+            games.forEach { GameOption.AzaharTextureFilter.set(filter, for: $0) }
+            if PlayViewController.isGaming {
+                LibretroCore.sharedInstance().updateRunningCoreConfigs([
+                    GameOption.AzaharTextureFilter.coreOptionKey: filter.rawValue
+                ], flush: false)
+            }
+            accessoryChange?()
+            UIView.makeToast(message: filter == .none ? "Texture Filter off" : "Texture Filter: \(filter.title)", identifier: "textureFilterToggle")
+            hideSheetInGaming()
+            
+        case .highResToggle:
+            //Same path as the Resolution item (DS 1x <-> 2x+ reloads the game keeping its state)
+            performResolution(games: games, resolution: GameOption.toggledResolution(for: firstGame))
+            accessoryChange?()
+            hideSheetInGaming()
+            
+        case .batterySaver:
+            let turnOn = !GameOption.isBatterySaverOn(for: firstGame)
+            var resolution: GameOption.Resolution? = nil
+            games.forEach {
+                let r = turnOn ? GameOption.batterySaverOn(for: $0) : GameOption.batterySaverOff(for: $0)
+                if $0.id == firstGame.id { resolution = r }
+            }
+            NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: nil)
+            if PlayViewController.isGaming {
+                PlayViewController.updateShader()
+            }
+            if let resolution {
+                performResolution(games: games, resolution: resolution)
+            }
+            accessoryChange?()
+            UIView.makeToast(message: turnOn ? "Battery Saver on" : "Battery Saver off", identifier: "batterySaver")
+            hideSheetInGaming()
+            
         case .fsrToggle:
             //Per game; the running game changes its look at once and the menu closes so it can be seen
             let turnOn = !games.allSatisfy({ GameOption.isFSROn(for: $0) })
