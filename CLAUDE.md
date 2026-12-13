@@ -323,6 +323,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   Also gone: `System.core/PSV.keymapping` (PS Vita, unused) and `Dependencies/CollectionViewPagingLayout/Samples`
   (38 MB sample apps, not part of the package's `Lib` target). Kept on purpose: Citra.framework
   (CIA import), sounds (button clicks; library background music), Nimbus, RomPatcher, languages.
+  Owner said merge, push and build it (Dec 13).
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
