@@ -1,5 +1,5 @@
-commit: 5c4c02fb7dd8c38bb431a30491a3f6752ba5f4fd
-branch: claude/backup
-run: 141
-result: success
-published: success
+commit: 7177e93864802cb91022f2b6e4a31708ef2362f5
+branch: claude/fsr-switch
+run: 145
+result: cancelled
+published: skipped
