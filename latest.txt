@@ -1,5 +1,5 @@
-commit: 7177e93864802cb91022f2b6e4a31708ef2362f5
+commit: 4e64545ae06c93ca5d9c6733a852de679abe79fc
 branch: claude/fsr-switch
-run: 145
-result: cancelled
+run: 147
+result: failure
 published: skipped

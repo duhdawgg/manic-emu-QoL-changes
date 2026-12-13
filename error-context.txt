@@ -1,0 +1,20 @@
+18661-327 |                     UIView.hideLoading()
+18662-328 |                     if success {
+18663-
+18664:/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Business/Games/Models/GameOption.swift:261:26: error: type 'SFSymbol' has no member 'battery'
+18665- 259 |                 .symbolImage(R.image.resolution_iconSymbols())
+18666- 260 |         case .batterySaver:
+18667- 261 |                 .symbol(.battery)
+18668:     |                          `- error: type 'SFSymbol' has no member 'battery'
+18669- 262 |         }
+18670- 263 |     }
+18671-
+18672-[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+18673-[#ImplicitStrongCapture]: <https://docs.swift.org/compiler/documentation/diagnostics/implicit-strong-capture>
+18674-[#NoUseUnstructuredThrowingTask]: <https://docs.swift.org/compiler/documentation/diagnostics/no-use-throwing-unstructured-task>
+18675-[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+18676-Failed frontend command:
+18677-
+18678-SwiftCompile normal arm64 (in target 'ManicEmuSideload' from project 'ManicEmu')
+18679-    cd /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu
+18680-    
