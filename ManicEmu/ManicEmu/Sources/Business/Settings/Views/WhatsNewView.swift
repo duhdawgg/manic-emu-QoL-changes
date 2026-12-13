@@ -19,7 +19,10 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 12, 2026", changes: [
+        Entry(build: nil, date: "Dec 13, 2026", changes: [
+            "FSR switch in the game menu (under Shaders): one tap turns the FSR look on or off for that game. Off brings back the look the game had before.",
+        ]),
+        Entry(build: 141, date: "Dec 12, 2026", changes: [
             "Core Settings: a game's own settings now add to the ones set for its whole system, instead of replacing all of them.",
             "Fixed a small memory leak each time a DS or 3DS layout setting changed.",
             "Screenshot is now at the top of the game menu.",

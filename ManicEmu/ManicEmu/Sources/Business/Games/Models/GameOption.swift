@@ -88,7 +88,8 @@ enum GameOption: Int, CaseIterable {
          skinButtonBinding,
          bitbop,
          fpsCounter, //QoL build: shows/hides the FPS counter (same switch as Settings > Play > FPS Counter)
-         azaharTextureFilter //QoL build: 3DS texture filter (Azahar's citra_texture_filter), per game
+         azaharTextureFilter, //QoL build: 3DS texture filter (Azahar's citra_texture_filter), per game
+         fsrToggle //QoL build: one-tap FSR look on/off, per game (the look it replaced comes back)
         
     //When adding a new option, make sure to add it at the end; otherwise, it might affect the existing Prefference configurations
     
@@ -244,6 +245,8 @@ enum GameOption: Int, CaseIterable {
                 .symbolImage(R.image.show_iconSymbols())
         case .azaharTextureFilter:
                 .symbol(.wandAndStars)
+        case .fsrToggle:
+                .symbol(.sparkles)
         }
     }
     
@@ -407,6 +410,8 @@ enum GameOption: Int, CaseIterable {
             "FPS Counter"
         case .azaharTextureFilter:
             "Texture Filter"
+        case .fsrToggle:
+            "FSR"
         }
     }
     
@@ -436,6 +441,8 @@ enum GameOption: Int, CaseIterable {
             return R.string.localizable.snesvramEnable()
         case .azaharEmulationAccuracy:
             return R.string.localizable.emulationAccuracyDesc()
+        case .fsrToggle:
+            return "Sharp upscaling of the whole picture (the FSR look). Off puts the game's earlier look back."
         case .azaharTextureFilter:
             return "Smooths the game's textures as they are enlarged, at Resolution 2x to 4x (no effect at 1x). Some filters cost speed."
         case .deadZone:
@@ -565,6 +572,7 @@ enum GameOption: Int, CaseIterable {
             .fastForward,
             .slowMotion,
             .shaders,
+            .fsrToggle,
             .screenShot,
             .haptic,
             .airplay,
@@ -952,6 +960,9 @@ enum GameOption: Int, CaseIterable {
         case .fpsCounter:
             //One setting for all games (Settings > Play > FPS Counter)
             return .switch((Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off)
+            
+        case .fsrToggle:
+            return .switch(games.allSatisfy({ Self.isFSROn(for: $0) }) ? .on : .off)
             
         case .azaharTextureFilter:
             let firstValue = AzaharTextureFilter.currentValue(for: firstGame)
@@ -1411,6 +1422,11 @@ enum GameOption: Int, CaseIterable {
             allOptions.remove(.fpsCounter)
         }
         
+        if !game.isLibretroType || !game.supportSlangShaders || game.supportGlslShaders {
+            //The FSR switch sets the slang look (every system this build ships)
+            allOptions.remove(.fsrToggle)
+        }
+        
         allOptions.subtract(disableOptionsForScene(scene))
         
         return Array(allOptions)
@@ -1543,5 +1559,52 @@ enum GameOption: Int, CaseIterable {
             result.append(unknownOptions.sorted { $0.rawValue < $1.rawValue })
         }
         return result
+    }
+}
+
+//MARK: FSR switch (QoL build)
+extension GameOption {
+    /// The built-in FSR look (System.core/Libretro/shaders/default/slang/upscale).
+    static let fsrRelativePath = "default/slang/upscale/FSR.slangp"
+    /// Where the switch keeps the game's own look from before FSR went on ("" = Original,
+    /// the marker = the game had no look of its own and used its system's or the global one).
+    private static func fsrPreviousKey(for game: Game) -> String { "QoLFSRPrevious.\(game.id)" }
+    private static let fsrNoOwnLook = "<none>"
+    
+    private static func shaderStoreKey(for game: Game) -> Prefference.StoreKey {
+        .shaderKey(gameId: game.id, isGlsl: false)
+    }
+    
+    /// Whether the look in effect for the game (its own, else its system's, else the global one) is FSR.
+    static func isFSROn(for game: Game) -> Bool {
+        guard let path = Prefference.defalut.getPrefference(kind: .shader, storeKey: shaderStoreKey(for: game),
+                                                            bestEfforts: true)?.shaderValue,
+              !path.isEmpty else { return false }
+        return Shader.isUpscaler(relativePath: path)
+    }
+    
+    /// On: the game's own look becomes FSR (the one before is kept). Off: the kept look comes back;
+    /// if FSR would still be in effect (its system's or the global look), the game gets Original.
+    static func setFSR(_ on: Bool, for game: Game) {
+        let storeKey = shaderStoreKey(for: game)
+        let defaults = UserDefaults.standard
+        let previousKey = fsrPreviousKey(for: game)
+        if on {
+            guard !isFSROn(for: game) else { return }
+            let own = Prefference.defalut.getPrefference(kind: .shader, storeKey: storeKey)?.shaderValue
+            defaults.set(own ?? fsrNoOwnLook, forKey: previousKey)
+            Prefference.defalut.storePrefference(kind: .shader, storeKey: storeKey, storeValue: fsrRelativePath)
+        } else {
+            let previous = defaults.string(forKey: previousKey)
+            defaults.removeObject(forKey: previousKey)
+            if let previous, previous != fsrNoOwnLook, !Shader.isUpscaler(relativePath: previous) {
+                Prefference.defalut.storePrefference(kind: .shader, storeKey: storeKey, storeValue: previous)
+            } else {
+                Prefference.defalut.deletePrefference(kind: .shader, storeKey: storeKey)
+            }
+            if isFSROn(for: game) {
+                Prefference.defalut.storePrefference(kind: .shader, storeKey: storeKey, storeValue: "")
+            }
+        }
     }
 }

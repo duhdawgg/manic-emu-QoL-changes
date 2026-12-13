@@ -422,6 +422,17 @@ extension GameOption {
         case .azaharTextureFilter:
             performStringAction(with: games, in: scene, accessoryChange: accessoryChange)
             
+        case .fsrToggle:
+            //Per game; the running game changes its look at once and the menu closes so it can be seen
+            let turnOn = !games.allSatisfy({ GameOption.isFSROn(for: $0) })
+            games.forEach { GameOption.setFSR(turnOn, for: $0) }
+            accessoryChange?()
+            if PlayViewController.isGaming {
+                PlayViewController.updateShader()
+                UIView.makeToast(message: turnOn ? "FSR on" : "FSR off", identifier: "fsrToggle")
+                hideSheetInGaming()
+            }
+            
         case .pspJitType:
             break
             

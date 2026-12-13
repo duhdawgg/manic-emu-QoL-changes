@@ -298,6 +298,14 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
     (ZIPFoundation) and opens the share sheet. Export only; nothing restores from it.
   - Already in upstream Manic (nothing built): per-game haptic styles, library search, "last
     played" sort.
+- **FSR switch (owner asked Dec 13; branch `claude/fsr-switch`, from main = build-141):** game menu >
+  FSR (`GameOption.fsrToggle`, the enum's last case, right after Shaders; a switch, per game; only
+  for libretro games on slang looks, i.e. every system this build ships). On: the game's own look
+  becomes `default/slang/upscale/FSR.slangp` and the look it had of its own is kept in UserDefaults
+  `QoLFSRPrevious.<gameId>` ("<none>" = it used its system's or the global look). Off: that look
+  comes back (or the game's own look is removed); if FSR would still apply through the system's or
+  global look, the game gets Original (""). While playing it applies at once
+  (`PlayViewController.updateShader`, which also redoes the upscaler layout) and closes the menu.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -719,6 +727,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
    Earlier plan: **Fixes build** (branch `claude/fixes` = `claude/texture-filter` + two fixes the owner OK'd Dec
    12, see Gotchas: Core Settings per game/system, GET_VARIABLE copies): build after the texture
    filter build, with the owner's OK, plus its What's New entry.
+
+10. **FSR switch** (branch `claude/fsr-switch`, see Gotchas): pushed Dec 13, not built yet; build
+    with the owner's OK.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
