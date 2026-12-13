@@ -1,5 +1,5 @@
-commit: 9676d6329034e78dd70c342ff2463bab29d9a1e0
-branch: claude/trim
-run: 155
+commit: 7c91bccc232512c65545b2101aeeb8009274798e
+branch: claude/free-covers
+run: 162
 result: success
-published: skipped
+published: success
