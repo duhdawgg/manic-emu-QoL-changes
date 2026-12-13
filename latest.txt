@@ -1,5 +1,5 @@
-commit: 81ffecffdd47a6089b6a773b25a7932db6cf437b
-branch: claude/fsr-switch
-run: 152
+commit: 711f100fae35508d12788eb236499be09fc10086
+branch: claude/trim
+run: 157
 result: success
 published: success
