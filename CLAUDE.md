@@ -324,6 +324,11 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   (38 MB sample apps, not part of the package's `Lib` target). Kept on purpose: Citra.framework
   (CIA import), sounds (button clicks; library background music), Nimbus, RomPatcher, languages.
   Owner said merge, push and build it (Dec 13).
+- **Free Covers (branch `claude/free-covers`, on `claude/trim`; owner asked Dec 13 for a free cover
+  key):** SteamGridDB keys only come with the user's own Steam login, and a key built in would be
+  public. Cover Scraping without a key now offers Free Covers: `GameCoverScrapingView.startFreeCovers`
+  runs `Game.matchCover(force: true)` (libretro's Named_Boxarts through `OnlineCoverManager`, the
+  matcher imports already use) for every game with no cover. Icons and banners still need SteamGridDB.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour

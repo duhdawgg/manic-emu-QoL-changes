@@ -268,10 +268,31 @@ class GameCoverScrapingView: BaseView {
         if let apiKey = Settings.defalut.SteamGridDBAPIKey, !apiKey.trimmed.isEmpty {
             start(apiKey: apiKey)
         } else {
-            showAPIKeyInput(onSaved: { key in
-                start(apiKey: key)
+            //QoL build: without a SteamGridDB key, offer libretro's free box art (no key needed)
+            UIView.makeAlert(title: R.string.localizable.coverScraping(),
+                             detail: "SteamGridDB needs your own free API key (steamgriddb.com > Preferences > API).\n\nFree Covers uses libretro's box art instead, no key needed: it fills in covers for games that have none. Icons and banners need SteamGridDB.",
+                             cancelTitle: "Enter Key",
+                             confirmTitle: "Free Covers",
+                             cancelAction: { [weak self] in
+                self?.showAPIKeyInput(onSaved: { key in
+                    start(apiKey: key)
+                })
+            }, confirmAction: { [weak self] in
+                self?.startFreeCovers()
             })
         }
+    }
+    
+    /// Free Covers: libretro box art for every game here without a cover, through the same matcher
+    /// that runs when a game is imported (OnlineCoverManager); covers show up as each one is found.
+    private func startFreeCovers() {
+        let missing = games.filter { !$0.isDeleted && $0.gameCover == nil && $0.onlineCoverUrl == nil }
+        guard !missing.isEmpty else {
+            UIView.makeToast(message: "Every game here already has a cover.")
+            return
+        }
+        missing.forEach { $0.matchCover(force: true) }
+        UIView.makeToast(message: "Looking up free covers for \(missing.count) game\(missing.count == 1 ? "" : "s"). They appear as they're found.")
     }
     
     private func startScraping(apiKey: String) {

@@ -20,6 +20,9 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 13, 2026", changes: [
+            "Cover Scraping works without a key: with no SteamGridDB key, choose Free Covers to fill in missing covers from libretro's free box art.",
+        ]),
+        Entry(build: 157, date: "Dec 13, 2026", changes: [
             "Smaller app: two locked game databases (about 30 MB) that this build could never read are gone, plus a leftover PS Vita button map.",
         ]),
         Entry(build: 152, date: "Dec 13, 2026", changes: [
