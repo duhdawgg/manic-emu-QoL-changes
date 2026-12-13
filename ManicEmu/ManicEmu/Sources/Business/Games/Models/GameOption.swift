@@ -258,7 +258,7 @@ enum GameOption: Int, CaseIterable {
         case .highResToggle:
                 .symbolImage(R.image.resolution_iconSymbols())
         case .batterySaver:
-                .symbol(.battery)
+                .symbol(.boltFill)
         }
     }
     
