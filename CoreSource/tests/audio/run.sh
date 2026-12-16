@@ -5,7 +5,8 @@
 #    AddressSanitizer and UBSan).
 #  - ff_audio_test.c: the fast-forward block of RetroArch's audio_driver_flush()
 #    (Dependencies/Libretro/audio/audio_driver.c, extracted here) with the stretcher,
-#    in scenarios through a model of the output buffer: no dropped audio, no gaps.
+#    in scenarios through a model of the output buffer: no dropped audio, no gaps, and
+#    the buffer about half full when fast-forward ends.
 # usage: CoreSource/tests/audio/run.sh [workdir]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

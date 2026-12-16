@@ -167,6 +167,11 @@ typedef struct audio_driver
    size_t (*buffer_size)(void *data);
 } audio_driver_t;
 
+/* Manic QoL build: a sound driver's playback ran out of sound (the rest of what it was
+ * asked for, missing_frames, is played as silence: a gap). Counted for the game log's
+ * timing line (runloop.c). Safe on the playback thread: it only adds to two atomics. */
+void manic_timing_audio_underrun(unsigned missing_frames);
+
 struct audio_ff_stretch;
 
 typedef struct

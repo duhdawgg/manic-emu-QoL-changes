@@ -4,7 +4,10 @@
  * scenarios through a model of the audio path: a core delivering a tone in bursts,
  * the fast-forward block, RetroArch's dynamic rate control, and a 200 ms output
  * buffer drained in real time at 48 kHz. Fails on any dropped audio (overflow,
- * which crackles), any gap (underrun), or a fast-forwarded tone whose pitch moved. */
+ * which crackles), any gap (underrun), a fast-forwarded tone whose pitch moved, or
+ * a fast-forward that hands the buffer back far from half full (normal speed then
+ * has little to spare, and refills it only slowly: the sound cut out after
+ * fast-forward, owner, Dec 16). */
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -128,6 +131,7 @@ static int run(const struct scenario *sc)
    audio_driver_state_t st;
    struct pitch pitch;
    double t = 0, dropped = 0, missing = 0, phase = 0, lowest = buf, highest = 0;
+   double end_low = buf, end_high = 0; /* the buffer when a fast-forward ends */
    bool was_ff = false;
    float *tone = malloc(4096 * 2 * sizeof(float));
    memset(&st, 0, sizeof(st));
@@ -155,6 +159,11 @@ static int run(const struct scenario *sc)
       if (g_level < lowest) lowest = g_level;
       t += dt;
       if (ff && !was_ff) pitch_close(&pitch);
+      if (!ff && was_ff && sc->tap_every == 0)
+      {
+         end_low  = MIN(end_low, g_level);
+         end_high = MAX(end_high, g_level);
+      }
       was_ff = ff;
       per = (size_t)(sc->frames_per_frame / sc->bursts);
       for (i = 0; i < sc->bursts; i++)
@@ -179,9 +188,16 @@ static int run(const struct scenario *sc)
    pitch_close(&pitch);
    {
       double hz = pitch.span > 0 ? pitch.cycles * sc->in_rate / pitch.span : 0;
-      int ok    = dropped == 0 && missing == 0 && fabs(hz / TONE - 1) < 0.01;
-      printf("%-4s %-50s dropped %3.0f ms  gaps %3.0f ms  buffer %3.0f-%3.0f ms  tone %5.1f Hz\n",
-            ok ? "ok" : "FAIL", sc->name, dropped / 48, missing / 48, lowest / 48, highest / 48, hz);
+      /* Fast-forward hands the buffer back about half full (100 ms), as it was, so
+       * normal speed doesn't start with little to spare (not checked for taps,
+       * too short to steer). */
+      bool ends_ok = sc->tap_every > 0 || (end_low >= buf * 0.3 && end_high <= buf * 0.7);
+      int ok    = dropped == 0 && missing == 0 && fabs(hz / TONE - 1) < 0.01 && ends_ok;
+      char ends[40] = "";
+      if (sc->tap_every == 0)
+         snprintf(ends, sizeof(ends), "  at the end %3.0f-%3.0f ms", end_low / 48, end_high / 48);
+      printf("%-4s %-50s dropped %3.0f ms  gaps %3.0f ms  buffer %3.0f-%3.0f ms%s  tone %5.1f Hz\n",
+            ok ? "ok" : "FAIL", sc->name, dropped / 48, missing / 48, lowest / 48, highest / 48, ends, hz);
       audio_ff_stretch_free(st.ff_stretch);
       free(tone);
       return ok ? 0 : 1;
@@ -205,6 +221,6 @@ int main(void)
    size_t i;
    for (i = 0; i < sizeof(scenarios) / sizeof(scenarios[0]); i++)
       fails += run(&scenarios[i]);
-   printf(fails ? "FAIL\n" : "OK: no dropped audio, no gaps, and fast-forward keeps the tone's pitch\n");
+   printf(fails ? "FAIL\n" : "OK: no dropped audio, no gaps, fast-forward keeps the tone's pitch and leaves the buffer about half full\n");
    return fails ? 1 : 0;
 }

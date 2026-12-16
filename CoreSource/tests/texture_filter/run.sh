@@ -93,9 +93,10 @@ TYPES="$APP/Business/Games/Models/GameOptionTypes.swift"
 OPTS="$APP/Business/Games/Models/GameOption.swift"
 grep -q '^        case none, Bicubic, ScaleForce, xBRZ, MMPX$' "$TYPES" || fail "the app's filters aren't none, Bicubic, ScaleForce, xBRZ, MMPX"
 grep -q 'static let coreOptionKey = "citra_texture_filter"' "$TYPES" || fail "the app's option key"
-grep -q '^         azaharTextureFilter //QoL build: 3DS texture filter' "$OPTS" \
-    && awk '/^         fpsCounter, \/\/QoL build/ {f=NR} /^         azaharTextureFilter \/\/QoL build/ {a=NR} END {exit !(f && a == f + 1)}' "$OPTS" \
-    || fail "GameOption.azaharTextureFilter isn't the enum's last case (raw values are saved)"
+# (It was the enum's last case when added; the one-tap switches came after it, build-152.)
+grep -Eq '^         azaharTextureFilter,? //QoL build: 3DS texture filter' "$OPTS" \
+    && awk '/^         fpsCounter, \/\/QoL build/ {f=NR} /^         azaharTextureFilter,? \/\/QoL build/ {a=NR} END {exit !(f && a == f + 1)}' "$OPTS" \
+    || fail "GameOption.azaharTextureFilter moved (raw values are saved: it stays right after fpsCounter)"
 grep -q 'allOptions.subtract(\[.azaharEmulationAccuracy, .azaharTextureFilter\])' "$OPTS" || fail "the option isn't limited to Azahar games"
 
 CFLAGS=(-std=c99 -Wall -Wextra -Werror -Wshadow -Werror=implicit-function-declaration -D_GNU_SOURCE)

@@ -94,6 +94,12 @@ awk '/^static void gl2_set_nonblock_state\($/ {p=1} p && /gl->manic_swap_interva
     || fail "gl2_set_nonblock_state doesn't keep the swap interval"
 awk '/^static void \*gl2_init\(const video_info_t \*video,$/ {p=1} p && /gl->manic_swap_interval = interval;/ {f=1; exit} END {exit !f}' "$LR/gfx/drivers/gl2.c" \
     || fail "gl2_init doesn't keep the swap interval"
+# OpenGL games (DS 2x-4x) stay at 60 Hz: the real manic_refresh_update_link (UIKit, so the test
+# has its own copy) asks for 120 Hz only for Vulkan, as the copy does
+awk '/^static void manic_refresh_update_link\(void\)$/ {p=1} p && /bool want = /{w=1} w && /manic_refresh_is_vulkan\(\)/ {f=1} p && /;$/ && w {exit} END {exit !f}' "$UI" \
+    || fail "manic_refresh_update_link asks for 120 Hz for OpenGL games"
+grep -qF 'if (!manic_refresh_is_vulkan() || (!have_presents && !manic_hz_link))' "$UI" \
+    || fail "manic_refresh_tick doesn't keep OpenGL games at 60 Hz"
 # the app
 python3 - "$APP/Resources/Info.plist" <<'PY' || fail "the Info.plist key"
 import plistlib, sys

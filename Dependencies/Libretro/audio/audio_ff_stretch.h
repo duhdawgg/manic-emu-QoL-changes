@@ -53,6 +53,11 @@
 #define FF_STRETCH_CHUNK      2048   /* frames queued at a time (flushes bring <= 1024) */
 #define FF_STRETCH_PI            3.14159265358979323846
 
+/* audio_driver_flush, while fast-forwarding: up to this much more audio while the
+ * output buffer is under half full (empty: all of it), or less while it's over,
+ * which brings it back to half full in about a second. */
+#define AUDIO_FF_STEER           0.25
+
 /* What the stretcher is doing. */
 #define FF_STRETCH_OFF           0   /* not fast-forwarding */
 #define FF_STRETCH_COPY          1   /* copying a slice out of the input */
