@@ -20,8 +20,8 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 16, 2026", changes: [
-            "DS at Resolution 2x to 4x with 120 Hz on: the game ran at half speed (30-36 FPS, choppy sound). DS 2x to 4x now always runs at 60 Hz, at full speed.",
-            "Fast-forward keeps the sound buffer half full while it runs, so the sound doesn't break up after going back to 1x.",
+            "With 120 Hz on, DS at Resolution 2x to 4x could show every frame twice and run at half speed (30-36 FPS, choppy sound). DS 2x to 4x now always runs at 60 Hz.",
+            "Fast-forward keeps the sound buffer half full while it runs. It could end low, and then the sound broke up for a while after going back to 1x.",
             "When the sound runs out for a moment, it's now silence instead of a bit of old sound played again.",
             "The game log (Files > Manic EMU > Logs) now also notes every 5 seconds how long each frame takes, how full the sound buffer is, any gaps in the sound, and how hot the phone is.",
         ]),
