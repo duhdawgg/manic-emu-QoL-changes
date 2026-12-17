@@ -677,6 +677,15 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   - IPA checked against build-157, same 471 files. Changed: the app (has "Free Covers"), Info.plist (only
     CFBundleVersion 1162), Assets.car and System.core (zip timestamps only). All cores byte-identical to
     `Cores/`. ipa-signer was run by hand.
+- HDR + fast-forward 60/120/240, **build-176** (published Dec 17 2026, not tested yet; owner: "Switch to
+  60/120/240 then HDR"; branch `claude/hdr`, commit 0ebd5f19 = main c50762b3 + HDR + the speeds; got a Mac
+  at once): see Gotchas, "HDR".
+  - IPA checked against build-162, same 471 files. Changed: the app (has "HDR Brightness",
+    `video_hdr_paper_white_nits`, the new What's New text), Libretro (has the HDR log lines and
+    `VK_EXT_swapchain_colorspace`; same imports), Info.plist (only CFBundleVersion 1176), Assets.car and
+    System.core (zip timestamps only; same content). All cores byte-identical to `Cores/`. The SideStore
+    copy (2.0.176) matches the release except the two Info.plists and the garbled music file name.
+    ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -799,8 +808,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
     Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13);
     compile check run 150 passed (no warnings in the changed files).
 
-11. **HDR build** (branch `claude/hdr`, see Gotchas, "HDR"): compile check, then build with the owner's
-    OK. Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
+11. **Owner tests build-176** (HDR + fast-forward 60/120/240, branch `claude/hdr`, see Gotchas, "HDR"). Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
     game log if it stays SDR (its "Vulkan: swapchain" line says why).
 12. **DS read-back build** (after HDR): melonDS DS renders OpenGL off-screen and hands the frames over as
     software frames, so DS 2x-4x runs on the Vulkan driver too (HDR, slang looks, 120 Hz measuring).
