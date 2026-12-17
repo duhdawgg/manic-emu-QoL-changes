@@ -4348,8 +4348,8 @@ extension PlayViewController {
         guard !manicGame.safeMode else { return }
         if manicGame.isLibretroType {
             switch speed {
-            case .one, .two, .three:
-                //(3x is 120 fps: frame skip would show only 60 of them)
+            case .one, .two:
+                //(2x is 120 fps: all of them shown on a 120 Hz screen)
                 LibretroCore.sharedInstance().setFastforwardFrameSkip(false)
             default:
                 LibretroCore.sharedInstance().setFastforwardFrameSkip((manicGame.gameType == .ps1 && manicGame.defaultCore == 0) ? false : true)
@@ -4358,12 +4358,14 @@ extension PlayViewController {
             case .one:
                 LibretroCore.sharedInstance().fastForward(0.0)
             //QoL build (owner, Dec 17): speeds as frame rates on a 60 Hz game, made for the
-            //120 Hz screen: 1x = 60 fps, 2x = 80 fps (4/3 speed), 3x = 120 fps (2x speed,
-            //one frame per refresh). 4x and 5x are as before.
+            //120 Hz screen: 1x = 60 fps, 2x = 120 fps (one frame per refresh), 3x = 240 fps
+            //(frame skip shows every other one: RetroArch's frame skip keeps the frames shown
+            //at video_refresh_rate, 120 while the 120 Hz option runs the screen at 120).
+            //4x and 5x are as before.
             case .two:
-                LibretroCore.sharedInstance().fastForward(4.0 / 3.0)
-            case .three:
                 LibretroCore.sharedInstance().fastForward(2)
+            case .three:
+                LibretroCore.sharedInstance().fastForward(4)
             case .four:
                 LibretroCore.sharedInstance().fastForward(5)
             case .five:

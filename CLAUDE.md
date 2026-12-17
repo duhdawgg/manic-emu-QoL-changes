@@ -346,11 +346,13 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   frame). The game log has "Frontend: HDR: on/off ..." and "Vulkan: swapchain WxH, format N, HDR10
   (PQ)/SDR ..." (what the screen got). OpenGL (DS 2x-4x) stays SDR until the DS read-back build.
   Not seen on a device yet. Checks: `CoreSource/tests/hdr/run.sh`.
-  Same build (owner, Dec 17: "1x to be 60hz as base then 2x as 80hz 3x as 120"): fast-forward 2x
-  is ratio 4/3 (80 fps; was 1.35) and 3x is 2 (120 fps, one frame per 120 Hz refresh; was 3), in
-  `PlayViewController.updateFastforward`; 4x (5) and 5x (7) unchanged. The audio stretcher starts
-  from the same ratio (`runloop_get_fastforward_ratio`). Frame skip is now off at 3x too (it drops
-  frames above the core's 60, so 3x would have shown 60 of its 120).
+  Same build (owner, Dec 17: "Switch to 60/120/240"; 60/80/120 was tried first): fast-forward 2x is
+  ratio 2 (120 fps, one frame per 120 Hz refresh, frame skip off; was 1.35) and 3x is 4 (240 fps,
+  was 3), in `PlayViewController.updateFastforward`; 4x (5) and 5x (7) unchanged. At 3x frame skip
+  stays on: RetroArch's frame skip renders at most `video_refresh_rate` frames a second
+  (`video_info->frame_time_target`), which the 120 Hz controller keeps at 120 while the screen runs
+  at 120, so every other frame is shown (60 Hz screen: every fourth). The audio stretcher starts from
+  the same ratio (`runloop_get_fastforward_ratio`).
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
