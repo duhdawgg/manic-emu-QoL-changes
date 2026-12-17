@@ -685,6 +685,10 @@ static void startGameLog(void) {
     return [[self getRetroArch] gameFramesPerSecond];
 }
 
+- (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits {
+    [[self getRetroArch] setHDREnabled:enabled paperWhiteNits:nits];
+}
+
 - (void)setHighRefreshRate:(BOOL)enabled {
     [[self getRetroArch] setHighRefreshRate:enabled];
 }

@@ -38,7 +38,23 @@ struct SettingItem {
              highRefreshRate,
              whatsNew,
              resumeGames,
-             backupSaves
+             backupSaves,
+             hdr,
+             hdrBrightness
+    }
+
+    /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
+    static let hdrBrightnessLevels: [(name: String, nits: Int)] = [("Dim", 120), ("Normal", 200), ("Bright", 300)]
+    static var hdrBrightnessNits: Int {
+        let saved = Settings.defalut.getExtraInt(key: ExtraKey.hdrBrightness.rawValue) ?? 200
+        return hdrBrightnessLevels.contains(where: { $0.nits == saved }) ? saved : 200
+    }
+    /// The screen can show HDR (EDR headroom above 1; iPhone OLED screens).
+    static var screenSupportsHDR: Bool {
+        if #available(iOS 16.0, *) {
+            return UIScreen.main.potentialEDRHeadroom > 1.0
+        }
+        return false
     }
     
     var type: ItemType
@@ -99,6 +115,8 @@ struct SettingItem {
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off))
         case .highRefreshRate:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) ? .on : .off))
+        case .hdr:
+            return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false) ? .on : .off))
         case .resumeGames:
             return .switch(.init(state: PlayViewController.resumeGamesEnabled ? .on : .off))
         default:
@@ -118,6 +136,7 @@ struct SettingItem {
                 .fpsCounter,
                 .highRefreshRate,
                 .resumeGames,
+                .hdr,
                 .appearance:
             return nil
             
@@ -129,6 +148,9 @@ struct SettingItem {
             
         case .whatsNew:
             return .chevron(ASChevron(title: QoLChangelog.currentBuild.map({ "Build \($0)" })))
+            
+        case .hdrBrightness:
+            return .chevron(ASChevron(title: Self.hdrBrightnessLevels.first(where: { $0.nits == Self.hdrBrightnessNits })?.name))
             
         default:
             return .chevron(ASChevron())
@@ -151,6 +173,8 @@ struct SettingItem {
             [R.Color.Yellow]
         case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate:
             [R.Color.Cyan]
+        case .hdr, .hdrBrightness:
+            [R.Color.Yellow]
         case .bios, .shaders, .userAgreement:
             [R.Color.Magenta]
         case .retro:
@@ -218,6 +242,10 @@ struct SettingItem {
             ASIcon.symbol(.playFill, colors: iconColors)
         case .backupSaves:
             ASIcon.symbol(.archiveboxFill, colors: iconColors)
+        case .hdr:
+            ASIcon.symbol(.sunMaxFill, colors: iconColors)
+        case .hdrBrightness:
+            ASIcon.symbol(.sunMin, colors: iconColors)
         }
     }
     
@@ -281,6 +309,10 @@ struct SettingItem {
             "Resume Games"
         case .backupSaves:
             "Back Up Saves"
+        case .hdr:
+            "HDR"
+        case .hdrBrightness:
+            "HDR Brightness"
         }
     }
     
@@ -331,6 +363,10 @@ struct SettingItem {
             return "Puts every game's save file and save states into one zip, to keep in Files or elsewhere."
         } else if type == .resumeGames {
             return "When you close a game, its spot is saved. The next time you open it, you can continue from there or start fresh."
+        } else if type == .hdr {
+            return "Shows games in HDR on this screen: brighter highlights, with true blacks. Not for DS at Resolution 2x to 4x yet. Uses more battery."
+        } else if type == .hdrBrightness {
+            return "How bright normal white is in HDR. Tap to change: Dim, Normal or Bright."
         } else if type == .highRefreshRate {
             return "Lets the game screen refresh at 120 Hz: smoother fast-forward and a little less input lag. Games keep their normal speed. Uses more battery; Low Power Mode keeps it at 60."
         }

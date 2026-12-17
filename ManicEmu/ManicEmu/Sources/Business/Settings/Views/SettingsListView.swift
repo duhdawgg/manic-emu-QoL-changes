@@ -74,10 +74,15 @@ class SettingsListView: BaseView {
                 datas[section] = [.init(type: .appearance),
                                   .init(type: .theme),
                                   .init(type: .skin),
-                                  .init(type: .shaders),
-                                  .init(type: .skinSound),
+                                  .init(type: .shaders)]
+                //HDR: only on screens that can show it
+                if SettingItem.screenSupportsHDR {
+                    datas[section]?.append(.init(type: .hdr))
+                    datas[section]?.append(.init(type: .hdrBrightness))
+                }
+                datas[section]?.append(contentsOf: [.init(type: .skinSound),
                                   .init(type: .rumble),
-                                  .init(type: .respectSilentMode)]
+                                  .init(type: .respectSilentMode)])
             case .controllers:
                 datas[section] = [.init(type: .fullScreenWhenConnectController)]
             case .system:
@@ -313,6 +318,14 @@ class SettingsListView: BaseView {
                         case .backupSaves:
                             ShareManager.backupSavesAndStates(in: hostingWindowScene)
                             
+                        case .hdrBrightness:
+                            //Dim -> Normal -> Bright -> Dim
+                            let levels = SettingItem.hdrBrightnessLevels
+                            let index = levels.firstIndex(where: { $0.nits == SettingItem.hdrBrightnessNits }) ?? 1
+                            Settings.defalut.updateExtra(key: ExtraKey.hdrBrightness.rawValue, value: levels[(index + 1) % levels.count].nits)
+                            reloadCell(for: .init(type: .hdrBrightness))
+                            NotificationCenter.default.post(name: R.NotificationName.HDRChange, object: self)
+                            
                         case .whatsNew:
                             if isWindowHasEnoughSpaceforIpadMultiColumnLayout {
                                 didTapDetailView?(WhatsNewView(showClose: false))
@@ -434,6 +447,11 @@ class SettingsListView: BaseView {
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: value)
                             NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: self)
+                            
+                        case .hdr:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.hdr.rawValue, value: value)
+                            NotificationCenter.default.post(name: R.NotificationName.HDRChange, object: self)
                             
                         case .coverScraping:
                             if isWindowHasEnoughSpaceforIpadMultiColumnLayout {

@@ -76,6 +76,8 @@ OTHER_CFLAGS = $(inherited) -DHAVE_UPDATE_ASSETS
 OTHER_CFLAGS = $(inherited) -DHAVE_UPDATE_CORE_INFO
 OTHER_CFLAGS = $(inherited) -DHAVE_VIDEO_FILTER
 OTHER_CFLAGS = $(inherited) -DHAVE_VULKAN
+// Manic QoL: HDR output (Settings > Look & Sound > HDR; MoltenVK shows HDR10 as ITU-R 2100 PQ with EDR)
+OTHER_CFLAGS = $(inherited) -DVULKAN_HDR_SWAPCHAIN
 OTHER_CFLAGS = $(inherited) -DHAVE_XDELTA
 //OTHER_CFLAGS = $(inherited) -DHAVE_XMB
 OTHER_CFLAGS = $(inherited) -DHAVE_ZLIB

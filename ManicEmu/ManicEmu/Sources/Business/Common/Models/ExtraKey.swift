@@ -115,4 +115,8 @@ enum ExtraKey: String {
     case highRefreshRate
     /// Settings > Play > Resume Games: save the game's spot when it closes and offer it next time (on by default).
     case resumeGames
+    /// Settings > Look & Sound > HDR: the game picture in HDR (screens that can show it).
+    case hdr
+    /// Settings > Look & Sound > HDR Brightness: how bright normal white is in HDR, in nits.
+    case hdrBrightness
 }

@@ -1726,6 +1726,23 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     manic_refresh_update_link();
 }
 
+- (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits {
+    // Manic QoL: HDR. The Vulkan driver compares video_hdr_enable every frame and rebuilds its
+    // swapchain (HDR10 or SDR) when it changed, and reads the brightness every frame. Where HDR
+    // can't be shown (no HDR10 swapchain format, or the OpenGL driver: DS 2x-4x), it stays SDR.
+    settings_t *settings = config_get_ptr();
+    if (!settings)
+        return;
+    if (nits < 80.0f)  nits = 80.0f;
+    if (nits > 600.0f) nits = 600.0f;
+    if (settings->bools.video_hdr_enable != (bool)enabled
+          || settings->floats.video_hdr_paper_white_nits != nits)
+        manic_game_log("Frontend", "HDR: %s, normal white %.0f nits%s", enabled ? "on" : "off", (double)nits,
+              video_driver_supports_hdr() ? "" : " (this screen/driver can't show HDR: stays SDR)");
+    configuration_set_float(settings, settings->floats.video_hdr_paper_white_nits, nits);
+    configuration_set_bool(settings, settings->bools.video_hdr_enable, enabled);
+}
+
 - (double)displayRefreshRate {
     return manic_hz_game ? (double)manic_hz_st.hz : 0.0;
 }

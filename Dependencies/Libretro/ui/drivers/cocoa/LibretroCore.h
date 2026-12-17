@@ -165,6 +165,10 @@ typedef NS_ENUM(NSInteger, LibretroNetplayEvent) {
 /// QoL build: the 120 Hz option (Settings > Play > 120 Hz) for the game about to load, or
 /// running. Call it before each game: games keep their speed either way (ui_cocoatouch.m).
 - (void)setHighRefreshRate:(BOOL)enabled;
+/// QoL build: HDR (Settings > Look & Sound > HDR) while a game runs: on/off and how bright
+/// normal white is, in nits. Changes show at the next frame. The game's start reads the same
+/// values from retroarch.cfg (video_hdr_enable, video_hdr_paper_white_nits).
+- (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits;
 /// QoL build: the game screen's measured refresh rate (120 or 60), 0 while not known.
 - (double)displayRefreshRate;
 /// QoL build: adds a line to the game log (Documents/Logs/game-log.txt, see runloop.c manic_game_log).

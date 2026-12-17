@@ -330,6 +330,23 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   runs `Game.matchCover(force: true)` (libretro's Named_Boxarts through `OnlineCoverManager`, the
   matcher imports already use) for every game with no cover. Icons and banners still need SteamGridDB.
 
+- **HDR (branch `claude/hdr`, owner asked Dec 17: "start both", HDR first, then DS read-back):**
+  Settings > Look & Sound > HDR (`ExtraKey.hdr`, off by default) and HDR Brightness (`ExtraKey.hdrBrightness`:
+  paper white 120/200/300 nits, Dim/Normal/Bright, tap cycles), listed only when
+  `UIScreen.main.potentialEDRHeadroom > 1` (`SettingItem.screenSupportsHDR`). RetroArch's own Vulkan
+  HDR code is switched on (`-DVULKAN_HDR_SWAPCHAIN` in `LibretroConfig.xcconfig`): with
+  `video_hdr_enable` it picks an HDR10 (A2B10G10R10 / ST2084 PQ) swapchain format when the surface
+  offers one, draws the look into an intermediate buffer and inverse-tonemaps SDR to PQ
+  (`hdr.frag`; max 1000 nits, contrast 5, expand gamut on: RetroArch's defaults), or passes an
+  HDR look's own output (Sony Megatron, in the downloaded slang pack). MoltenVK 1.2.8 (iPhone slice)
+  has `VK_EXT_swapchain_colorspace` and maps ST2084 to `kCGColorSpaceITUR_2100_PQ` with
+  `wantsExtendedDynamicRangeContent`. The game's start reads the values from retroarch.cfg
+  (`PlayViewController`'s config dict); `-[RetroArch_iOS setHDREnabled:paperWhiteNits:]` changes
+  them live (the driver rebuilds its swapchain when the flag changes and reads the brightness every
+  frame). The game log has "Frontend: HDR: on/off ..." and "Vulkan: swapchain WxH, format N, HDR10
+  (PQ)/SDR ..." (what the screen got). OpenGL (DS 2x-4x) stays SDR until the DS read-back build.
+  Not seen on a device yet. Checks: `CoreSource/tests/hdr/run.sh`.
+
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
 (GitHub often runs it late) it takes the newest `build-N` release here and signs it, using a
@@ -774,6 +791,12 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 10. **Owner tests build-152**, the one-tap switches build (branch `claude/fsr-switch`: FSR, 120 Hz, Battery Saver, High
     Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13);
     compile check run 150 passed (no warnings in the changed files).
+
+11. **HDR build** (branch `claude/hdr`, see Gotchas, "HDR"): compile check, then build with the owner's
+    OK. Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
+    game log if it stays SDR (its "Vulkan: swapchain" line says why).
+12. **DS read-back build** (after HDR): melonDS DS renders OpenGL off-screen and hands the frames over as
+    software frames, so DS 2x-4x runs on the Vulkan driver too (HDR, slang looks, 120 Hz measuring).
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

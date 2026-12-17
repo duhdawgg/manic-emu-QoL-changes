@@ -150,6 +150,8 @@ UINavigationControllerDelegate> {
 /// Manic QoL: the 120 Hz option for the game about to load, or running (ui_cocoatouch.m,
 /// manic_refresh_tick). Call it before each game.
 - (void)setHighRefreshRate:(BOOL)enabled;
+/// Manic QoL: HDR on/off and normal white's brightness while a game runs (ui_cocoatouch.m).
+- (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits;
 /// The game screen's measured refresh rate (120 or 60), 0 while not known.
 - (double)displayRefreshRate;
 - (void)appendShader:(NSString *_Nonnull)path prepend:(BOOL)prepend;

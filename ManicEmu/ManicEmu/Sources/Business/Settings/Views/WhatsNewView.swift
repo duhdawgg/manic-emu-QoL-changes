@@ -19,7 +19,10 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 13, 2026", changes: [
+        Entry(build: nil, date: "Dec 17, 2026", changes: [
+            "HDR (Settings > Look & Sound > HDR): games shown in HDR on the iPhone's OLED screen, with brighter highlights and true blacks. HDR Brightness sets how bright normal white is (Dim, Normal or Bright). Changes show at once, also during a game. Not for DS at Resolution 2x to 4x yet.",
+        ]),
+        Entry(build: 162, date: "Dec 13, 2026", changes: [
             "Cover Scraping works without a key: with no SteamGridDB key, choose Free Covers to fill in missing covers from libretro's free box art.",
         ]),
         Entry(build: 157, date: "Dec 13, 2026", changes: [

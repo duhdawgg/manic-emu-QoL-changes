@@ -38,6 +38,9 @@
 
 #include "../../verbosity.h"
 #include "../../configuration.h"
+#ifdef VULKAN_HDR_SWAPCHAIN
+#include "../../runloop.h" /* Manic QoL: manic_game_log */
+#endif
 
 #define VENDOR_ID_AMD 0x1002
 #define VENDOR_ID_NV 0x10DE
@@ -2381,6 +2384,13 @@ bool vulkan_create_swapchain(gfx_ctx_vulkan_data_t *vk,
    vk->context.swapchain_height       = swapchain_size.height;
 #ifdef VULKAN_HDR_SWAPCHAIN
    vk->context.swapchain_colour_space = format.colorSpace;
+   /* Manic QoL build: the game log says what the screen got (HDR test on the phone) */
+   manic_game_log("Vulkan", "swapchain %ux%u, format %d, %s%s",
+         (unsigned)swapchain_size.width, (unsigned)swapchain_size.height, (int)format.format,
+         (format.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT) ? "HDR10 (PQ)" : "SDR",
+         (vk->context.flags & VK_CTX_FLAG_HDR_SUPPORT)
+            ? (video_driver_supports_hdr() ? "" : ", no HDR10 format offered")
+            : ", no HDR colour space extension");
 #endif /* VULKAN_HDR_SWAPCHAIN */
 
    /* Make sure we create a backbuffer format that is as we expect. */

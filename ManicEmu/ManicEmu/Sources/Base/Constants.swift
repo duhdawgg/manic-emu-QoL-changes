@@ -1180,6 +1180,8 @@ extension _R {
         ///Settings > Play > FPS Counter was switched on or off.
         static let FPSCounterChange = NSNotification.Name(rawValue: "FPSCounterChange")
         static let HighRefreshRateChange = NSNotification.Name(rawValue: "HighRefreshRateChange")
+        ///Settings > Look & Sound > HDR or HDR Brightness changed.
+        static let HDRChange = NSNotification.Name(rawValue: "HDRChange")
         ///退出游戏
         static let QuitGaming = NSNotification.Name(rawValue: "QuitGaming")
         ///关闭硬核模式
