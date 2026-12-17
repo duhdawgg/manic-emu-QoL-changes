@@ -15,6 +15,8 @@
 #   - save states made with one renderer load into the other with identical results
 #   - the software renderer's custom layout output (the 1x path) matches an independent
 #     nearest-neighbor reference (scaled.py), also after live layout changes
+#   - the core's own OpenGL context (MANIC_OWN_GL_CONTEXT, what iOS builds use): a third build
+#     whose read-back software frames must equal the frontend-context build's, one frame late
 #   - the game frame count the FPS counter reads (retro_manic_game_frame_count, exported even
 #     though symbols are hidden by default, like with the iOS toolchain): exactly the 3D frames
 #     a test ROM draws at 60/30/20/0 FPS, with both renderers and across a save state load
@@ -215,5 +217,72 @@ LRH_SAVE_AT=30:"$W/out/gf1.state" run gf_save.log "$GLES" "$W/rom/rate1.nds" gle
 LRH_LOAD_AT=30:"$W/out/gf1.state" LRH_GAME_FRAMES=20,80 run gf_load.log "$GLES" "$W/rom/rate1.nds" gles 80 gf_load 999 $GL2 $COMMON "$NATIVE"
 gf_check gf_load.log 60 "every frame, state loaded at frame 30"
 
-[ $fail = 0 ] && echo "== OK: ES == desktop OpenGL everywhere, no GL errors, frontend framebuffer within 4096x4096, game frame counts exact"
+echo "== the core's own OpenGL context, read back as software frames (what iOS builds use)"
+# MANIC_OWN_GL_CONTEXT: the core never asks the frontend for an OpenGL context (so Manic keeps
+# its Vulkan driver), draws into a framebuffer of its own and hands each frame over one frame
+# late (read back through two pixel buffers). So its frame N must equal frame N-1 of the build
+# that draws into the frontend's framebuffer, pixel for pixel: every scene at 1x/2x/4x, the
+# phone layouts, live layout changes, save states loaded into it, the game frame counts.
+OB="$W/build-own"
+cmake -S "$SRC/melonds-ds" -B "$OB" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DENABLE_JIT=OFF \
+    -DCMAKE_C_VISIBILITY_PRESET=hidden -DCMAKE_CXX_VISIBILITY_PRESET=hidden -DCMAKE_VISIBILITY_INLINES_HIDDEN=ON \
+    -DENABLE_OPENGL=ON -DOPENGL_PROFILE=OpenGLES3 -DMANIC_OWN_GL_CONTEXT=ON "-DCMAKE_C_FLAGS=$STRICT_C" \
+    -DFETCHCONTENT_SOURCE_DIR_MELONDS="$SRC/melonDS" > "$W/cmake-own.log"
+cmake --build "$OB" -j"$(nproc)" > "$W/build-own.log"
+OWN="$OB/src/libretro/melondsds_libretro.so"
+nm -D --undefined-only "$OWN" | awk '{print $2}' | grep -E "^gl[A-Z]" | sort > "$W/imports-own.txt"
+extra="$(comm -23 "$W/imports-own.txt" "$W/es30.txt")"
+[ -z "$extra" ] || { echo "FAIL: the own-context build imports non-ES 3.0 functions: $extra"; fail=1; }
+echo "   $(wc -l < "$W/imports-own.txt") OpenGL imports, all ES 3.0"
+owncheck() {   # <log>: no context asked of the frontend, every frame a software frame
+    if grep -q "SET_HW_RENDER" "$1"; then echo "FAIL: $1: the own-context core asked the frontend for a context"; fail=1; fi
+    if grep -q "frame .* hw ->" "$1"; then echo "FAIL: $1: the own-context core handed over a hardware frame"; fail=1; fi
+}
+for t in 1 2 3 4 5 6; do
+    for scale in 1 2 4; do
+        run "o_s${t}_$scale.log" "$OWN" "$W/rom/test$t.nds" gles 41 "o_s${t}_$scale" 40 \
+            melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "$NATIVE"
+        owncheck "o_s${t}_$scale.log"
+        same "s${t}_gles${scale}_f0039.ppm" "o_s${t}_${scale}_f0040.ppm" "own context, scene $t ${scale}x differs from the frontend-context build"
+    done
+done
+echo "   6 scenes x 1x/2x/4x identical"
+for entry in $LAYOUTS; do
+    name="${entry%%:*}"; L="melonds_custom_layout_config=${entry#*:}"
+    for scale in 1 4; do
+        run "o_l_${name}$scale.log" "$OWN" "$W/rom/test1.nds" gles 41 "o_l_${name}$scale" 40 \
+            melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "$L"
+        owncheck "o_l_${name}$scale.log"
+        same "l_${name}_gles${scale}_f0039.ppm" "o_l_${name}${scale}_f0040.ppm" "own context, layout $name ${scale}x differs"
+    done
+done
+echo "   phone layouts at 1x/4x identical"
+for scale in 1 4; do
+    LRH_SET_AT="20:melonds_custom_layout_config=0,0,1311,983,1311,0,1311,983,2622,983;30:melonds_custom_layout_config=100,50,800,600,100,700,800,600,1000,1400" \
+        run "o_rotate$scale.log" "$OWN" "$W/rom/test1.nds" gles 41 "o_rotate$scale" 26,40 \
+        melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "melonds_custom_layout_config=0,0,1206,904,0,904,1206,904,1206,1808"
+    same "l_landscape_gles${scale}_f0039.ppm" "o_rotate${scale}_f0026.ppm" "own context, ${scale}x: frame after rotating differs"
+    same "l_letterbox_gles${scale}_f0039.ppm" "o_rotate${scale}_f0040.ppm" "own context, ${scale}x: frame after the second change differs (stale pixels?)"
+done
+echo "   live layout changes identical"
+for t in 1 4 6; do
+    R="$W/rom/test$t.nds"
+    for at in 0 5; do
+        f=$((at + 30)); F=$(printf %04d $f)
+        LRH_LOAD_AT=$at:"$W/out/ss_soft$t.state" run "o_ss_soft2gl${t}_$at.log" "$OWN" "$R" gles $((f + 1)) "o_ss_soft2gl${t}_$at" $f $GL2 $COMMON "$NATIVE"
+        LRH_LOAD_AT=$at:"$W/out/ss_gl$t.state" run "o_ss_gl2gl${t}_$at.log" "$OWN" "$R" gles $((f + 1)) "o_ss_gl2gl${t}_$at" $f $GL2 $COMMON "$NATIVE"
+        same "ss_ref_gl${t}_f0059.ppm" "o_ss_soft2gl${t}_${at}_f$F.ppm" "own context, scene $t: software state loaded (before frame $at) differs"
+        same "ss_ref_gl${t}_f0059.ppm" "o_ss_gl2gl${t}_${at}_f$F.ppm" "own context, scene $t: OpenGL state loaded (before frame $at) differs"
+    done
+done
+echo "   save states loaded into it identical"
+for k in 1 2 3 0; do
+    want=0; [ $k -gt 0 ] && want=$((60 / k))
+    LRH_GAME_FRAMES=20,80 run "o_gf_$k.log" "$OWN" "$W/rom/rate$k.nds" gles 80 "o_gf_$k" 999 \
+        melonds_render_mode=opengl melonds_opengl_resolution=2 $COMMON "$NATIVE"
+    gf_check "o_gf_$k.log" $want "own context, a 3D frame every $k"
+done
+
+[ $fail = 0 ] && echo "== OK: ES == desktop OpenGL everywhere, no GL errors, frontend framebuffer within 4096x4096, game frame counts exact, own-context read-back identical"
 exit $fail
