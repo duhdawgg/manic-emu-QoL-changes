@@ -1,5 +1,5 @@
-commit: a180a2e52b040c1f3071ccac10e81d80bc57a1da
-branch: claude/ds-gl-60hz
-run: 168
-result: skipped
+commit: d4e43741515cbf9629a83e724f95a56737313a7c
+branch: claude/hdr
+run: 171
+result: cancelled
 published: skipped
