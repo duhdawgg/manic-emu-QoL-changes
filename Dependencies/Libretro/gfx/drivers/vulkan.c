@@ -4424,6 +4424,16 @@ static bool vulkan_frame(void *data, const void *frame,
    use_main_buffer                               =
          ( vk->context->flags & VK_CTX_FLAG_HDR_ENABLE)
       && (!filter_chain || !vulkan_filter_chain_emits_hdr10(filter_chain));
+   /* Manic QoL build: the intermediate HDR buffer is only made in the resize
+    * block at the end of a frame. With HDR on when the game starts, the
+    * swapchain is HDR10 from the start, so the first frame would draw into a
+    * buffer that doesn't exist yet (a crash on the phone, build-176). Draw that
+    * frame straight to the screen and have the resize block make the buffer. */
+   if (use_main_buffer && vk->main_buffer.image == VK_NULL_HANDLE)
+   {
+      use_main_buffer = false;
+      vk->flags      |= VK_FLAG_SHOULD_RESIZE;
+   }
 #endif /* VULKAN_HDR_SWAPCHAIN */
 
    /* Bookkeeping on start of frame. */
