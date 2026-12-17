@@ -62,6 +62,9 @@ namespace MelonDsDs {
         void ContextReset(melonDS::NDS& nds, const CoreConfig& config);
         void ContextDestroyed();
         std::optional<RenderMode> GetRenderMode() const noexcept;
+        // Manic QoL build (MANIC_OWN_GL_CONTEXT): the OpenGL renderer's own context still needs
+        // its reset (the frontend never calls it, see render/own_context.hpp)
+        bool NeedsOwnContextReset() const noexcept;
     private:
         void SetRenderer(const CoreConfig& config);
         std::unique_ptr<RenderState> _renderState;

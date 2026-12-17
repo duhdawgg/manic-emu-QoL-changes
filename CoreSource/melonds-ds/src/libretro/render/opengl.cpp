@@ -352,8 +352,11 @@ void MelonDsDs::OpenGLRenderState::ContextReset(melonDS::NDS& nds, const CoreCon
 }
 
 #ifdef MANIC_OWN_GL_CONTEXT
-// The frame is read back as a software frame: top row first (no flip, glReadPixels starts at
-// the bottom) and in XRGB8888's byte order (B, G, R, X: melonDS's pixels are already in it).
+// The frame is read back as a software frame in XRGB8888's byte order (B, G, R, X: melonDS's
+// pixels are already in it). The picture itself is drawn exactly as for the frontend (bottom
+// up); ReadBackAndPresent flips it with a 1:1 copy, which picks the same pixels. (Flipping in
+// the vertex shader changed which of two source pixels a 2x-4x picture's nearest sampling
+// picks on the edges between them: ~1% of pixels differed in the Linux test.)
 static const char* const OWN_CONTEXT_SHADER_DEFINES = "#define MANIC_READBACK 1\n";
 #else
 static const char* const OWN_CONTEXT_SHADER_DEFINES = "";
@@ -582,6 +585,10 @@ void MelonDsDs::OpenGLRenderState::EnsureOwnTarget(unsigned width, unsigned heig
         return;
     if (!_ownRenderbuffer)
         glGenRenderbuffers(1, &_ownRenderbuffer);
+    if (!_ownFlipRenderbuffer)
+        glGenRenderbuffers(1, &_ownFlipRenderbuffer);
+    if (!_ownFlipFbo)
+        glGenFramebuffers(1, &_ownFlipFbo);
     if (!_ownPbo[0])
         glGenBuffers(2, _ownPbo);
     if (width == _ownTargetWidth && height == _ownTargetHeight)
@@ -594,6 +601,15 @@ void MelonDsDs::OpenGLRenderState::EnsureOwnTarget(unsigned width, unsigned heig
     GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE)
         retro::error("The core's own framebuffer ({}x{}) is incomplete: {}", width, height, static_cast<FormattedGLEnum>(status));
+    glBindRenderbuffer(GL_RENDERBUFFER, _ownFlipRenderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, _ownFlipFbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, _ownFlipRenderbuffer);
+    status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (status != GL_FRAMEBUFFER_COMPLETE)
+        retro::error("The core's flip framebuffer ({}x{}) is incomplete: {}", width, height, static_cast<FormattedGLEnum>(status));
+    glBindFramebuffer(GL_FRAMEBUFFER, s_ownFbo);
     for (int i = 0; i < 2; i++) {
         glBindBuffer(GL_PIXEL_PACK_BUFFER, _ownPbo[i]);
         glBufferData(GL_PIXEL_PACK_BUFFER, (GLsizeiptr)width * height * 4, nullptr, GL_STREAM_READ);
@@ -606,7 +622,12 @@ void MelonDsDs::OpenGLRenderState::EnsureOwnTarget(unsigned width, unsigned heig
 
 void MelonDsDs::OpenGLRenderState::ReadBackAndPresent(unsigned width, unsigned height) noexcept {
     const unsigned cur = _ownPboNext, prev = cur ^ 1u;
+    // Flip it top-down (row 0 = the picture's top, as a software frame), 1:1, then read that
+    glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, s_ownFbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, _ownFlipFbo);
+    glBlitFramebuffer(0, 0, width, height, 0, height, width, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, _ownFlipFbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
     glBindBuffer(GL_PIXEL_PACK_BUFFER, _ownPbo[cur]);
     glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -635,6 +656,11 @@ void MelonDsDs::OpenGLRenderState::DeleteOwnTarget() noexcept {
         glDeleteBuffers(2, _ownPbo);
     if (_ownRenderbuffer)
         glDeleteRenderbuffers(1, &_ownRenderbuffer);
+    if (_ownFlipRenderbuffer)
+        glDeleteRenderbuffers(1, &_ownFlipRenderbuffer);
+    if (_ownFlipFbo)
+        glDeleteFramebuffers(1, &_ownFlipFbo);
+    _ownFlipRenderbuffer = _ownFlipFbo = 0;
     if (s_ownFbo)
         glDeleteFramebuffers(1, &s_ownFbo);
     _ownPbo[0] = _ownPbo[1] = 0;

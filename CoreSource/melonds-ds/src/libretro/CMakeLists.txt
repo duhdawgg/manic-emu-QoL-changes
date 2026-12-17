@@ -204,6 +204,26 @@ if (HAVE_OPENGL OR HAVE_OPENGLES)
         render/opengl.cpp
         render/opengl.hpp
     )
+    # Manic EMU QoL build: the OpenGL renderer in a context of the core's own, read back as
+    # software frames, so the frontend keeps its Vulkan driver (render/own_context.hpp).
+    # On by default for iOS; the Linux tests build it both ways.
+    if (IOS)
+        set(DEFAULT_MANIC_OWN_GL_CONTEXT ON)
+    else ()
+        set(DEFAULT_MANIC_OWN_GL_CONTEXT OFF)
+    endif ()
+    option(MANIC_OWN_GL_CONTEXT "Render OpenGL in the core's own context and hand over read-back frames" ${DEFAULT_MANIC_OWN_GL_CONTEXT})
+    if (MANIC_OWN_GL_CONTEXT)
+        target_sources(melondsds_libretro PRIVATE
+            render/own_context.cpp
+            render/own_context.hpp
+        )
+        target_compile_definitions(melondsds_libretro PUBLIC MANIC_OWN_GL_CONTEXT)
+        if (NOT APPLE)
+            find_library(MANIC_EGL_LIBRARY EGL REQUIRED)
+            target_link_libraries(melondsds_libretro PUBLIC ${MANIC_EGL_LIBRARY})
+        endif ()
+    endif ()
 endif()
 
 if (HAVE_OPENGL)

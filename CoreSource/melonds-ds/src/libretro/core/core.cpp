@@ -37,6 +37,7 @@
 #include "../microphone.hpp"
 #include "../message/error.hpp"
 #include "../render/render.hpp"
+#include "../libretro.hpp" // HardwareContextReset (Manic QoL: the own OpenGL context)
 #include "../retro/task_queue.hpp"
 #include "render/software.hpp"
 
@@ -163,6 +164,12 @@ void MelonDsDs::CoreState::Run() noexcept {
     if (!_ndsSramInstalled) [[unlikely]] {
         InstallNdsSram();
         _ndsSramInstalled = true;
+    }
+
+    if (_renderState.NeedsOwnContextReset()) [[unlikely]] {
+        // Manic QoL build: the OpenGL renderer runs in the core's own context, which no
+        // frontend resets; do what the frontend's reset would (errors end the core, as there)
+        HardwareContextReset();
     }
 
     if (_renderState.Ready()) [[likely]] {

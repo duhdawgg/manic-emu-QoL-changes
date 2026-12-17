@@ -113,6 +113,8 @@ namespace MelonDsDs {
         void ReadBackAndPresent(unsigned width, unsigned height) noexcept;
         void DeleteOwnTarget() noexcept;
         GLuint _ownRenderbuffer = 0;
+        GLuint _ownFlipFbo = 0;          // the picture flipped top-down (a 1:1 blit), read back
+        GLuint _ownFlipRenderbuffer = 0;
         GLuint _ownPbo[2] = {0, 0};
         unsigned _ownPboWidth[2] = {0, 0};
         unsigned _ownPboHeight[2] = {0, 0};

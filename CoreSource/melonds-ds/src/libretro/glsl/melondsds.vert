@@ -17,9 +17,7 @@ void main()
 {
     vec4 fpos;
     fpos.xy = ((vPosition * 2.0) / uScreenSize) - 1.0;
-#ifndef MANIC_READBACK
-    fpos.y *= -1.0; // the frontend reads the framebuffer bottom-up
-#endif
+    fpos.y *= -1.0;
     fpos.z = 0.0;
     fpos.w = 1.0;
     gl_Position = fpos;

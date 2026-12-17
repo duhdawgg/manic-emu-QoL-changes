@@ -145,6 +145,14 @@ void MelonDsDs::RenderStateWrapper::ContextDestroyed() {
 #endif
 }
 
+bool MelonDsDs::RenderStateWrapper::NeedsOwnContextReset() const noexcept {
+#if (defined(HAVE_OPENGL) || defined(HAVE_OPENGLES)) && defined(MANIC_OWN_GL_CONTEXT)
+    if (auto glRenderState = dynamic_cast<const OpenGLRenderState*>(_renderState.get()))
+        return glRenderState->NeedsOwnContextReset();
+#endif
+    return false;
+}
+
 std::optional<MelonDsDs::RenderMode> MelonDsDs::RenderStateWrapper::GetRenderMode() const noexcept {
 #if defined(HAVE_OPENGL) || defined(HAVE_OPENGLES)
     if (dynamic_cast<SoftwareRenderState*>(_renderState.get()))
