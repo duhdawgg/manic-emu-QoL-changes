@@ -1793,17 +1793,22 @@ extension PlayViewController {
         updateDualScreenViews()
     }
     
+    ///QoL build (DS read-back build): the DS core runs its OpenGL renderer (2x-4x) in a context
+    ///of its own and hands over read-back frames (MANIC_OWN_GL_CONTEXT in the core), so
+    ///RetroArch keeps its Vulkan driver for DS 2x-4x too: the game's own (slang) look applies
+    ///as on every other system. False only for a core that still asks RetroArch for OpenGL.
+    static let dsOpenGLKeepsVulkan = true
+    
     ///The display shader to use (path relative to R.Path.Shaders), or nil for none: the game's
-    ///choice, except for DS at 2x-4x (OpenGL renderer), where RetroArch runs its OpenGL video
-    ///driver, which only runs GLSL shaders: there the GLSL version of the same look is used
-    ///(nil if it has none, e.g. a saved custom tweak).
+    ///choice. (Before the DS read-back build, DS at 2x-4x ran RetroArch's OpenGL video driver,
+    ///which only runs GLSL shaders, so the GLSL version of the same look was used there.)
     private func shaderRelativePath(dsRenderMode renderMode: String?) -> String? {
         guard let shaderPath = Prefference.defalut.getPrefference(kind: .shader,
                                                                   storeKey: .shaderKey(gameId: manicGame.id,
                                                                                        isGlsl: manicGame.supportGlslShaders),
                                                                   bestEfforts: true)?.shaderValue,
               !shaderPath.isEmpty else { return nil }
-        if manicGame.gameType == .ds && renderMode == "opengl" {
+        if manicGame.gameType == .ds && renderMode == "opengl" && !Self.dsOpenGLKeepsVulkan {
             return Shader.glslEquivalent(ofRelativePath: shaderPath)
         }
         return shaderPath

@@ -85,7 +85,7 @@ jobs:
           set -o pipefail
           GLFLAGS="-DENABLE_OPENGL=OFF"
           if [ "${{ steps.opts.outputs.gl }}" = "ON" ]; then
-            GLFLAGS="-DENABLE_OPENGL=ON -DOPENGL_PROFILE=OpenGLES3"
+            GLFLAGS="-DENABLE_OPENGL=ON -DOPENGL_PROFILE=OpenGLES3 -DMANIC_OWN_GL_CONTEXT=ON"
           fi
           cmake -B build \
             --toolchain ./cmake/toolchain/ios.toolchain.cmake \
@@ -125,6 +125,10 @@ jobs:
             # The OpenGL ES renderer may only use core OpenGL ES 3.0 (what iOS has): every GL
             # function the core imports must be declared in the SDK's ES3 header.
             otool -L "$LIB" | grep -q "OpenGLES.framework" || { echo "error: OpenGL ES build doesn't link OpenGLES.framework"; exit 1; }
+            # Manic QoL: the OpenGL renderer runs in the core's own EAGLContext (made through the
+            # Objective-C runtime) and hands read-back software frames to the frontend, which keeps
+            # its Vulkan driver (render/own_context.hpp)
+            nm -u "$LIB" | grep -q "_objc_getClass" || { echo "error: core lacks its own OpenGL context (MANIC_OWN_GL_CONTEXT)"; exit 1; }
             SDK=$(xcrun --sdk iphoneos --show-sdk-path)
             grep -ohE "GL_APIENTRY gl[A-Za-z0-9]+" "$SDK/System/Library/Frameworks/OpenGLES.framework/Headers/ES3/gl.h" | awk '{print $2}' | sort -u > /tmp/es3.txt
             echo "Functions in the SDK's OpenGL ES 3.0 header: $(wc -l < /tmp/es3.txt)"
