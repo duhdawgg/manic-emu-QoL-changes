@@ -21,6 +21,7 @@ enum QoLChangelog {
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 17, 2026", changes: [
             "HDR (Settings > Look & Sound > HDR): games shown in HDR on the iPhone's OLED screen, with brighter highlights and true blacks. HDR Brightness sets how bright normal white is (Dim, Normal or Bright). Changes show at once, also during a game. Not for DS at Resolution 2x to 4x yet.",
+            "Fast-forward speeds match the 120 Hz screen: 2x now runs the game at 80 frames a second (a third faster) and 3x at 120 (twice as fast, one frame per refresh). 4x and 5x are unchanged.",
         ]),
         Entry(build: 162, date: "Dec 13, 2026", changes: [
             "Cover Scraping works without a key: with no SteamGridDB key, choose Free Covers to fill in missing covers from libretro's free box art.",
