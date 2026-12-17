@@ -251,8 +251,8 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   AirPlay, OpenGL, fast-forward, pauses, heavy frames; the Vulkan collector with a stand-in for
   MoltenVK 1.2.8's history; ASan/UBSan, TSan; hook checks). Run it after touching any of it.
 - **3DS texture filter (from the texture filter build, branch `claude/texture-filter`):** game menu
-  and game settings > Texture Filter, Azahar games only (`GameOption.azaharTextureFilter`, the
-  enum's last case): Off, Bicubic, ScaleForce, xBRZ, MMPX (`GameOption.AzaharTextureFilter`). It's
+  and game settings > Texture Filter, Azahar games only (`GameOption.azaharTextureFilter`, right
+  after `fpsCounter`; the enum's last case until build-152 added the switches): Off, Bicubic, ScaleForce, xBRZ, MMPX (`GameOption.AzaharTextureFilter`). It's
   Azahar's `citra_texture_filter`, kept in the game's own Core Settings store (Prefference
   `.coreOptions`, per game; read merged with the 3DS-wide store, `SpecialCoreOption.storedCoreConfigs`),
   so the Core Settings screen shows the same; the boot path (`SpecialCoreOption.resolvedCoreConfigs`) already applies
@@ -300,7 +300,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   - Already in upstream Manic (nothing built): per-game haptic styles, library search, "last
     played" sort.
 - **FSR switch (owner asked Dec 13; branch `claude/fsr-switch`, from main = build-141):** game menu >
-  FSR (`GameOption.fsrToggle`, the enum's last case, right after Shaders; a switch, per game; only
+  FSR (`GameOption.fsrToggle`, the enum's last case when added, right after Shaders; a switch, per game; only
   for libretro games on slang looks, i.e. every system this build ships). On: the game's own look
   becomes `default/slang/upscale/FSR.slangp` and the look it had of its own is kept in UserDefaults
   `QoLFSRPrevious.<gameId>` ("<none>" = it used its system's or the global look). Off: that look
