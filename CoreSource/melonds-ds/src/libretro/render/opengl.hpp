@@ -61,6 +61,11 @@ namespace MelonDsDs {
 
         void ContextReset(melonDS::NDS& nds, const CoreConfig& config);
         void ContextDestroyed();
+#ifdef MANIC_OWN_GL_CONTEXT
+        // The core's own context (render/own_context.hpp) is made in the constructor; nothing
+        // calls ContextReset for it, so the core does before its first frame (CoreState::Run).
+        [[nodiscard]] bool NeedsOwnContextReset() const noexcept { return !_contextInitialized; }
+#endif
     private:
         struct Vertex {
             vec2 position;
@@ -99,6 +104,22 @@ namespace MelonDsDs {
         ShaderConfig GL_ShaderConfig {};
 
         GLuint ubo = 0;
+#ifdef MANIC_OWN_GL_CONTEXT
+        // The frame is drawn into _ownFbo (one renderbuffer, resized with the layout; the
+        // framebuffer object stays the same, since glsm keeps its name) and read back
+        // through two pixel buffers: this frame's goes into one while last frame's, in the
+        // other, is handed to the frontend.
+        void EnsureOwnTarget(unsigned width, unsigned height) noexcept;
+        void ReadBackAndPresent(unsigned width, unsigned height) noexcept;
+        void DeleteOwnTarget() noexcept;
+        GLuint _ownRenderbuffer = 0;
+        GLuint _ownPbo[2] = {0, 0};
+        unsigned _ownPboWidth[2] = {0, 0};
+        unsigned _ownPboHeight[2] = {0, 0};
+        unsigned _ownTargetWidth = 0;
+        unsigned _ownTargetHeight = 0;
+        unsigned _ownPboNext = 0; // the pixel buffer this frame is read into
+#endif
 
 #ifdef HAVE_TRACY
         std::optional<OpenGlTracyCapture> _tracyCapture;

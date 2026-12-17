@@ -20,5 +20,9 @@ void main()
             pixel = vec4(1.0 - pixel.r, 1.0 - pixel.g, 1.0 - pixel.b, pixel.a);
         }
     }
+#ifdef MANIC_READBACK
+    oColor = vec4(pixel.rgb, 1.0); // read back as XRGB8888 bytes (B, G, R, X)
+#else
     oColor = vec4(pixel.bgr, 1.0);
+#endif
 }

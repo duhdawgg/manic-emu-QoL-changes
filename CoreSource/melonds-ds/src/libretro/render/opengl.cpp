@@ -31,6 +31,9 @@
 
 #include "../core/core.hpp"
 #include "exceptions.hpp"
+#ifdef MANIC_OWN_GL_CONTEXT
+#include "own_context.hpp"
+#endif
 #include "format.hpp"
 #include "screenlayout.hpp"
 #include "tracy.hpp"
@@ -137,6 +140,27 @@ extern retro_hw_render_callback hw_render;
 
 static const char* const SHADER_PROGRAM_NAME = "melonDS DS Shader Program";
 
+#ifdef MANIC_OWN_GL_CONTEXT
+// The core's own framebuffer (see opengl.hpp): what glsm gets as the "frontend's" framebuffer.
+static GLuint s_ownFbo = 0;
+static uintptr_t OwnCurrentFramebuffer() { return s_ownFbo; }
+static retro_proc_address_t OwnGetProcAddress(const char* name) {
+    return reinterpret_cast<retro_proc_address_t>(MelonDsDs::OwnGl::GetProcAddress(name));
+}
+// glsm asks for its context through the environment callback (SET_HW_RENDER); answer it here
+// with the core's own context instead of asking the frontend, which then keeps its own video
+// driver. Everything else goes to the frontend as usual.
+static bool OwnEnvironment(unsigned cmd, void* data) {
+    if (cmd == RETRO_ENVIRONMENT_SET_HW_RENDER) {
+        auto* cb = static_cast<retro_hw_render_callback*>(data);
+        cb->get_current_framebuffer = OwnCurrentFramebuffer;
+        cb->get_proc_address = OwnGetProcAddress;
+        return true;
+    }
+    return retro::environment(cmd, data);
+}
+#endif
+
 // Debug labels need glObjectLabel (OpenGL 4.3 / ES 3.2 / KHR_debug), which OpenGL ES 3.0
 // (and iOS) doesn't have; on ES builds labels are skipped.
 static void LabelObject(bool debugAvailable, GLenum identifier, GLuint name, const char* label) noexcept {
@@ -172,7 +196,15 @@ MelonDsDs::OpenGLRenderState::OpenGLRenderState() {
     params.minor = 2;
     params.context_reset = HardwareContextReset;
     params.context_destroy = HardwareContextDestroyed;
+#ifdef MANIC_OWN_GL_CONTEXT
+    if (!OwnGl::Create()) {
+        retro::error("Couldn't create the core's own OpenGL context");
+        throw opengl_not_initialized_exception();
+    }
+    params.environ_cb = OwnEnvironment;
+#else
     params.environ_cb = retro::environment;
+#endif
     params.stencil = false;
     params.framebuffer_lock = nullptr;
 
@@ -191,9 +223,11 @@ MelonDsDs::OpenGLRenderState::OpenGLRenderState() {
     // (SET_HW_RENDER only records the request; the framebuffer is created after loading.)
     hw_render.depth = false;
     hw_render.stencil = false;
+#ifndef MANIC_OWN_GL_CONTEXT
     if (!retro::set_hw_render(hw_render)) {
         throw opengl_not_initialized_exception();
     }
+#endif
 
 #ifndef NDEBUG
     retro_assert(hw_render.debug_context);
@@ -212,6 +246,9 @@ MelonDsDs::OpenGLRenderState::~OpenGLRenderState() noexcept {
         glDeleteVertexArrays(1, &vao);
         glDeleteBuffers(1, &vbo);
         glDeleteProgram(_screenProgram);
+#ifdef MANIC_OWN_GL_CONTEXT
+        DeleteOwnTarget();
+#endif
         glsm_ctl(GLSM_CTL_STATE_UNBIND, nullptr);
 
 #ifdef HAVE_TRACY
@@ -221,6 +258,10 @@ MelonDsDs::OpenGLRenderState::~OpenGLRenderState() noexcept {
     glsm_ctl(GLSM_CTL_STATE_CONTEXT_DESTROY, nullptr);
     gl_query_core_context_unset();
 
+#ifdef MANIC_OWN_GL_CONTEXT
+    // The frontend never had a context of ours to drop: just release our own.
+    OwnGl::Destroy();
+#else
     // Disable OpenGL hardware rendering;
     // this may not actually tear down the OpenGL context
     // (i.e. the frame may still be presented with OpenGL),
@@ -228,6 +269,7 @@ MelonDsDs::OpenGLRenderState::~OpenGLRenderState() noexcept {
     retro_hw_render_callback none {};
     none.context_type = RETRO_HW_CONTEXT_NONE;
     retro::set_hw_render(none);
+#endif
 }
 
 void MelonDsDs::OpenGLRenderState::ContextReset(melonDS::NDS& nds, const CoreConfig& config) {
@@ -236,8 +278,18 @@ void MelonDsDs::OpenGLRenderState::ContextReset(melonDS::NDS& nds, const CoreCon
 
     // Initialize all OpenGL function pointers
     retro::debug("Initializing OpenGL function pointers");
+#ifdef MANIC_OWN_GL_CONTEXT
+    OwnGl::MakeCurrent();
+#endif
     glsm_ctl(GLSM_CTL_STATE_CONTEXT_RESET, nullptr);
     TracyGpuContext; // Must be called AFTER the function pointers are bound!
+#ifdef MANIC_OWN_GL_CONTEXT
+    // The core's own framebuffer, which glsm takes as the frontend's (a 1x1 target until the
+    // first frame sizes it to the layout).
+    if (!s_ownFbo)
+        glGenFramebuffers(1, &s_ownFbo);
+    EnsureOwnTarget(1, 1);
+#endif
 
     const char *vendor   = (const char*)glGetString(GL_VENDOR);
     const char *rendererName = (const char*)glGetString(GL_RENDERER);
@@ -299,6 +351,14 @@ void MelonDsDs::OpenGLRenderState::ContextReset(melonDS::NDS& nds, const CoreCon
     retro::debug("OpenGL context reset successfully.");
 }
 
+#ifdef MANIC_OWN_GL_CONTEXT
+// The frame is read back as a software frame: top row first (no flip, glReadPixels starts at
+// the bottom) and in XRGB8888's byte order (B, G, R, X: melonDS's pixels are already in it).
+static const char* const OWN_CONTEXT_SHADER_DEFINES = "#define MANIC_READBACK 1\n";
+#else
+static const char* const OWN_CONTEXT_SHADER_DEFINES = "";
+#endif
+
 // Sets up OpenGL resources specific to melonDS
 void MelonDsDs::OpenGLRenderState::SetUpCoreOpenGlState(const CoreConfig& config) {
     ZoneScopedN(TracyFunction);
@@ -318,8 +378,8 @@ void MelonDsDs::OpenGLRenderState::SetUpCoreOpenGlState(const CoreConfig& config
     // The shader files have no #version line; kShaderHeader picks desktop GLSL or GLSL ES.
     bool shaderCompiled = melonDS::OpenGL::CompileVertexFragmentProgram(
         _screenProgram,
-        std::string(kShaderHeader) + embedded_melondsds_vertex_shader,
-        std::string(kShaderHeader) + embedded_melondsds_fragment_shader,
+        std::string(kShaderHeader) + OWN_CONTEXT_SHADER_DEFINES + embedded_melondsds_vertex_shader,
+        std::string(kShaderHeader) + OWN_CONTEXT_SHADER_DEFINES + embedded_melondsds_fragment_shader,
         SHADER_PROGRAM_NAME,
         {
             {"vPosition", 0},
@@ -387,8 +447,14 @@ void MelonDsDs::OpenGLRenderState::Render(
     TracyGpuZone(TracyFunction);
     retro_assert(nds.GetRenderer3D().Accelerated);
 
+#ifdef MANIC_OWN_GL_CONTEXT
+    OwnGl::MakeCurrent();
+#endif
     glsm_ctl(GLSM_CTL_STATE_BIND, nullptr);
 
+#ifdef MANIC_OWN_GL_CONTEXT
+    EnsureOwnTarget(screenLayout.BufferWidth(), screenLayout.BufferHeight());
+#endif
     GLuint current_fbo = glsm_get_current_framebuffer();
     // Tell OpenGL that we want to draw to (and read from) the screen framebuffer
     glBindFramebuffer(GL_FRAMEBUFFER, current_fbo);
@@ -464,7 +530,12 @@ void MelonDsDs::OpenGLRenderState::Render(
         glDrawArrays(GL_TRIANGLES, 0, vertexCount);
     }
 
+#ifdef MANIC_OWN_GL_CONTEXT
+    // Read this frame back and hand the frontend the one before (see opengl.hpp)
+    ReadBackAndPresent(screenLayout.BufferWidth(), screenLayout.BufferHeight());
+#else
     glFlush();
+#endif
 
     // Hand the frontend a clean state. glsm only resets what went through its wrappers, and
     // the renderer calls OpenGL directly. On OpenGL ES a leftover vertex array or buffer
@@ -494,14 +565,84 @@ void MelonDsDs::OpenGLRenderState::Render(
     }
 #endif
 
+#ifndef MANIC_OWN_GL_CONTEXT
     retro::video_refresh(
         RETRO_HW_FRAME_BUFFER_VALID,
         screenLayout.BufferWidth(),
         screenLayout.BufferHeight(),
         0
     );
+#endif
     TracyGpuCollect;
 }
+
+#ifdef MANIC_OWN_GL_CONTEXT
+void MelonDsDs::OpenGLRenderState::EnsureOwnTarget(unsigned width, unsigned height) noexcept {
+    if (width == 0 || height == 0)
+        return;
+    if (!_ownRenderbuffer)
+        glGenRenderbuffers(1, &_ownRenderbuffer);
+    if (!_ownPbo[0])
+        glGenBuffers(2, _ownPbo);
+    if (width == _ownTargetWidth && height == _ownTargetHeight)
+        return;
+    glBindRenderbuffer(GL_RENDERBUFFER, _ownRenderbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, s_ownFbo);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, _ownRenderbuffer);
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (status != GL_FRAMEBUFFER_COMPLETE)
+        retro::error("The core's own framebuffer ({}x{}) is incomplete: {}", width, height, static_cast<FormattedGLEnum>(status));
+    for (int i = 0; i < 2; i++) {
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, _ownPbo[i]);
+        glBufferData(GL_PIXEL_PACK_BUFFER, (GLsizeiptr)width * height * 4, nullptr, GL_STREAM_READ);
+        _ownPboWidth[i] = _ownPboHeight[i] = 0; // nothing read into it at this size yet
+    }
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    _ownTargetWidth = width;
+    _ownTargetHeight = height;
+}
+
+void MelonDsDs::OpenGLRenderState::ReadBackAndPresent(unsigned width, unsigned height) noexcept {
+    const unsigned cur = _ownPboNext, prev = cur ^ 1u;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, s_ownFbo);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, _ownPbo[cur]);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    _ownPboWidth[cur] = width;
+    _ownPboHeight[cur] = height;
+    glFlush(); // start the copy now; it's mapped at the next frame
+
+    // Last frame's copy is done by now (a whole frame later), so mapping it doesn't wait.
+    // Right after a size change there is none yet: hand over this frame's (that one waits).
+    const unsigned show = (_ownPboWidth[prev] == width && _ownPboHeight[prev] == height) ? prev : cur;
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, _ownPbo[show]);
+    const void* pixels = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)width * height * 4, GL_MAP_READ_BIT);
+    if (pixels) {
+        // The frontend copies the frame during this call (it's a software frame)
+        retro::video_refresh(pixels, width, height, (size_t)width * 4);
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+    } else {
+        retro::video_refresh(nullptr, width, height, (size_t)width * 4); // show the last one again
+    }
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    _ownPboNext = prev;
+}
+
+void MelonDsDs::OpenGLRenderState::DeleteOwnTarget() noexcept {
+    if (_ownPbo[0])
+        glDeleteBuffers(2, _ownPbo);
+    if (_ownRenderbuffer)
+        glDeleteRenderbuffers(1, &_ownRenderbuffer);
+    if (s_ownFbo)
+        glDeleteFramebuffers(1, &s_ownFbo);
+    _ownPbo[0] = _ownPbo[1] = 0;
+    _ownRenderbuffer = 0;
+    s_ownFbo = 0;
+    _ownTargetWidth = _ownTargetHeight = 0;
+}
+#endif
 
 void MelonDsDs::OpenGLRenderState::ContextDestroyed() {
     ZoneScopedN(TracyFunction);
