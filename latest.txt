@@ -1,5 +1,5 @@
-commit: c0924ba957fcf67cd49545c2a6ee6b5f74eb05f0
+commit: 0ebd5f1970622c5705c1bf9b42abd0a34f298171
 branch: claude/hdr
-run: 173
+run: 176
 result: success
-published: skipped
+published: success
