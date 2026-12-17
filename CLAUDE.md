@@ -345,7 +345,14 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   them live (the driver rebuilds its swapchain when the flag changes and reads the brightness every
   frame). The game log has "Frontend: HDR: on/off ..." and "Vulkan: swapchain WxH, format N, HDR10
   (PQ)/SDR ..." (what the screen got). OpenGL (DS 2x-4x) stays SDR until the DS read-back build.
-  Not seen on a device yet. Checks: `CoreSource/tests/hdr/run.sh`.
+  Two crashes opening a game with HDR on, both fixed (owner, Dec 17): build-176 drew the first frame
+  into `vk->main_buffer` (the HDR intermediate), which upstream only makes in the resize block at the
+  end of a frame; now that frame goes straight to the screen and sets `VK_FLAG_SHOULD_RESIZE`. Build-179
+  then crashed one step earlier (owner's crash report: `vulkan_filter_chain_get_preset` <
+  `vulkan_init_default_filter_chain` < `vulkan_init`): upstream's HDR check there read
+  `vk->filter_chain`, still NULL when the driver starts; it now reads `vk->filter_chain_default`. Its
+  game log showed the swapchain itself was fine: "Vulkan: swapchain 1206x2622, format 64, HDR10 (PQ)"
+  (64 = A2B10G10R10). Checks: `CoreSource/tests/hdr/run.sh`.
   Same build (owner, Dec 17: "Switch to 60/120/240"; 60/80/120 was tried first): fast-forward 2x is
   ratio 2 (120 fps, one frame per 120 Hz refresh, frame skip off; was 1.35) and 3x is 4 (240 fps,
   was 3), in `PlayViewController.updateFastforward`; 4x (5) and 5x (7) unchanged. At 3x frame skip
