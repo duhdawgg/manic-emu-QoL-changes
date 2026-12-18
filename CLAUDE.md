@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-195's branch** (`claude/covers`, Dec 18 2026, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
+- **main = build-202's branch** (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -762,6 +762,11 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   Gotchas, "Covers"; got a Mac on the 2nd try). IPA checked against build-191, same 471 files: the app, Info.plist (only
   CFBundleVersion 1195), System.core (+ `BoxArts/`, identical to the repo; nothing else changed), Assets.car and
   RealmSwift (as before). Libretro byte-identical; all cores byte-identical to `Cores/`.
+- ROM hack covers, **build-202** (published Dec 18 2026, not tested yet; owner: "Frame with name banner, build it after
+  covers ship"; branch `claude/hack-covers`, commit 374f1f08 = build-195 + the hack covers, see Gotchas, "ROM hack covers";
+  started by hand (workflow_dispatch), got a Mac at once). IPA checked against build-195, same 471 files: the app,
+  Info.plist (only CFBundleVersion 1202), System.core (+ the 5 `BoxArts/*.ids.txt`, identical to the repo; nothing else
+  changed), Assets.car and RealmSwift (as before). All cores byte-identical to `Cores/`.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
