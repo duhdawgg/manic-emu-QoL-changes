@@ -2862,12 +2862,16 @@ static bool vulkan_init_default_filter_chain(vk_t *vk)
 #ifdef VULKAN_HDR_SWAPCHAIN
    if (vk->context->flags & VK_CTX_FLAG_HDR_ENABLE)
    {
-      struct video_shader* shader_preset = vulkan_filter_chain_get_preset(
-      vk->filter_chain);
+      /* Manic QoL build: upstream read vk->filter_chain here, which is still NULL
+       * when the driver starts (only this default chain exists yet), so starting a
+       * game with HDR on crashed in vulkan_filter_chain_get_preset (build-179,
+       * owner's crash report). This function is about the default chain. */
+      vulkan_filter_chain_t *chain       = (vulkan_filter_chain_t*)vk->filter_chain_default;
+      struct video_shader* shader_preset = vulkan_filter_chain_get_preset(chain);
       VkFormat rt_format = (shader_preset && shader_preset->passes)
-         ? vulkan_filter_chain_get_pass_rt_format(vk->filter_chain, shader_preset->passes - 1)
+         ? vulkan_filter_chain_get_pass_rt_format(chain, shader_preset->passes - 1)
          : VK_FORMAT_UNDEFINED;
-      bool emits_hdr10 = shader_preset && shader_preset->passes && vulkan_filter_chain_emits_hdr10(vk->filter_chain);
+      bool emits_hdr10 = shader_preset && shader_preset->passes && vulkan_filter_chain_emits_hdr10(chain);
 
       if (vulkan_is_hdr10_format(rt_format))
       {

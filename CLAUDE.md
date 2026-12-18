@@ -345,7 +345,14 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   them live (the driver rebuilds its swapchain when the flag changes and reads the brightness every
   frame). The game log has "Frontend: HDR: on/off ..." and "Vulkan: swapchain WxH, format N, HDR10
   (PQ)/SDR ..." (what the screen got). OpenGL (DS 2x-4x) stays SDR until the DS read-back build.
-  Not seen on a device yet. Checks: `CoreSource/tests/hdr/run.sh`.
+  Two crashes opening a game with HDR on, both fixed (owner, Dec 17): build-176 drew the first frame
+  into `vk->main_buffer` (the HDR intermediate), which upstream only makes in the resize block at the
+  end of a frame; now that frame goes straight to the screen and sets `VK_FLAG_SHOULD_RESIZE`. Build-179
+  then crashed one step earlier (owner's crash report: `vulkan_filter_chain_get_preset` <
+  `vulkan_init_default_filter_chain` < `vulkan_init`): upstream's HDR check there read
+  `vk->filter_chain`, still NULL when the driver starts; it now reads `vk->filter_chain_default`. Its
+  game log showed the swapchain itself was fine: "Vulkan: swapchain 1206x2622, format 64, HDR10 (PQ)"
+  (64 = A2B10G10R10). Checks: `CoreSource/tests/hdr/run.sh`.
   Same build (owner, Dec 17: "Switch to 60/120/240"; 60/80/120 was tried first): fast-forward 2x is
   ratio 2 (120 fps, one frame per 120 Hz refresh, frame skip off; was 1.35) and 3x is 4 (240 fps,
   was 3), in `PlayViewController.updateFastforward`; 4x (5) and 5x (7) unchanged. At 3x frame skip
@@ -686,6 +693,16 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
     System.core (zip timestamps only; same content). All cores byte-identical to `Cores/`. The SideStore
     copy (2.0.176) matches the release except the two Info.plists and the garbled music file name.
     ipa-signer was run by hand.
+- HDR crash fix, **build-179** (published Dec 17 2026; owner: "Yes build it"; branch `claude/hdr`, commit
+  10b2fe39 = build-176 + the first-frame HDR fix, see Gotchas, "HDR"; got a Mac at once). IPA checked against
+  build-176, same 471 files: the app (UUID/date), Libretro, RealmSwift (as before), Info.plist (only
+  CFBundleVersion 1179), Assets.car and System.core (zip timestamps only, same content). All cores
+  byte-identical to `Cores/`. ipa-signer was run by hand; SideStore lists 2.0.179.
+- HDR start-crash fix, **build-184** (published Dec 18 2026 after 22 tries for a Mac, 16:47 Dec 17 to 01:30
+  Dec 18 UTC; owner: "Build that and push it to the store"; branch `claude/hdr`, commit 41128e34 = build-179 +
+  the default-chain fix, see Gotchas, "HDR"). IPA checked against build-179, same 471 files: the app, Libretro,
+  RealmSwift (as before), Info.plist (only CFBundleVersion 1184), Assets.car and System.core (zip timestamps
+  only, same content). All cores byte-identical to `Cores/`. ipa-signer was run by hand; SideStore lists 2.0.184.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -808,7 +825,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
     Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13);
     compile check run 150 passed (no warnings in the changed files).
 
-11. **Owner tests build-176** (HDR + fast-forward 60/120/240, branch `claude/hdr`, see Gotchas, "HDR"). Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
+11. **Owner tests build-184** (build-176's HDR + fast-forward 60/120/240, with both HDR start crashes fixed; branch `claude/hdr`, see Gotchas, "HDR"). Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
     game log if it stays SDR (its "Vulkan: swapchain" line says why).
 12. **DS read-back build** (after HDR): melonDS DS renders OpenGL off-screen and hands the frames over as
     software frames, so DS 2x-4x runs on the Vulkan driver too (HDR, slang looks, 120 Hz measuring).
