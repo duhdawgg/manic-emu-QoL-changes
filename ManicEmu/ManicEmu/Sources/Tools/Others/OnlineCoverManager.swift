@@ -869,6 +869,68 @@ enum QoLHackCover {
         return nil
     }
 
+    /// Pokémon versions per system: (letters only, found anywhere) or (whole words), and the box file.
+    /// Longer names first (FireRed before Red, Black 2 before Black, Ultra Sun before Sun).
+    private static let pokemonVersions: [GameType: [(key: String, wholeWords: Bool, file: String)]] = [
+        .gb: [("yellow", false, "Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).png"),
+              ("red", true, "Pokemon - Red Version (USA, Europe) (SGB Enhanced).png"),
+              ("blue", true, "Pokemon - Blue Version (USA, Europe) (SGB Enhanced).png")],
+        .gbc: [("crystal", false, "Pokemon - Crystal Version (USA).png"),
+               ("gold", true, "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).png"),
+               ("silver", true, "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).png")],
+        .gba: [("firered", false, "Pokemon - FireRed Version (USA).png"),
+               ("leafgreen", false, "Pokemon - LeafGreen Version (USA).png"),
+               ("emerald", false, "Pokemon - Emerald Version (USA, Europe).png"),
+               ("sapphire", false, "Pokemon - Sapphire Version (USA).png"),
+               ("ruby", false, "Pokemon - Ruby Version (USA).png")],
+        .ds: [("heartgold", false, "Pokemon - HeartGold Version (USA).png"),
+              ("soulsilver", false, "Pokemon - SoulSilver Version (USA).png"),
+              ("platinum", false, "Pokemon - Platinum Version (USA).png"),
+              ("diamond", false, "Pokemon - Diamond Version (USA) (Rev 5).png"),
+              ("pearl", false, "Pokemon - Pearl Version (USA) (Rev 5).png"),
+              ("black 2", true, "Pokemon - Black Version 2 (USA, Europe) (NDSi Enhanced).png"),
+              ("white 2", true, "Pokemon - White Version 2 (USA, Europe) (NDSi Enhanced).png"),
+              ("black", true, "Pokemon - Black Version (USA, Europe) (NDSi Enhanced).png"),
+              ("white", true, "Pokemon - White Version (USA, Europe) (NDSi Enhanced).png")],
+        ._3ds: [("omegaruby", false, "Pokemon Omega Ruby (USA).png"),
+                ("alphasapphire", false, "Pokemon Alpha Sapphire (USA).png"),
+                ("ultra sun", true, "Pokemon Ultra Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).png"),
+                ("ultra moon", true, "Pokemon Ultra Moon (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).png"),
+                ("sun", true, "Pokemon Sun (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).png"),
+                ("moon", true, "Pokemon Moon (USA) (En,Ja,Fr,De,Es,It,Zh,Ko).png"),
+                ("x", true, "Pokemon X (USA).png"),
+                ("y", true, "Pokemon Y (USA).png")],
+    ]
+
+    /// The base box of a Pokémon hack from its names, or nil. Only when something says Pokémon: "poke"/"pkmn"
+    /// in a name, or a GB header title starting PK/PM (Game Freak's own: "PM_CRYSTAL"; Polished Crystal: "PKPCRYSTAL").
+    static func pokemonBaseBox(texts: [String], headerTitle: String?, gameType: GameType) -> String? {
+        let system: GameType = gameType == .chm ? .gb : gameType
+        guard let versions = pokemonVersions[system] else { return nil }
+        let folded = texts.map { $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
+        let compact = folded.map { String($0.filter { $0.isASCII && ($0.isLetter || $0.isNumber) }) }
+        // Words, with CamelCase and letter/digit boundaries split ("PokemonBlack2" -> pokemon black 2).
+        let spaced = texts.map { text -> String in
+            var out = ""
+            var previous: Character?
+            for ch in text.folding(options: .diacriticInsensitive, locale: nil) {
+                if let p = previous, (p.isLowercase && ch.isUppercase) || (p.isLetter && ch.isNumber) || (p.isNumber && ch.isLetter) { out.append(" ") }
+                out.append(ch.isASCII && (ch.isLetter || ch.isNumber) ? Character(ch.lowercased()) : " ")
+                previous = ch
+            }
+            return " " + out.split(separator: " ").joined(separator: " ") + " "
+        }
+        let saysPokemon = compact.contains { $0.contains("poke") || $0.contains("pkmn") }
+            || (headerTitle.map { $0.hasPrefix("PK") || $0.hasPrefix("PM") } ?? false)
+        guard saysPokemon else { return nil }
+        for version in versions {
+            let found = version.wholeWords ? spaced.contains { $0.contains(" \(version.key) ") }
+                                           : compact.contains { $0.contains(version.key) }
+            if found { return version.file }
+        }
+        return nil
+    }
+
     /// Runs on `MatchOperation`'s thread when the game's name matched no box. Blocks while it reads
     /// the ROM and downloads the base box.
     static func coverFromRom(gameID: String, gameType: GameType) {
@@ -900,6 +962,13 @@ enum QoLHackCover {
         // 3. GB/GBC: the header's title.
         if base == nil, gameType == .gb || gameType == .gbc || gameType == .chm, let title = gameBoyTitle(url: url) {
             base = boxURL(forName: title, repo: repo)
+        }
+        // 4. A Pokémon hack with its own header (Polished Crystal: "PKPCRYSTAL", code PKPC): the version
+        //    word in its name, file name or header title.
+        if base == nil {
+            let title = gameType == .gb || gameType == .gbc || gameType == .chm ? gameBoyTitle(url: url) : nil
+            let texts = [displayName, url.deletingPathExtension().lastPathComponent] + (title.map { [$0] } ?? [])
+            if let file = pokemonBaseBox(texts: texts, headerTitle: title, gameType: gameType) { base = QoLBoxArts.imageURL(repo: repo, fileName: file) }
         }
         guard let base else { return }
         guard let data = download(base), let image = UIImage(data: data),

@@ -406,7 +406,10 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   name, stacked (`render`; a series word like POKEMON small on top, else the words split in half), saved as the game's
   `gameCover` (JPEG) with the base box's URL in extras `qolHackCoverBase`; renaming the game (GameInfoDetailView)
   redraws it (`redrawAfterRename`); (3) GB/GBC (no codes): the header title ("POKEMON RED") as a name. Only games with
-  no cover at all; Free Covers runs it for the library. Checks: `CoreSource/tests/covers/run.sh` (check_ids.py: codes,
+  no cover at all; Free Covers runs it for the library. (4) A Pokémon hack with its own header (Polished Crystal: title
+  "PKPCRYSTAL", code PKPC): a version word in its name, file name or GB title picks the base box
+  (`pokemonBaseBox`, table `pokemonVersions`; only when a name says poke/pkmn or the GB title starts PK/PM; short words
+  like Red/Black/X whole-word only). Checks: `pokemon.py` (the table's files are in the lists, 15 hack names). Checks: `CoreSource/tests/covers/run.sh` (check_ids.py: codes,
   CRCs and titles to boxes; banner.py: the banner's name cleanup and line split, Python twins of the Swift).
 
 - **Sharper Motion (branch `claude/sharper-motion`, on `claude/hack-covers`; owner, Dec 18: "Sharper motion make it a

@@ -8,6 +8,7 @@ SWIFT="$ROOT/ManicEmu/ManicEmu/Sources/Tools/Others/OnlineCoverManager.swift"
 python3 -I check.py "$ROOT"
 python3 -I check_ids.py "$ROOT"
 python3 -I banner.py
+python3 -I pokemon.py "$ROOT"
 for needle in 'fillerWords: Set<String> = \["the", "version"\]' \
               'unwantedQualifiers: Set<String> = \["demo", "kiosk", "beta", "proto", "sample", "debug"\]' \
               'preferredRegions = \["usa", "world", "europe"\]' \

@@ -21,6 +21,7 @@ enum QoLChangelog {
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 18, 2026", changes: [
             "Sharper Motion (Settings > Play, and a switch in the game menu): less blur when things move, like an old CRT. At 120 Hz each frame is shown once and the next refresh is black. The picture gets darker (HDR helps) and some people see flicker, so it's off by default. It turns 120 Hz on for games, and pauses itself in fast-forward and Low Power Mode.",
+            "Pokemon hacks that changed their ROM's ID (like Polished Crystal) now get a cover too: the version in the name or ROM title (Crystal, FireRed, Platinum...) picks the base box. Tap Free Covers in Cover Scraping to fill them in.",
         ]),
         Entry(build: 202, date: "Dec 18, 2026", changes: [
             "ROM hacks get covers: when a game's name matches no box, the app looks inside the ROM. A ROM hack keeps its base game's ID, so it gets that game's box with a gold frame and a black banner with the hack's name (Pokemon Unbound shows FireRed's box with POKEMON / UNBOUND). Renaming the game redraws the banner. A normal game saved under an odd file name is recognised too and gets its plain box. Tap Free Covers in Cover Scraping to fill in games you already have.",
