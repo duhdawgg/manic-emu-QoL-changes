@@ -879,7 +879,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
     game log if it stays SDR (its "Vulkan: swapchain" line says why).
 12. **Owner tests build-191**, the DS read-back build (`claude/ds-readback`, see Gotchas, "DS read-back"): melonDS DS renders OpenGL off-screen and hands the frames over as
     software frames, so DS 2x-4x runs on the Vulkan driver too (HDR, slang looks, 120 Hz measuring).
-13. **Widgets build** (branch `claude/quirky-shannon-kx5g64`, see Gotchas, "Widgets"): build with the owner's OK.
+13. **Widgets build** (branch `claude/quirky-shannon-kx5g64`, see Gotchas, "Widgets"): compile check run 198 passed (IPA: app + ManicWidget.appex carry the App Group, JITEnabler none, widget version/build = the app's; no warnings in the changed files); owner said build it and push it to the store (Dec 18).
     Owner tests: SideStore install (App Group + a third App ID), play a game, add Continue Playing / Recent
     Games / a Lock Screen widget, tap them (cold start and with the app open), a game link while playing.
 
