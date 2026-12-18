@@ -380,6 +380,31 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   frontend-context build one frame later, pixel for pixel, with no SET_HW_RENDER and only ES 3.0 imports
   (all pass, Dec 17). iOS core check: run 162 passed (26th try for a Mac). Not seen on a device yet.
 
+- **Widgets (branch `claude/quirky-shannon-kx5g64`, owner asked Dec 18: "Both + Lock Screen"):** a WidgetKit
+  extension, `ManicWidget.appex` (target `ManicWidget`, `Sources/Tools/QoLWidget/ManicWidget/`, settings in
+  `Resources/ManicWidgetExtension.xcconfig`: includes Config-Base for the bundle ID/version, links nothing of
+  the app's, iOS 17+), embedded in `ManicEmuSideload` only. Continue Playing (`QoLContinuePlaying`: small,
+  medium, Lock Screen circular/rectangular/inline) and Recent Games (`QoLRecentGames`: medium 4, large 8).
+  Taps open `manicemu://launch/<id>` (the "Copy game link" URL; `manicemu://widget` only opens the app);
+  `ApplicationSceneDelegate` now ignores a game link while a game runs (it presented the other game over the
+  running one). Data: `QoLWidgetWriter` (app) writes `QoLWidget/games.json` + covers (`cover-<sha>.jpg|png`,
+  480 px, named by content so a new cover changes the JSON) into the App Group container at game start
+  (`updateLatestPlayDate`), `sceneDidBecomeActive` and `sceneDidEnterBackground`, and calls
+  `reloadAllTimelines` only when the JSON changed. `QoLWidgetShared.swift` (both targets) finds the group in
+  the bundle's own `embedded.mobileprovision` (prefix `group.aoshuang.manicemu`), then tries the plain names.
+  **App Group on an unsigned IPA:** SideStore reads entitlements from the binaries (`MachOParser`), registers
+  `group.aoshuang.manicemu.<TEAMID>` for each bundle declaring `group.aoshuang.manicemu`
+  (`FetchProvisioningProfilesOperation.updateAppGroups`), and SideSign signs with the profile's entitlements
+  filtered to the keys the binary declares (+ application-identifier, team-identifier, get-task-allow:
+  `CodeSignerAPI.prepare`). So `build-ipa.yml`'s Package step ad-hoc signs inside out (frameworks, dylibs,
+  JITEnabler with nothing; the widget and the app with only the App Group: `QoLApp.entitlements`,
+  `ManicWidget.entitlements`) and fails if either lacks it. Before this the IPA had no signature at all.
+  Each extension is one more free App ID (3 now: app, JITEnabler, widget; choose "Keep App Extensions
+  (Register App ID for Each Extension)"). ipa-signer's source has no `version`, so SideStore treats it as v1
+  and skips its permission check (`VerifyAppOperation`, `isSourceAtLeastV2`); if the source ever gets
+  `"version": 2`, `appPermissions.entitlements` must list `com.apple.security.application-groups`. Check an
+  IPA's entitlements on Linux: read the LC_CODE_SIGNATURE superblob's type-5 blob of each main binary.
+
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
 (GitHub often runs it late) it takes the newest `build-N` release here and signs it, using a
@@ -854,6 +879,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
     game log if it stays SDR (its "Vulkan: swapchain" line says why).
 12. **Owner tests build-191**, the DS read-back build (`claude/ds-readback`, see Gotchas, "DS read-back"): melonDS DS renders OpenGL off-screen and hands the frames over as
     software frames, so DS 2x-4x runs on the Vulkan driver too (HDR, slang looks, 120 Hz measuring).
+13. **Widgets build** (branch `claude/quirky-shannon-kx5g64`, see Gotchas, "Widgets"): build with the owner's OK.
+    Owner tests: SideStore install (App Group + a third App ID), play a game, add Continue Playing / Recent
+    Games / a Lock Screen widget, tap them (cold start and with the app open), a game link while playing.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
