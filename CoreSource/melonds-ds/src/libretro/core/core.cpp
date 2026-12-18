@@ -261,7 +261,7 @@ void MelonDsDs::CoreState::LogManicTiming() noexcept {
         ms(captureNs) / n, captures, ms(t.render) / n, ms(t.renderMax),
         ms(t.readIssue) / n, ms(t.readMap) / n, ms(t.readMapMax), ms(t.handOver) / n,
         ms(t.audio) / n, gl ? "OpenGL" : "software", gl ? Config.ScaleFactor() : 1,
-        Config.JitEnable() ? "on" : "off");
+        (Console && Console->IsJITEnabled()) ? "on" : "off");
 }
 
 void MelonDsDs::CoreState::Reset() {
