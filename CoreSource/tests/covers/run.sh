@@ -6,6 +6,8 @@ cd "$(dirname "$0")"
 ROOT="$(cd ../../.. && pwd)"
 SWIFT="$ROOT/ManicEmu/ManicEmu/Sources/Tools/Others/OnlineCoverManager.swift"
 python3 -I check.py "$ROOT"
+python3 -I check_ids.py "$ROOT"
+python3 -I banner.py
 for needle in 'fillerWords: Set<String> = \["the", "version"\]' \
               'unwantedQualifiers: Set<String> = \["demo", "kiosk", "beta", "proto", "sample", "debug"\]' \
               'preferredRegions = \["usa", "world", "europe"\]' \
@@ -16,6 +18,11 @@ for needle in 'fillerWords: Set<String> = \["the", "version"\]' \
               'if let repo = QoLBoxArts.repo(for: coverMatch.gameType)'; do
   grep -q -- "$needle" "$SWIFT" || { echo "FAIL: OnlineCoverManager.swift lacks: $needle"; exit 1; }
 done
+for needle in 'QoLHackCover.coverFromRom(gameID: coverMatch.gameID' 'franchiseWords: Set<String> = \["POKEMON", "ZELDA", "MARIO", "KIRBY", "METROID"\]' \
+              'size.int64Value <= 512 \* 1024 \* 1024' 'readBytes(handle, at: 0xAC, count: 4)' 'readBytes(handle, at: 0x0C, count: 4)' 'ncch + 0x150'; do
+  grep -q -- "$needle" "$SWIFT" || { echo "FAIL: OnlineCoverManager.swift lacks: $needle"; exit 1; }
+done
+grep -q 'QoLHackCover.redrawAfterRename(game: self.game)' "$ROOT/ManicEmu/ManicEmu/Sources/Business/GameInfo/VIews/GameInfoDetailView.swift" || { echo "FAIL: rename redraw missing"; exit 1; }
 grep -q 'QoLBoxArts.migrateStoredCoverURLs()' "$ROOT/ManicEmu/ManicEmu/Sources/Tools/Others/Database.swift" || { echo "FAIL: launch migration missing"; exit 1; }
 echo "Swift rules present"
 if [ "${COVERS_ONLINE:-1}" = 1 ]; then

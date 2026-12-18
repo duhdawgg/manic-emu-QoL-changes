@@ -396,6 +396,19 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   Same branch: the skin parsing fix from upstream DeltaCore 003a87e (`ControllerSkin.parsedRepresentations`: an unknown
   key next to known display types no longer drops the skin's layouts).
 
+- **ROM hack covers (branch `claude/hack-covers`, on `claude/covers`; owner, Dec 18: "Frame with name banner, build it
+  after covers ship"):** when a game's name matches no box, `MatchOperation.main` runs `QoLHackCover.coverFromRom`
+  (end of `OnlineCoverManager.swift`) on its own thread: (1) the ROM's CRC32 (files up to 512 MB, not 3DS) in
+  `System.core/BoxArts/<repo>.ids.txt` (No-Intro/libretro-database: `code<TAB>crc<TAB>name`, made by
+  `CoreSource/tests/covers/make_ids.py`) = a retail dump under another name: its plain box as `onlineCoverUrl`;
+  (2) else the header's game code (GBA 0xAC, DS 0x0C, 3DS NCSD partition 0's NCCH product code at +0x150) = a ROM
+  hack: the base game's box (USA/World/Europe first) drawn with a gold frame and a black bottom banner with the game's
+  name, stacked (`render`; a series word like POKEMON small on top, else the words split in half), saved as the game's
+  `gameCover` (JPEG) with the base box's URL in extras `qolHackCoverBase`; renaming the game (GameInfoDetailView)
+  redraws it (`redrawAfterRename`); (3) GB/GBC (no codes): the header title ("POKEMON RED") as a name. Only games with
+  no cover at all; Free Covers runs it for the library. Checks: `CoreSource/tests/covers/run.sh` (check_ids.py: codes,
+  CRCs and titles to boxes; banner.py: the banner's name cleanup and line split, Python twins of the Swift).
+
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
 (GitHub often runs it late) it takes the newest `build-N` release here and signs it, using a

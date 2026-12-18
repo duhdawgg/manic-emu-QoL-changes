@@ -20,6 +20,9 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 18, 2026", changes: [
+            "ROM hacks get covers: when a game's name matches no box, the app looks inside the ROM. A ROM hack keeps its base game's ID, so it gets that game's box with a gold frame and a black banner with the hack's name (Pokemon Unbound shows FireRed's box with POKEMON / UNBOUND). Renaming the game redraws the banner. A normal game saved under an odd file name is recognised too and gets its plain box. Tap Free Covers in Cover Scraping to fill in games you already have.",
+        ]),
+        Entry(build: 195, date: "Dec 18, 2026", changes: [
             "Covers work again: the site covers came from was emptied, so no game could find one. Cover names for 3DS, DS, GBA, GBC and GB now come with the app and the pictures load from GitHub. Matching is smarter too: \"Pokemon Platinum\", \"PokemonFireRed\" or a number in front of the name still find the right box, and USA boxes come first. Use Free Covers (in Cover Scraping) to fill in games that have none.",
             "Skins: a skin with a layout type this version doesn't know no longer loses its other layouts on import.",
         ]),

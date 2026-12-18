@@ -171,6 +171,8 @@ class GameInfoDetailView: BaseView {
                 Game.change { _ in
                     self.game.aliasName = text
                 }
+                // QoL build: a ROM hack's framed cover shows its name; draw it again with the new one.
+                QoLHackCover.redrawAfterRename(game: self.game)
                 self.titleLabel.text = text
             }
         })

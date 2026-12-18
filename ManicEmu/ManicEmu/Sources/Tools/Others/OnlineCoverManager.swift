@@ -9,6 +9,7 @@
 
 
 import Foundation
+import UIKit
 import Fuse
 import SwiftSoup
 import CryptoKit
@@ -50,7 +51,10 @@ class OnlineCoverManager {
         override func main() {
             guard !isCancelled else { return }
             let semaphore = DispatchSemaphore(value: 0)
-            
+            // QoL build: set when no box art matched the name, so the ROM itself is checked below,
+            // on this operation's thread (the callback may run on URLSession's queue, which must not wait).
+            var checkRom = false
+
             MatchOperation.searchCovers(coverMatch: coverMatch, fetchOne: true) { [weak self] urls, needMatchNextTime in
                 guard let self = self else {
                     semaphore.signal()
@@ -69,9 +73,13 @@ class OnlineCoverManager {
                         }
                     }
                 }
+                checkRom = urls.isEmpty && QoLBoxArts.repo(for: self.coverMatch.gameType) != nil
                 semaphore.signal()
             }
             semaphore.wait() // 保证同步等待当前请求完成
+            if checkRom, !isCancelled {
+                QoLHackCover.coverFromRom(gameID: coverMatch.gameID, gameType: coverMatch.gameType)
+            }
         }
         
         static func searchCovers(coverMatch: CoverMatch, fetchOne: Bool = false, persistentedTranslation: Bool = true, isCallBackMain: Bool = false, completion: (([URL], Bool)->Void)? = nil) {
@@ -707,5 +715,341 @@ enum CoverNameMatch {
         guard !file.title.isEmpty else { return 0 }
         let covered = Double(file.title.intersection(query.title).count) / Double(file.title.count)
         return 100 * covered * covered
+    }
+}
+
+// MARK: - QoL build: covers found from the ROM itself (retail dumps under other names, ROM hacks)
+
+/// When a game's name matches no box, the ROM is checked (`MatchOperation.main`, once per match):
+/// 1. its CRC32 is a known retail dump (No-Intro, `System.core/BoxArts/<repo>.ids.txt`): that game's
+///    plain box, as a normal online cover (not for 3DS: its files are gigabytes);
+/// 2. else the game code in its header is a known game's (GBA 0xAC, DS 0x0C, 3DS the NCCH product code;
+///    a ROM hack keeps its base game's): a ROM hack. Its cover is the base game's box with a gold frame
+///    and a black banner with the game's name (owner's pick, Dec 18: "Frame with name banner", stacked),
+///    saved as the game's own cover image; renaming the game redraws it (`redrawAfterRename`);
+/// 3. else, GB/GBC (no game codes in their headers): the header's title as a name, also drawn as a hack.
+enum QoLHackCover {
+    static let baseURLKey = "qolHackCoverBase"
+
+    private struct IDEntry {
+        let code: String
+        let crc: String
+        let name: String
+    }
+
+    private static var idCache = [String: [IDEntry]]()
+    private static let idLock = NSLock()
+
+    private static func idEntries(repo: String) -> [IDEntry] {
+        idLock.lock()
+        defer { idLock.unlock() }
+        if let entries = idCache[repo] { return entries }
+        let path = R.Path.Resource.appendingPathComponent("BoxArts/\(repo).ids.txt")
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { return [] }
+        let entries: [IDEntry] = text.components(separatedBy: "\n").compactMap { line in
+            let parts = line.components(separatedBy: "\t")
+            guard parts.count == 3, !parts[2].isEmpty else { return nil }
+            return IDEntry(code: parts[0], crc: parts[1], name: parts[2])
+        }
+        if !entries.isEmpty { idCache[repo] = entries }
+        return entries
+    }
+
+    // MARK: Reading the ROM
+
+    private static func readBytes(_ handle: FileHandle, at offset: UInt64, count: Int) -> [UInt8]? {
+        do {
+            try handle.seek(toOffset: offset)
+            guard let data = try handle.read(upToCount: count), data.count == count else { return nil }
+            return [UInt8](data)
+        } catch {
+            return nil
+        }
+    }
+
+    private static func ascii(_ bytes: [UInt8]) -> String? {
+        guard bytes.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x41 && $0 <= 0x5A) }) else { return nil }
+        return String(bytes: bytes, encoding: .ascii)
+    }
+
+    /// The 4-character game code (e.g. BPRE = FireRed USA, CPUE = Platinum USA, EKJE = Pokémon X USA).
+    private static func headerCode(url: URL, gameType: GameType) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        switch gameType {
+        case .gba:
+            return readBytes(handle, at: 0xAC, count: 4).flatMap(ascii)
+        case .ds:
+            return readBytes(handle, at: 0x0C, count: 4).flatMap(ascii)
+        case ._3ds:
+            // NCSD (.3ds/.cci): partition 0's offset in 0x200-byte units at 0x120; its NCCH header has
+            // "NCCH" at +0x100 and the product code ("CTR-P-EKJE") at +0x150. Both are never encrypted.
+            guard let magic = readBytes(handle, at: 0x100, count: 4), magic == Array("NCSD".utf8),
+                  let table = readBytes(handle, at: 0x120, count: 4) else { return nil }
+            let units = UInt64(table[0]) | UInt64(table[1]) << 8 | UInt64(table[2]) << 16 | UInt64(table[3]) << 24
+            let ncch = units * 0x200
+            guard let ncchMagic = readBytes(handle, at: ncch + 0x100, count: 4), ncchMagic == Array("NCCH".utf8),
+                  let product = readBytes(handle, at: ncch + 0x150, count: 10),
+                  let text = String(bytes: product, encoding: .ascii), text.hasPrefix("CTR-") else { return nil }
+            let parts = text.components(separatedBy: "-")
+            guard parts.count >= 3 else { return nil }
+            return ascii([UInt8](parts[2].utf8))
+        default:
+            return nil
+        }
+    }
+
+    /// GB/GBC title at 0x134-0x143, up to the first byte that isn't printable ("POKEMON RED").
+    private static func gameBoyTitle(url: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let bytes = readBytes(handle, at: 0x134, count: 16) else { return nil }
+        let printable = bytes.prefix { $0 >= 0x20 && $0 < 0x7F }
+        let title = (String(bytes: printable, encoding: .ascii) ?? "")
+            .replacingOccurrences(of: "_", with: " ")
+            .trimmingCharacters(in: .whitespaces)
+        return title.count >= 3 ? title : nil
+    }
+
+    private static let crcTable: [UInt32] = (0..<256).map { i -> UInt32 in
+        var c = UInt32(i)
+        for _ in 0..<8 { c = (c & 1) != 0 ? (0xEDB88320 ^ (c >> 1)) : (c >> 1) }
+        return c
+    }
+
+    /// CRC32 of the whole file, as No-Intro writes it ("DD88761C"). Nil over 512 MB.
+    private static func crc32(url: URL) -> String? {
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber,
+              size.int64Value > 0, size.int64Value <= 512 * 1024 * 1024,
+              let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        var crc: UInt32 = 0xFFFFFFFF
+        let table = crcTable
+        while true {
+            let chunk: Data
+            do {
+                guard let data = try handle.read(upToCount: 4 * 1024 * 1024), !data.isEmpty else { break }
+                chunk = data
+            } catch {
+                return nil
+            }
+            chunk.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+                table.withUnsafeBufferPointer { t in
+                    for byte in buffer {
+                        crc = t[Int((crc ^ UInt32(byte)) & 0xFF)] ^ (crc >> 8)
+                    }
+                }
+            }
+        }
+        return String(format: "%08X", crc ^ 0xFFFFFFFF)
+    }
+
+    // MARK: Finding the box
+
+    /// The best box for a No-Intro name (or any name), as a GitHub URL.
+    private static func boxURL(forName name: String, repo: String) -> URL? {
+        let names = QoLBoxArts.fileNames(repo: repo)
+        guard let best = CoverNameMatch.candidates(query: name, fileNames: names).first else { return nil }
+        return QoLBoxArts.imageURL(repo: repo, fileName: best.fileName)
+    }
+
+    /// Box for any of these No-Intro names, trying the USA/World/Europe ones first.
+    private static func boxURL(forNames names: [String], repo: String) -> URL? {
+        func rank(_ name: String) -> Int {
+            let lower = name.lowercased()
+            if lower.contains("(demo") || lower.contains("(kiosk") || lower.contains("(beta") || lower.contains("(proto") { return 9 }
+            if lower.contains("usa") { return 0 }
+            if lower.contains("world") { return 1 }
+            if lower.contains("europe") { return 2 }
+            return 3
+        }
+        for name in names.sorted(by: { rank($0) < rank($1) }) {
+            if let url = boxURL(forName: name, repo: repo) { return url }
+        }
+        return nil
+    }
+
+    /// Runs on `MatchOperation`'s thread when the game's name matched no box. Blocks while it reads
+    /// the ROM and downloads the base box.
+    static func coverFromRom(gameID: String, gameType: GameType) {
+        guard let repo = QoLBoxArts.repo(for: gameType) else { return }
+        let realm = Database.realm
+        guard let game = realm.object(ofType: Game.self, forPrimaryKey: gameID),
+              game.gameCover == nil, game.onlineCoverUrl == nil else { return }
+        let url = game.romUrl
+        let displayName = game.displayName
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        let entries = idEntries(repo: repo)
+        guard !entries.isEmpty else { return }
+
+        // 1. A retail dump under another file name: its plain box.
+        if gameType != ._3ds, let crc = crc32(url: url) {
+            let names = entries.filter { $0.crc == crc }.map(\.name)
+            if !names.isEmpty, let box = boxURL(forNames: names, repo: repo) {
+                Log.debug("[OnlineCover] \(displayName): retail dump \(crc) -> \(box.lastPathComponent)")
+                try? realm.write { game.onlineCoverUrl = box.absoluteString }
+                return
+            }
+        }
+        // 2. A ROM hack: its base game's box, framed, with its own name.
+        var base: URL?
+        if let code = headerCode(url: url, gameType: gameType) {
+            let names = entries.filter { $0.code == code }.map(\.name)
+            base = boxURL(forNames: names, repo: repo)
+        }
+        // 3. GB/GBC: the header's title.
+        if base == nil, gameType == .gb || gameType == .gbc || gameType == .chm, let title = gameBoyTitle(url: url) {
+            base = boxURL(forName: title, repo: repo)
+        }
+        guard let base else { return }
+        guard let data = download(base), let image = UIImage(data: data),
+              let cover = render(base: image, title: displayName) else { return }
+        Log.debug("[OnlineCover] \(displayName): ROM hack of \(base.lastPathComponent)")
+        guard !game.isInvalidated, game.gameCover == nil, game.onlineCoverUrl == nil else { return }
+        try? realm.write {
+            game.gameCover = CreamAsset.create(objectID: game.id, propName: "gameCover", data: cover)
+            var extras = (try? game.extras?.jsonObject() as? [String: Any]) ?? [String: Any]()
+            extras[baseURLKey] = base.absoluteString
+            game.extras = extras.jsonData()
+        }
+    }
+
+    /// After a rename: a cover this drew gets the new name. Main thread (the game is the caller's).
+    static func redrawAfterRename(game: Game) {
+        guard game.gameCover != nil,
+              let baseString = game.getExtra(key: baseURLKey) as? String,
+              let base = URL(string: baseString) else { return }
+        let gameID = game.id
+        let name = game.displayName
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let data = download(base), let image = UIImage(data: data),
+                  let cover = render(base: image, title: name) else { return }
+            DispatchQueue.main.async {
+                let realm = Database.realm
+                guard let game = realm.object(ofType: Game.self, forPrimaryKey: gameID),
+                      game.gameCover != nil, game.displayName == name else { return }
+                try? realm.write {
+                    game.gameCover?.deleteAndClean(realm: realm)
+                    game.gameCover = CreamAsset.create(objectID: game.id, propName: "gameCover", data: cover)
+                }
+            }
+        }
+    }
+
+    private static func download(_ url: URL) -> Data? {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 20
+        let semaphore = DispatchSemaphore(value: 0)
+        var result: Data?
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            if let http = response as? HTTPURLResponse, http.statusCode == 200 {
+                result = data
+            }
+            semaphore.signal()
+        }.resume()
+        _ = semaphore.wait(timeout: .now() + 30)
+        return result
+    }
+
+    // MARK: Drawing
+
+    private static let franchiseWords: Set<String> = ["POKEMON", "ZELDA", "MARIO", "KIRBY", "METROID"]
+
+    /// The name on the banner: without (...) / [...] parts, a leading scene number or a trailing version.
+    static func bannerTitle(_ name: String) -> String {
+        var text = name.replacingOccurrences(of: "_", with: " ")
+        text = text.replacingOccurrences(of: "\\([^)]*\\)|\\[[^\\]]*\\]", with: " ", options: .regularExpression)
+        text = text.replacingOccurrences(of: "^\\s*\\d{3,5}\\s*-\\s*", with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: "\\s+v\\d+(\\.\\d+)*[a-z]?\\s*$", with: "", options: [.regularExpression, .caseInsensitive])
+        text = text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        return text.isEmpty ? name : text
+    }
+
+    /// Two lines: a series name ("POKEMON") small on top, or the words split in half at equal size.
+    static func titleLines(_ title: String) -> (top: String?, big: String, topIsSmall: Bool) {
+        let words = title.uppercased().split(separator: " ").map(String.init)
+        guard words.count > 1 else { return (nil, words.first ?? title.uppercased(), false) }
+        let folded = words[0].folding(options: .diacriticInsensitive, locale: nil)
+        if franchiseWords.contains(folded) {
+            return (words[0], words[1...].joined(separator: " "), true)
+        }
+        let half = (words.count + 1) / 2
+        return (words[..<half].joined(separator: " "), words[half...].joined(separator: " "), false)
+    }
+
+    private static let gold = UIColor(red: 246 / 255, green: 196 / 255, blue: 48 / 255, alpha: 1)
+    private static let bannerColor = UIColor(red: 18 / 255, green: 14 / 255, blue: 6 / 255, alpha: 1)
+
+    private static func font(fitting text: String, width: CGFloat, size: CGFloat) -> UIFont {
+        var size = size
+        while size > 6 {
+            let font = UIFont.systemFont(ofSize: size, weight: .heavy)
+            if (text as NSString).size(withAttributes: [.font: font]).width <= width { return font }
+            size -= 1
+        }
+        return UIFont.systemFont(ofSize: 6, weight: .heavy)
+    }
+
+    /// The base box with a gold frame and a black banner across the bottom with the stacked name (JPEG).
+    static func render(base: UIImage, title: String) -> Data? {
+        guard let cg = base.cgImage else { return nil }
+        let size = CGSize(width: cg.width, height: cg.height)
+        guard size.width >= 64, size.height >= 64 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let ctx = context.cgContext
+            let W = size.width, H = size.height, unit = W / 512
+            base.draw(in: CGRect(origin: .zero, size: size))
+            // Banner with a shadow above it and a gold line on top.
+            let bannerHeight = (H * 0.23).rounded()
+            let banner = CGRect(x: 0, y: H - bannerHeight, width: W, height: bannerHeight)
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 0, height: -4 * unit), blur: 10 * unit, color: UIColor.black.withAlphaComponent(0.6).cgColor)
+            bannerColor.setFill()
+            ctx.fill(banner)
+            ctx.restoreGState()
+            gold.setFill()
+            ctx.fill(CGRect(x: 0, y: banner.minY, width: W, height: max(1, 4 * unit)))
+            // Stacked name, with a star in front of the top line.
+            let lines = titleLines(bannerTitle(title))
+            let maxWidth = W * 0.84
+            let bigSize = bannerHeight * 0.46
+            let topText = lines.top.map { "★ " + $0 }
+            let bigText = topText == nil ? "★ " + lines.big : lines.big
+            var topFont: UIFont? = topText.map { font(fitting: $0, width: lines.topIsSmall ? maxWidth * 0.75 : maxWidth, size: lines.topIsSmall ? bigSize * 0.55 : bigSize) }
+            var bigFont = font(fitting: bigText, width: maxWidth, size: bigSize)
+            if let fitted = topFont, !lines.topIsSmall {
+                // Two halves of a name stay the same size: the smaller of the two fits both.
+                let smaller = fitted.pointSize < bigFont.pointSize ? fitted : bigFont
+                topFont = smaller
+                bigFont = smaller
+            }
+            let attributesTop: [NSAttributedString.Key: Any]? = topFont.map { [.font: $0, .foregroundColor: gold] }
+            let attributesBig: [NSAttributedString.Key: Any] = [.font: bigFont, .foregroundColor: gold]
+            let bigHeight = bigFont.capHeight
+            let topHeight = topFont?.capHeight ?? 0
+            let gap = topText == nil ? 0 : bigHeight * (lines.topIsSmall ? 0.35 : 0.45)
+            let total = topHeight + gap + bigHeight
+            var y = banner.midY - total / 2
+            if let topText, let topFont, let attributesTop {
+                let width = (topText as NSString).size(withAttributes: attributesTop).width
+                // Draw so the capital letters sit between y and y + capHeight.
+                (topText as NSString).draw(at: CGPoint(x: (W - width) / 2, y: y - (topFont.ascender - topFont.capHeight)), withAttributes: attributesTop)
+                y += topHeight + gap
+            }
+            let width = (bigText as NSString).size(withAttributes: attributesBig).width
+            (bigText as NSString).draw(at: CGPoint(x: (W - width) / 2, y: y - (bigFont.ascender - bigFont.capHeight)), withAttributes: attributesBig)
+            // Gold frame, darker at the outside.
+            let border = max(2, (W * 0.02).rounded())
+            for i in 0..<Int(border) {
+                let t = CGFloat(i) / border
+                UIColor(red: (176 + (246 - 176) * t) / 255, green: (124 + (196 - 124) * t) / 255, blue: (10 + (48 - 10) * t) / 255, alpha: 1).setStroke()
+                ctx.setLineWidth(1)
+                ctx.stroke(CGRect(x: CGFloat(i) + 0.5, y: CGFloat(i) + 0.5, width: W - 2 * CGFloat(i) - 1, height: H - 2 * CGFloat(i) - 1))
+            }
+        }
+        return image.jpegData(compressionQuality: 0.9)
     }
 }
