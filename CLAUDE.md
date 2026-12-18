@@ -361,6 +361,25 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   at 120, so every other frame is shown (60 Hz screen: every fourth). The audio stretcher starts from
   the same ratio (`runloop_get_fastforward_ratio`).
 
+- **DS read-back (branch `claude/ds-readback`, on `claude/hdr`; owner: "start both", Dec 17):** melonDS DS's
+  OpenGL renderer (DS 2x-4x) runs in a context of the core's own (`MANIC_OWN_GL_CONTEXT`, CMake option, on
+  for iOS and passed by the core CI, which also checks the core imports `_objc_getClass`;
+  `src/libretro/render/own_context.{hpp,cpp}`: an EAGLContext made through the Objective-C runtime, so no
+  .mm file and the core links `objc`; EGL on Linux). glsm's SET_HW_RENDER goes to the core's own
+  environment hook (`OwnEnvironment` in `render/opengl.cpp`), never the frontend, so RetroArch keeps its
+  Vulkan driver for DS 2x-4x (HDR, slang looks, 120 Hz measuring). The frame is drawn exactly as for the
+  frontend into the core's framebuffer, flipped with a 1:1 `glBlitFramebuffer` (flipping in the vertex
+  shader changed which texel nearest sampling picks at 2x-4x: ~1% of pixels differed), read into one of two
+  pixel buffers, and the previous frame's buffer is mapped and handed over as an XRGB8888 software frame
+  (one frame late; the screen shader already writes melonDS's BGR order as XRGB8888 bytes under
+  `MANIC_READBACK`). No frontend reset reaches that context, so `CoreState::Run` calls
+  `HardwareContextReset` itself while `NeedsOwnContextReset()`. The app keeps the game's slang look at DS
+  2x-4x (`PlayViewController.dsOpenGLKeepsVulkan`); switching renderers still reloads keeping the state.
+  Tests: `CoreSource/tests/gl/run.sh` builds it as a third core and requires every scene at 1x/2x/4x, the
+  phone layouts, live layout changes, save states loaded into it and the game frame counts to equal the
+  frontend-context build one frame later, pixel for pixel, with no SET_HW_RENDER and only ES 3.0 imports
+  (all pass, Dec 17). iOS core check: run 162 passed (26th try for a Mac). Not seen on a device yet.
+
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
 (GitHub often runs it late) it takes the newest `build-N` release here and signs it, using a
@@ -827,7 +846,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 
 11. **Owner tests build-184** (build-176's HDR + fast-forward 60/120/240, with both HDR start crashes fixed; branch `claude/hdr`, see Gotchas, "HDR"). Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
     game log if it stays SDR (its "Vulkan: swapchain" line says why).
-12. **DS read-back build** (after HDR): melonDS DS renders OpenGL off-screen and hands the frames over as
+12. **DS read-back build** (`[melonds-gl] [build]` from `claude/ds-readback`, see Gotchas, "DS read-back"): melonDS DS renders OpenGL off-screen and hands the frames over as
     software frames, so DS 2x-4x runs on the Vulkan driver too (HDR, slang looks, 120 Hz measuring).
 
 ## Working style the owner asked for
