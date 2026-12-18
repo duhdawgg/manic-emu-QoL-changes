@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 
+import Foundation
 import Fuse
 import SwiftSoup
 import CryptoKit
@@ -74,6 +75,31 @@ class OnlineCoverManager {
         }
         
         static func searchCovers(coverMatch: CoverMatch, fetchOne: Bool = false, persistentedTranslation: Bool = true, isCallBackMain: Bool = false, completion: (([URL], Bool)->Void)? = nil) {
+            // QoL build: the systems this build ships match against bundled name lists (see QoLBoxArts).
+            if let repo = QoLBoxArts.repo(for: coverMatch.gameType) {
+                func deliver(_ urls: [URL], _ retry: Bool) {
+                    if isCallBackMain {
+                        DispatchQueue.main.async { completion?(urls, retry) }
+                    } else {
+                        completion?(urls, retry)
+                    }
+                }
+                let matchList = QoLBoxArts.fileNames(repo: repo)
+                guard !matchList.isEmpty else {
+                    // The list couldn't be read: try again next time instead of marking the game as matched.
+                    deliver([], true)
+                    return
+                }
+                translateGameName(coverMatch.gameName, gameID: persistentedTranslation ? coverMatch.gameID : nil) { gameName in
+                    let ranked = CoverNameMatch.candidates(query: gameName, fileNames: matchList)
+                    var urls = ranked.compactMap { QoLBoxArts.imageURL(repo: repo, fileName: $0.fileName) }
+                    if fetchOne {
+                        urls = Array(urls.prefix(1))
+                    }
+                    deliver(urls, false)
+                }
+                return
+            }
             //请求封面列表
             let host = URL(string: "https://thumbnails.libretro.com")!
             var boxArtUrl: URL? = nil
@@ -453,4 +479,233 @@ class OnlineCoverManager {
     }
     
     
+}
+
+// MARK: - QoL build: cover names and images for the systems this build ships
+
+/// thumbnails.libretro.com's folders are empty since Dec 2026 (every system's Named_Boxarts list is a 404),
+/// so no cover could be matched. The names now come from lists bundled in System.core/BoxArts (the
+/// libretro-thumbnails repos' Named_Boxarts file names, taken from upstream Manic's boxarts.db) and the
+/// images from GitHub's file server, where libretro-thumbnails lives. jsDelivr (upstream's choice) refuses
+/// files of repos over 50 MB that it hasn't cached, and the DS repo is one of them.
+enum QoLBoxArts {
+    static let imageRoot = "https://raw.githubusercontent.com/libretro-thumbnails"
+
+    static func repo(for gameType: GameType) -> String? {
+        switch gameType {
+        case ._3ds: return "Nintendo_-_Nintendo_3DS"
+        case .ds: return "Nintendo_-_Nintendo_DS"
+        case .gba: return "Nintendo_-_Game_Boy_Advance"
+        case .gbc: return "Nintendo_-_Game_Boy_Color"
+        case .gb, .chm: return "Nintendo_-_Game_Boy"
+        default: return nil
+        }
+    }
+
+    private static var cache = [String: [String]]()
+    private static let lock = NSLock()
+
+    /// One file name per line (`Pokemon X (USA).png`). An unreadable list isn't cached, so it's read again next time.
+    static func fileNames(repo: String) -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        if let names = cache[repo] {
+            return names
+        }
+        let path = R.Path.Resource.appendingPathComponent("BoxArts/\(repo).txt")
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+            return []
+        }
+        let names = text.components(separatedBy: "\n").filter { !$0.isEmpty }
+        if !names.isEmpty {
+            cache[repo] = names
+        }
+        return names
+    }
+
+    static func imageURL(repo: String, fileName: String) -> URL? {
+        URL(string: "\(imageRoot)/\(repo)/master/Named_Boxarts")?.appendingPathComponent(fileName)
+    }
+
+    /// `https://thumbnails.libretro.com/<Folder>/Named_Boxarts/<file>` -> the same file on GitHub
+    /// (the repo is the folder name with `_` for spaces). Nil for any other link.
+    static func migratedURL(_ string: String) -> String? {
+        guard let url = URL(string: string), url.host?.lowercased() == "thumbnails.libretro.com" else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard parts.count >= 3, parts[1] == "Named_Boxarts" else { return nil }
+        let repo = parts[0].replacingOccurrences(of: " ", with: "_")
+        return imageURL(repo: repo, fileName: parts[2...].joined(separator: "/"))?.absoluteString
+    }
+
+    /// Covers matched before the move point at thumbnails.libretro.com, which serves nothing now.
+    /// Run at launch (`Database.setup`); does nothing once no game has such a link.
+    static func migrateStoredCoverURLs() {
+        let realm = Database.realm
+        let games = Array(realm.objects(Game.self).filter("onlineCoverUrl CONTAINS[c] %@", "thumbnails.libretro.com"))
+        guard !games.isEmpty else { return }
+        try? realm.write {
+            for game in games {
+                if let old = game.onlineCoverUrl, let new = migratedURL(old) {
+                    game.onlineCoverUrl = new
+                }
+            }
+        }
+        Log.debug("[OnlineCover] moved \(games.count) cover links to GitHub")
+    }
+}
+
+/// Scores a game's name against cover file names, 0...100; above 70 counts. From upstream Manic
+/// (OnlineCoverManager.swift, Dec 2026), with four QoL changes:
+/// accents are ignored ("Pokémon" = "Pokemon"); titles that differ only in spacing match
+/// ("Fire Red" = "FireRed", leaving out "the" and "version"); a one-word box title no longer matches a
+/// longer name ("Pokemon (USA)" isn't "Pokemon Unbound"), with scene numbers ("0001 - ") left out of
+/// the name first; and among equal scores, demos/prototypes go last and USA, then World, then Europe first.
+/// Mirrored in Python by `CoreSource/tests/covers/match.py` (tests: `CoreSource/tests/covers/run.sh`).
+enum CoverNameMatch {
+    static let minimumScore = 70.0
+    private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "bmp"]
+    private static let fillerWords: Set<String> = ["the", "version"]
+    private static let unwantedQualifiers: Set<String> = ["demo", "kiosk", "beta", "proto", "sample", "debug"]
+    private static let preferredRegions = ["usa", "world", "europe"]
+
+    struct Candidate {
+        var fileName: String
+        var score: Double
+        var qualifierOverlap: Int = 0
+        var unwanted: Int = 0
+        var regionRank: Int = 3
+    }
+
+    private struct NameParts {
+        var title: Set<String> = []
+        var qualifiers: Set<String> = []
+        /// Title words in order without filler words, joined: "pokemonfirered".
+        var compact: String = ""
+    }
+
+    static func candidates(query: String, fileNames: [String]) -> [Candidate] {
+        let first = ranked(query: query, fileNames: fileNames)
+        if !first.isEmpty { return first }
+        let separated = splittingCamelCase(query)
+        guard separated != query else { return [] }
+        return ranked(query: separated, fileNames: fileNames)
+    }
+
+    private static func ranked(query: String, fileNames: [String]) -> [Candidate] {
+        var queryParts = parts(in: query)
+        let kept = queryParts.title.filter { !($0.count >= 3 && $0.allSatisfy { $0.isASCII && $0.isNumber }) }
+        if !kept.isEmpty {
+            queryParts.title = kept
+        }
+        guard !queryParts.title.isEmpty || !queryParts.qualifiers.isEmpty else { return [] }
+        var matches = [Candidate]()
+        for fileName in fileNames {
+            let fileParts = parts(in: fileName)
+            let score = matchScore(query: queryParts, file: fileParts)
+            guard score > minimumScore else { continue }
+            matches.append(Candidate(fileName: fileName,
+                                     score: score,
+                                     qualifierOverlap: queryParts.qualifiers.intersection(fileParts.qualifiers).count,
+                                     unwanted: fileParts.qualifiers.isDisjoint(with: unwantedQualifiers) ? 0 : 1,
+                                     regionRank: preferredRegions.firstIndex(where: { fileParts.qualifiers.contains($0) }) ?? preferredRegions.count))
+        }
+        matches.sort { lhs, rhs in
+            if lhs.score != rhs.score { return lhs.score > rhs.score }
+            if lhs.qualifierOverlap != rhs.qualifierOverlap { return lhs.qualifierOverlap > rhs.qualifierOverlap }
+            if lhs.unwanted != rhs.unwanted { return lhs.unwanted < rhs.unwanted }
+            if lhs.regionRank != rhs.regionRank { return lhs.regionRank < rhs.regionRank }
+            if lhs.fileName.count != rhs.fileName.count { return lhs.fileName.count < rhs.fileName.count }
+            return lhs.fileName < rhs.fileName
+        }
+        return matches
+    }
+
+    private static func splittingCamelCase(_ name: String) -> String {
+        var result = ""
+        let characters = Array(name)
+        for index in characters.indices {
+            let current = characters[index]
+            if index > characters.startIndex {
+                let previous = characters[index - 1]
+                let next = index + 1
+                let nextIsLowercase = next < characters.endIndex && characters[next].isLowercase
+                let boundary = (previous.isLowercase && current.isUppercase)
+                    || (previous.isLetter && current.isNumber)
+                    || (previous.isNumber && current.isLetter)
+                    || (previous.isUppercase && current.isUppercase && nextIsLowercase)
+                if boundary {
+                    result.append(" ")
+                }
+            }
+            result.append(current)
+        }
+        return result
+    }
+
+    /// Title words sit outside parentheses and brackets; words inside are qualifiers (region, revision...).
+    private static func parts(in name: String) -> NameParts {
+        var result = NameParts()
+        var order = [String]()
+        var current = ""
+        var depth = 0
+        func flush() {
+            guard !current.isEmpty else { return }
+            if depth == 0 {
+                result.title.insert(current)
+                order.append(current)
+            } else {
+                result.qualifiers.insert(current)
+            }
+            current = ""
+        }
+        let text = strippingImageExtension(name).lowercased().folding(options: .diacriticInsensitive, locale: nil)
+        for character in text {
+            if character == "(" || character == "[" {
+                flush()
+                depth += 1
+            } else if character == ")" || character == "]" {
+                flush()
+                depth = max(0, depth - 1)
+            } else if character.isLetter || character.isNumber {
+                current.append(character)
+            } else {
+                flush()
+            }
+        }
+        flush()
+        result.compact = order.filter { !fillerWords.contains($0) }.joined()
+        return result
+    }
+
+    private static func strippingImageExtension(_ name: String) -> String {
+        let file = name as NSString
+        guard imageExtensions.contains(file.pathExtension.lowercased()) else { return name }
+        return file.deletingPathExtension
+    }
+
+    private static func matchScore(query: NameParts, file: NameParts) -> Double {
+        if !query.compact.isEmpty, query.compact == file.compact {
+            return 100
+        }
+        let queryWords = query.title.union(query.qualifiers)
+        let fileWords = file.title.union(file.qualifiers)
+        guard !queryWords.isDisjoint(with: fileWords) else { return 0 }
+        if query.title == file.title, !query.title.isEmpty {
+            return 100
+        }
+        // Every query word is in the box title: one extra word such as "Bros" stays above 70.
+        if !query.title.isEmpty, query.title.isSubset(of: file.title) {
+            let ratio = Double(query.title.count) / Double(file.title.count)
+            return 100 * pow(ratio, 0.35)
+        }
+        // The box title is inside a longer query (scene tags and such); a one-word box title isn't enough.
+        if !file.title.isEmpty, file.title.isSubset(of: query.title) {
+            guard file.title.count > 1 else { return 0 }
+            let ratio = Double(file.title.count) / Double(query.title.count)
+            return 100 * pow(ratio, 0.25)
+        }
+        guard !file.title.isEmpty else { return 0 }
+        let covered = Double(file.title.intersection(query.title).count) / Double(file.title.count)
+        return 100 * covered * covered
+    }
 }

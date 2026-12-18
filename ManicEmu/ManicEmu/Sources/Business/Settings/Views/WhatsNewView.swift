@@ -19,6 +19,10 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
+        Entry(build: nil, date: "Dec 18, 2026", changes: [
+            "Covers work again: the site covers came from was emptied, so no game could find one. Cover names for 3DS, DS, GBA, GBC and GB now come with the app and the pictures load from GitHub. Matching is smarter too: \"Pokemon Platinum\", \"PokemonFireRed\" or a number in front of the name still find the right box, and USA boxes come first. Use Free Covers (in Cover Scraping) to fill in games that have none.",
+            "Skins: a skin with a layout type this version doesn't know no longer loses its other layouts on import.",
+        ]),
         Entry(build: 191, date: "Dec 18, 2026", changes: [
             "DS at Resolution 2x to 4x now shows through the same display as every other system: your look applies as chosen, HDR works there too, and the 120 Hz option measures the screen properly, so fast-forward no longer leaves the picture flickering at half speed. The picture is the same as before, handed over one frame later.",
         ]),

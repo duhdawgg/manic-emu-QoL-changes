@@ -1,0 +1,35 @@
+#!/bin/bash
+# Cover art checks (QoL build): bundled name lists, the matcher (Python twin of CoverNameMatch),
+# that the Swift code still has the rules the twin has, and (if online) that GitHub serves the covers.
+set -e
+cd "$(dirname "$0")"
+ROOT="$(cd ../../.. && pwd)"
+SWIFT="$ROOT/ManicEmu/ManicEmu/Sources/Tools/Others/OnlineCoverManager.swift"
+python3 -I check.py "$ROOT"
+for needle in 'fillerWords: Set<String> = \["the", "version"\]' \
+              'unwantedQualifiers: Set<String> = \["demo", "kiosk", "beta", "proto", "sample", "debug"\]' \
+              'preferredRegions = \["usa", "world", "europe"\]' \
+              'guard file.title.count > 1 else { return 0 }' \
+              '\$0.count >= 3 && \$0.allSatisfy' \
+              'folding(options: .diacriticInsensitive' \
+              'imageRoot = "https://raw.githubusercontent.com/libretro-thumbnails"' \
+              'if let repo = QoLBoxArts.repo(for: coverMatch.gameType)'; do
+  grep -q -- "$needle" "$SWIFT" || { echo "FAIL: OnlineCoverManager.swift lacks: $needle"; exit 1; }
+done
+grep -q 'QoLBoxArts.migrateStoredCoverURLs()' "$ROOT/ManicEmu/ManicEmu/Sources/Tools/Others/Database.swift" || { echo "FAIL: launch migration missing"; exit 1; }
+echo "Swift rules present"
+if [ "${COVERS_ONLINE:-1}" = 1 ]; then
+  ok=0; n=0
+  for f in "Nintendo_-_Nintendo_3DS|Pokemon X (USA).png" "Nintendo_-_Nintendo_DS|Pokemon Mystery Dungeon - Blue Rescue Team (USA).png" \
+           "Nintendo_-_Nintendo_DS|Call of Atlantis (Europe) (En,Fr,De,Es,It,Nl).png" "Nintendo_-_Game_Boy_Advance|Pokemon - FireRed Version (USA).png" \
+           "Nintendo_-_Game_Boy_Color|Legend of Zelda, The - Link's Awakening DX (USA, Europe) (SGB Enhanced) (GB Compatible).png" \
+           "Nintendo_-_Game_Boy|Kirby's Dream Land (USA, Europe).png"; do
+    repo="${f%%|*}"; name="${f#*|}"
+    enc=$(python3 -I -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=\"!\$&'()*+,;=:@-._~\"))" "$name")
+    code=$(curl -s -o /dev/null -w "%{http_code}" "https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/Named_Boxarts/$enc" || true)
+    n=$((n+1)); [ "$code" = 200 ] && ok=$((ok+1)) || echo "  $code $repo/$name"
+  done
+  echo "$ok/$n covers served by GitHub"
+  [ "$ok" = "$n" ]
+fi
+echo "ALL COVER CHECKS PASSED"

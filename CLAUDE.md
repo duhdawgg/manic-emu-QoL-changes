@@ -380,6 +380,22 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   frontend-context build one frame later, pixel for pixel, with no SET_HW_RENDER and only ES 3.0 imports
   (all pass, Dec 17). iOS core check: run 162 passed (26th try for a Mac). Not seen on a device yet.
 
+- **Covers (branch `claude/covers`, Dec 18; owner: "I need to see cover art ... build it, merge it to main and ship it"):**
+  thumbnails.libretro.com's folders are empty (Dec 2026: "Index of /" with nothing in it, every `<System>/Named_Boxarts`
+  a 404), and Manic read its list of cover names from there, so no game matched (Free Covers found nothing; the app also
+  cached the empty list for 7 days). Upstream Manic moved off it too (Nov 27, d7caceb: a bundled `boxarts.db` + jsDelivr).
+  Now `QoLBoxArts` (end of `OnlineCoverManager.swift`) reads the names from `System.core/BoxArts/<repo>.txt` (the 3DS, DS,
+  GBA, GBC and GB rows of upstream's boxarts.db, sha256 041f8c8a..., 18,616 names, 928 KB) and loads the pictures from
+  `raw.githubusercontent.com/libretro-thumbnails/<repo>/master/Named_Boxarts/<file>`. Not jsDelivr: it refuses files of
+  repos over 50 MB it hasn't cached (the DS repo: "Package size exceeded the configured limit of 50 MB"). Links already
+  saved on games (thumbnails.libretro.com) are moved to GitHub at launch (`migrateStoredCoverURLs`, `Database.setup`).
+  Matching is upstream's `CoverNameMatch` (word sets, score above 70) plus: accents ignored, spacing-only differences
+  match ("Fire Red" = "FireRed", "the"/"version" left out), a one-word box title never matches a longer name, scene
+  numbers ("0001 - ") ignored, demos/prototypes last, USA > World > Europe on ties. Its Python twin and checks:
+  `CoreSource/tests/covers/run.sh` (28 names, 6 covers fetched from GitHub; keep `match.py` the same as the Swift).
+  Same branch: the skin parsing fix from upstream DeltaCore 003a87e (`ControllerSkin.parsedRepresentations`: an unknown
+  key next to known display types no longer drops the skin's layouts).
+
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
 (GitHub often runs it late) it takes the newest `build-N` release here and signs it, using a
