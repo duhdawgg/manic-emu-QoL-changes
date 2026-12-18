@@ -239,6 +239,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   relaxed: ThreadSanitizer reports a race). Tests: `CoreSource/tests/timing/run.sh` (the line's
   text and timing, the ring buffer alone and with a writer and a reader thread, ASan/UBSan, TSan,
   TSan on the old ring buffer must find the race; hook checks; `audio_driver.c` syntax).
+- **DS core timing line (Sharper Motion build, Dec 18; owner: DS 2x+ stays at 30 FPS with 120 Hz off, FSR on and JIT
+  on, Blue Rescue Team):** melonDS DS logs every 300 frames (info level, so it's in the game log) "timing (300 frames):
+  whole frame, emulation (NDS::RunFrame), of which waiting for 3D captures (GLRenderer::GetLine's map,
+  `ManicCaptureWaitNs`), drawing + hand-over (RenderState::Render), of which read-back start / read-back wait / frontend
+  copy (own context), sound; renderer, scale, JIT (the console's)": `render/manic_timing.hpp`,
+  `CoreState::LogManicTiming`. Next: read the owner's log and fix the part that takes the time.
 - **What's New (app, from the changelog build):** Settings > App > What's New lists this fork's
   builds and their changes, newest first (`QoLChangelog.entries` in
   `Business/Settings/Views/WhatsNewView.swift`); the row shows the running build number. 5 s after
