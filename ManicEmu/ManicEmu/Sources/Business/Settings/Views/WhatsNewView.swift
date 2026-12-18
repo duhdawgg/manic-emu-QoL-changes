@@ -19,6 +19,10 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
+        Entry(build: nil, date: "Dec 18, 2026", changes: [
+            "Widgets: long-press the Home Screen, tap Edit > Add Widget and pick Manic EMU. Continue Playing shows your last game (small or medium; also on the Lock Screen), Recent Games your last 4 or 8. Tap a game to start it. They fill in after you play a game.",
+            "Opening a game link (or a widget) while a game is running now leaves that game alone instead of starting the other one over it.",
+        ]),
         Entry(build: 191, date: "Dec 18, 2026", changes: [
             "DS at Resolution 2x to 4x now shows through the same display as every other system: your look applies as chosen, HDR works there too, and the 120 Hz option measures the screen properly, so fast-forward no longer leaves the picture flickering at half speed. The picture is the same as before, handed over one frame later.",
         ]),

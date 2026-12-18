@@ -1505,6 +1505,8 @@ extension PlayViewController {
         Game.change { _ in
             self.manicGame.latestPlayDate = date
         }
+        //QoL build: the Home/Lock Screen widgets show the most recently played games
+        QoLWidgetWriter.refresh(after: 2)
     }
     
     var isPaused: Bool {

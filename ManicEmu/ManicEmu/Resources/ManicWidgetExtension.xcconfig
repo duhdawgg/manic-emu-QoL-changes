@@ -1,0 +1,37 @@
+//
+//  ManicWidgetExtension.xcconfig
+//  ManicEmu
+//
+//  QoL build: the Home and Lock Screen widgets (Sources/Tools/QoLWidget/ManicWidget).
+//  Takes the app's bundle ID and version from Config-Base; links nothing of the app's.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "Config-Base.xcconfig"
+
+// Config-Base's are for the app (the widget doesn't link SQLCipher or the cores).
+OTHER_LDFLAGS = $(inherited)
+FRAMEWORK_SEARCH_PATHS = $(inherited)
+
+PRODUCT_NAME = ManicWidget
+PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_IDENTIFIER).ManicWidget
+PRODUCT_MODULE_NAME = ManicWidget
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1,2
+SWIFT_VERSION = 5.0
+SKIP_INSTALL = YES
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM = UU52N52JLD
+CODE_SIGN_IDENTITY = Apple Development
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SUPPORTS_MACCATALYST = NO
+APPLICATION_EXTENSION_API_ONLY = YES
+GENERATE_INFOPLIST_FILE = NO
+SWIFT_EMIT_LOC_STRINGS = NO
+CURRENT_PROJECT_VERSION = $(APP_BUILD_VERSION)
+MARKETING_VERSION = $(APP_VERSION)
+
+INFOPLIST_FILE = ManicEmu/Sources/Tools/QoLWidget/ManicWidget/Info.plist
+CODE_SIGN_ENTITLEMENTS = ManicEmu/Sources/Tools/QoLWidget/ManicWidget/ManicWidget.entitlements
+
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks

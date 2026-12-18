@@ -126,6 +126,37 @@ jobs:
           BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
           echo "Version $VERSION, build $BUILD"
           [ "$BUILD" = "$((1000 + GITHUB_RUN_NUMBER))" ] || { echo "error: build number not applied"; exit 1; }
+
+          # The app and its widget (ManicWidget.appex) share an App Group: the app writes the
+          # recently played games there and the widget reads them. The build is unsigned, so the
+          # two get an ad-hoc signature carrying only that entitlement. SideStore reads it from
+          # the binaries, registers the group on the Apple ID ("group.aoshuang.manicemu.<team>")
+          # and signs both with it, keeping only entitlement keys the app declares (so nothing
+          # else changes). Signed inside out: nested code first (no entitlements), then the
+          # widget, then the app.
+          set -o pipefail
+          WIDGET="$APP/PlugIns/ManicWidget.appex"
+          [ -f "$WIDGET/ManicWidget" ] || { echo "error: widget extension missing"; exit 1; }
+          ENTS=ManicEmu/ManicEmu/Sources/Tools/QoLWidget
+          find "$APP" -depth \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" \) -print |
+            while IFS= read -r CODE; do
+              [ "$CODE" = "$WIDGET" ] && continue
+              codesign --force --sign - --timestamp=none "$CODE"
+            done
+          codesign --force --sign - --timestamp=none --generate-entitlement-der \
+            --entitlements "$ENTS/ManicWidget/ManicWidget.entitlements" "$WIDGET"
+          codesign --force --sign - --timestamp=none --generate-entitlement-der \
+            --entitlements "$ENTS/QoLApp.entitlements" "$APP"
+          codesign --verify --deep --strict "$APP"
+          for B in "$APP" "$WIDGET" "$APP/PlugIns/JITEnabler.appex"; do
+            echo "Entitlements of $(basename "$B"):"
+            codesign -d --entitlements - --xml "$B" 2>/dev/null | plutil -p - || echo "  (none)"
+          done
+          for B in "$APP" "$WIDGET"; do
+            codesign -d --entitlements - --xml "$B" 2>/dev/null | grep -q "<string>group.aoshuang.manicemu</string>" ||
+              { echo "error: $B has no App Group entitlement"; exit 1; }
+          done
+
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -qry ManicEmu-QoL-unsigned.ipa Payload

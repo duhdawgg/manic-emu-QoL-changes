@@ -188,6 +188,13 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         if #available(iOS 27.1, *) {
             DuoTabletopKit.resumeTabletopOnBecomeActiveIfNeeded()
         }
+        //QoL build: widgets' data (renamed, deleted or new covers since the last time)
+        QoLWidgetWriter.refresh(after: 3)
+    }
+    
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        //QoL build: widgets' data, before the app is suspended
+        QoLWidgetWriter.refresh(after: 0)
     }
     
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
@@ -211,6 +218,12 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
                         EmulatorInteractionKit.processGames(type: .armsx2, callbackUrl: url)
                     } else if let host = url.host, host == R.Strings.MeloCafeScheme {
                         EmulatorInteractionKit.processGames(type: .melocafe, callbackUrl: url)
+                    } else if url.host == "widget" {
+                        //QoL build: a widget with no game to show only opens the app
+                    } else if PlayViewController.isGaming {
+                        //QoL build: a game link or widget tap while a game is running leaves that game alone
+                        //(starting another one from here would dismiss the running game without closing it)
+                        Log.debug("Game link ignored, a game is running: \(url)")
                     } else {
                         Self.launchGameID = url.lastPathComponent
                     }
