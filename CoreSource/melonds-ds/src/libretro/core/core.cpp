@@ -37,6 +37,7 @@
 #include "../microphone.hpp"
 #include "../message/error.hpp"
 #include "../render/render.hpp"
+#include "../render/manic_timing.hpp"
 #include "../libretro.hpp" // HardwareContextReset (Manic QoL: the own OpenGL context)
 #include "../retro/task_queue.hpp"
 #include "render/software.hpp"
@@ -174,6 +175,7 @@ void MelonDsDs::CoreState::Run() noexcept {
 
     if (_renderState.Ready()) [[likely]] {
         // If the global state needed for rendering is ready...
+        const auto manicFrameStart = ManicTiming::Clock::now();
         _inputState.Update(_screenLayout);
         _inputState.Apply(nds, _screenLayout, _micState);
         std::array<int16_t, 735> buffer {};
@@ -201,16 +203,65 @@ void MelonDsDs::CoreState::Run() noexcept {
 
         // NDS::RunFrame renders the Nintendo DS state to a framebuffer,
         // which is then drawn to the screen by _renderState.Render
+        ManicTiming::Window& timing = ManicTiming::Current;
         {
             ZoneScopedN("NDS::RunFrame");
+            const auto start = ManicTiming::Clock::now();
             nds.RunFrame();
+            const long long ns = ManicTiming::Since(start);
+            timing.runFrame += ns;
+            if (ns > timing.runFrameMax) timing.runFrameMax = ns;
         }
 
-        _renderState.Render(nds, _inputState, Config, _screenLayout);
-        RenderAudio(*Console);
+        {
+            const auto start = ManicTiming::Clock::now();
+            _renderState.Render(nds, _inputState, Config, _screenLayout);
+            const long long ns = ManicTiming::Since(start);
+            timing.render += ns;
+            if (ns > timing.renderMax) timing.renderMax = ns;
+        }
+        {
+            const auto start = ManicTiming::Clock::now();
+            RenderAudio(*Console);
+            timing.audio += ManicTiming::Since(start);
+        }
 
         retro::task::check();
+        const long long frameNs = ManicTiming::Since(manicFrameStart);
+        timing.frame += frameNs;
+        if (frameNs > timing.frameMax) timing.frameMax = frameNs;
+        if (++timing.frames >= 300) {
+            LogManicTiming();
+            timing = ManicTiming::Window();
+        }
     }
+}
+
+// Manic QoL build: the game log's "melonDS DS timing" line (see render/manic_timing.hpp).
+// Averages per frame in ms; a frame has 16.7 ms at 60 FPS, for this and the frontend's work.
+void MelonDsDs::CoreState::LogManicTiming() noexcept {
+    const ManicTiming::Window& t = ManicTiming::Current;
+    const double n = t.frames ? t.frames : 1;
+    auto ms = [](long long ns) { return (double)ns / 1e6; };
+    const bool gl = Console && Console->GPU.GetRenderer3D().Accelerated;
+    long long captureNs = 0;
+    unsigned captures = 0;
+#if defined(HAVE_OPENGL) || defined(HAVE_OPENGLES)
+    captureNs = melonDS::GLRenderer::ManicCaptureWaitNs;
+    captures = melonDS::GLRenderer::ManicCaptureWaits;
+    melonDS::GLRenderer::ManicCaptureWaitNs = 0;
+    melonDS::GLRenderer::ManicCaptureWaits = 0;
+#endif
+    retro::info(
+        "timing ({} frames): whole frame {:.2f} ms (longest {:.1f}); emulation {:.2f} ms (longest {:.1f}), "
+        "of which waiting for 3D captures {:.2f} ms ({} times); drawing + hand-over {:.2f} ms (longest {:.1f}), "
+        "of which read-back start {:.2f} ms, read-back wait {:.2f} ms (longest {:.1f}), frontend copy {:.2f} ms; "
+        "sound {:.2f} ms; renderer {}, {}x, JIT {}",
+        t.frames, ms(t.frame) / n, ms(t.frameMax), ms(t.runFrame) / n, ms(t.runFrameMax),
+        ms(captureNs) / n, captures, ms(t.render) / n, ms(t.renderMax),
+        ms(t.readIssue) / n, ms(t.readMap) / n, ms(t.readMapMax), ms(t.handOver) / n,
+        ms(t.audio) / n, gl ? "OpenGL" : "software", gl ? Config.ScaleFactor() : 1,
+        Config.JitEnable() ? "on" : "off");
 }
 
 void MelonDsDs::CoreState::Reset() {

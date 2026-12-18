@@ -16,6 +16,7 @@
 
 
 #include "opengl.hpp"
+#include "manic_timing.hpp"
 
 #include <array>
 
@@ -622,6 +623,7 @@ void MelonDsDs::OpenGLRenderState::EnsureOwnTarget(unsigned width, unsigned heig
 
 void MelonDsDs::OpenGLRenderState::ReadBackAndPresent(unsigned width, unsigned height) noexcept {
     const unsigned cur = _ownPboNext, prev = cur ^ 1u;
+    const auto issueStart = ManicTiming::Clock::now();
     // Flip it top-down (row 0 = the picture's top, as a software frame), 1:1, then read that
     glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, s_ownFbo);
@@ -634,15 +636,23 @@ void MelonDsDs::OpenGLRenderState::ReadBackAndPresent(unsigned width, unsigned h
     _ownPboWidth[cur] = width;
     _ownPboHeight[cur] = height;
     glFlush(); // start the copy now; it's mapped at the next frame
+    ManicTiming::Current.readIssue += ManicTiming::Since(issueStart);
 
     // Last frame's copy is done by now (a whole frame later), so mapping it doesn't wait.
     // Right after a size change there is none yet: hand over this frame's (that one waits).
     const unsigned show = (_ownPboWidth[prev] == width && _ownPboHeight[prev] == height) ? prev : cur;
     glBindBuffer(GL_PIXEL_PACK_BUFFER, _ownPbo[show]);
+    const auto mapStart = ManicTiming::Clock::now();
     const void* pixels = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)width * height * 4, GL_MAP_READ_BIT);
+    const long long mapNs = ManicTiming::Since(mapStart);
+    ManicTiming::Current.readMap += mapNs;
+    if (mapNs > ManicTiming::Current.readMapMax)
+        ManicTiming::Current.readMapMax = mapNs;
     if (pixels) {
         // The frontend copies the frame during this call (it's a software frame)
+        const auto handStart = ManicTiming::Clock::now();
         retro::video_refresh(pixels, width, height, (size_t)width * 4);
+        ManicTiming::Current.handOver += ManicTiming::Since(handStart);
         glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
     } else {
         retro::video_refresh(nullptr, width, height, (size_t)width * 4); // show the last one again

@@ -27,6 +27,8 @@
 #include "GPU.h"
 #include "GPU3D_OpenGL_shaders.h"
 
+#include <chrono>
+
 namespace melonDS
 {
 
@@ -1741,7 +1743,10 @@ u32* GLRenderer::GetLine(int line)
     if (line == 0)
     {
         glBindBuffer(GL_PIXEL_PACK_BUFFER, PixelbufferID);
+        const auto manicStart = std::chrono::steady_clock::now();
         const u32* data = (const u32*)glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, 4*stride*192, GL_MAP_READ_BIT);
+        ManicCaptureWaitNs += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - manicStart).count();
+        ManicCaptureWaits++;
         if (data)
         {
             // RGBA in memory -> the BGRA order the rest of this function expects
