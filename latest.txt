@@ -1,5 +1,5 @@
-commit: b0d845d67ec8179b7d2f35e7d82094311b546ee5
-branch: claude/ds-readback
-run: 191
+commit: 47f2f09f9406b7fee3e130b75912847fbd4d3417
+branch: claude/covers
+run: 195
 result: success
 published: success
