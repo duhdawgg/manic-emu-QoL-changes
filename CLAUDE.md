@@ -722,6 +722,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   the default-chain fix, see Gotchas, "HDR"). IPA checked against build-179, same 471 files: the app, Libretro,
   RealmSwift (as before), Info.plist (only CFBundleVersion 1184), Assets.car and System.core (zip timestamps
   only, same content). All cores byte-identical to `Cores/`. ipa-signer was run by hand; SideStore lists 2.0.184.
+- DS read-back, **build-191** (published Dec 18 2026, not tested yet; owner: "Keep working on the DS read-back build";
+  branch `claude/ds-readback`, commit b0d845d6 = 41128e34 (build-184) + the read-back + the DS core CI built from ffe7ba6e;
+  the core got a Mac on the 3rd try, the IPA at once): see Gotchas, "DS read-back". IPA checked against build-184, same
+  471 files: the DS core (byte-identical to `Cores/`, imports `_objc_getClass`), the app (has the new What's New text),
+  Info.plist (only CFBundleVersion 1191), Assets.car (same size) and System.core (same content). Libretro byte-identical;
+  Azahar and mGBA byte-identical to `Cores/`. ipa-signer was run by hand; SideStore lists 2.0.191.
 
 ## Findings that drive the next work
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
@@ -846,7 +852,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 
 11. **Owner tests build-184** (build-176's HDR + fast-forward 60/120/240, with both HDR start crashes fixed; branch `claude/hdr`, see Gotchas, "HDR"). Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
     game log if it stays SDR (its "Vulkan: swapchain" line says why).
-12. **DS read-back build** (`[melonds-gl] [build]` from `claude/ds-readback`, see Gotchas, "DS read-back"): melonDS DS renders OpenGL off-screen and hands the frames over as
+12. **Owner tests build-191**, the DS read-back build (`claude/ds-readback`, see Gotchas, "DS read-back"): melonDS DS renders OpenGL off-screen and hands the frames over as
     software frames, so DS 2x-4x runs on the Vulkan driver too (HDR, slang looks, 120 Hz measuring).
 
 ## Working style the owner asked for

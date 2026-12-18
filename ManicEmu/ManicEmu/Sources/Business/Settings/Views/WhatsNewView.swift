@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 18, 2026", changes: [
+        Entry(build: 191, date: "Dec 18, 2026", changes: [
             "DS at Resolution 2x to 4x now shows through the same display as every other system: your look applies as chosen, HDR works there too, and the 120 Hz option measures the screen properly, so fast-forward no longer leaves the picture flickering at half speed. The picture is the same as before, handed over one frame later.",
         ]),
         Entry(build: 184, date: "Dec 17, 2026", changes: [
