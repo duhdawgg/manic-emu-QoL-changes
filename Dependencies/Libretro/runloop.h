@@ -355,6 +355,22 @@ void manic_game_log(const char *tag, const char *fmt, ...)
 void manic_game_log_v(const char *tag, const char *fmt, va_list ap);
 void manic_game_log_heartbeat(int iterate_result);
 
+/* Manic QoL build: a game log line every 5 s on where the frames' time goes and how the sound
+ * is doing (see runloop.c). The core's run (runloop.c), the video driver's frame
+ * (video_driver.c) and the sound driver's write (audio_driver.c) report their time in
+ * microseconds, the write also the driver's free space and size before it (0 size: unknown);
+ * the sound drivers report underruns (audio_driver.h). The draw observer asks whether a line
+ * is due, then writes it with the phone's thermal state (NSProcessInfoThermalState) and Low
+ * Power Mode. All on the main thread except the underruns. */
+void manic_timing_core(int64_t us);
+void manic_timing_video(int64_t us);
+void manic_timing_audio(int64_t us, size_t free_bytes, size_t size_bytes);
+bool manic_game_log_timing_due(void);
+void manic_game_log_timing(int thermal_state, bool low_power);
+/* Starts over: at the draw observer's start (game start, resume). A pause doesn't stop the
+ * sound driver, which runs dry meanwhile: those underruns aren't the game's. */
+void manic_timing_reset(void);
+
 void runloop_path_fill_names(void);
 
 /**

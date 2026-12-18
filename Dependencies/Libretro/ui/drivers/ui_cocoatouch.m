@@ -380,8 +380,11 @@ static uintptr_t ui_companion_cocoatouch_get_app_icon_texture(const char *icon)
  * while the screen shows frames at 120 Hz, 1 otherwise, with video_refresh_rate 120 or 60 to
  * match, so the sound's rate control works as it does at 60 Hz. With the option off this is
  * a safety net: the app is allowed 120 Hz (CADisableMinimumFrameDurationOnPhone in its
- * Info.plist), and iOS might use it for the game screen without being asked. Nothing
- * measures OpenGL frames (DS 2x-4x), so without the display link they are taken as 60 Hz. */
+ * Info.plist), and iOS might use it for the game screen without being asked. OpenGL games
+ * (DS 2x-4x) always run at 60 Hz, once per refresh, and the display link isn't asked for
+ * them: nothing measures OpenGL frames, and taking the link's 120 Hz on trust showed each
+ * frame twice even when the OpenGL screen stayed at 60 Hz, which halved the game's speed
+ * (owner, Dec 16: DS 2x and up at 30-36 FPS with choppy sound). */
 static bool                  manic_hz_game;       /* a game was set up (setHighRefreshRate:) */
 static bool                  manic_hz_wanted;     /* the option is on */
 static bool                  manic_hz_running;    /* the game runs (draw observer on) */
@@ -429,6 +432,7 @@ static bool manic_refresh_on_phone_screen(void)
 static void manic_refresh_update_link(void)
 {
    bool want = manic_hz_game && manic_hz_wanted && manic_hz_running
+         && manic_refresh_is_vulkan() /* OpenGL: always 60 Hz (see above) */
          && manic_refresh_may_go_up(&manic_hz_st)
          && [UIScreen mainScreen].maximumFramesPerSecond > 60
          && manic_refresh_on_phone_screen();
@@ -518,8 +522,8 @@ static void manic_refresh_tick(void)
    if (manic_refresh_is_vulkan())
       have_presents = manic_vulkan_take_present_stats(&presents);
 #endif
-   if (!have_presents && !manic_hz_link)
-      measured = 60; /* nothing measures this screen: as before, once per refresh */
+   if (!manic_refresh_is_vulkan() || (!have_presents && !manic_hz_link))
+      measured = 60; /* OpenGL, or nothing measures this screen: once per refresh */
    else
       measured = manic_refresh_classify(have_presents ? &presents : NULL,
             manic_hz_link ? &manic_hz_link_stats : NULL);
@@ -602,6 +606,11 @@ static void rarch_draw_observer(CFRunLoopObserverRef observer,
 
    ret = runloop_iterate();
    manic_game_log_heartbeat(ret); /* Manic QoL build: the game log's status line (every 5 s) */
+   if (manic_game_log_timing_due()) /* and where the time goes, how the sound does (runloop.c) */
+   {
+      NSProcessInfo *process = [NSProcessInfo processInfo];
+      manic_game_log_timing((int)process.thermalState, process.isLowPowerModeEnabled);
+   }
 
    if (ret == -1)
    {
@@ -644,6 +653,7 @@ void rarch_start_draw_observer(void)
 {
    rarch_pace_reset();
    manic_refresh_set_running(true);
+   manic_timing_reset(); /* Manic QoL: the game log's timing line starts over (not paused time) */
 
    if (iterate_observer && CFRunLoopObserverIsValid(iterate_observer))
        return;
@@ -2374,6 +2384,11 @@ static float g_custom_fastforward_ratio = 0.0f;
     bool audio_fastforward_mute = settings->bools.audio_fastforward_mute;
     bool frame_time_counter_reset_after_ffwd = settings->bools.frame_time_counter_reset_after_fastforwarding;
     
+    if (rate <= 1.0f)
+        manic_game_log("Frontend", "fast-forward off");
+    else
+        manic_game_log("Frontend", "fast-forward at %.2fx", (double)rate);
+
     if (rate <= 1.0f) {
         // ===== 恢复正常速度 =====
         

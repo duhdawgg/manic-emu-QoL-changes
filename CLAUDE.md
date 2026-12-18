@@ -175,9 +175,16 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   project change; the framework is one unity build through `griffin/griffin.c`). Each flush hands
   out exactly input / speed, the amounts the old resampling gave: don't hand out slices whole as
   they're made (that put the buffer a slice ahead or behind at every fast-forward, and gaps or
-  crackles built up over short taps). Tests: `CoreSource/tests/audio/run.sh` (Linux, gcc): pitch,
-  clicks, lengths, memory safety (ASan/UBSan), and the real fast-forward block of `audio_driver.c`
-  in 9 buffer scenarios. Run them after touching the audio driver.
+  crackles built up over short taps). While fast-forwarding, the output buffer is also steered
+  back to half full (DS fix build, Dec 16: `AUDIO_FF_STEER` 0.25 in `audio_ff_stretch.h`, up to 25%
+  more or less audio by the driver's free space, the reading rate control uses): the speed
+  measurement's small errors add up over a fast-forward, and at normal speed only rate control
+  (at most 0.5%, a 20 s time constant) refills a buffer left low, so the sound could break up for
+  a while after going back to 1x (owner, Dec 16; a model of the device found buffers left at
+  20-60 ms). Tests: `CoreSource/tests/audio/run.sh` (Linux, gcc): pitch, clicks, lengths, memory
+  safety (ASan/UBSan), and the real fast-forward block of `audio_driver.c` in 9 buffer scenarios,
+  which must also end each fast-forward with the buffer 30-70% full (3 fail without the
+  steering). Run them after touching the audio driver.
 - **A core that stops itself (RetroArch fork):** when a core asks to shut down
   (RETRO_ENVIRONMENT_SHUTDOWN), RetroArch unloads it at the next frame, before the queued tasks
   are gathered (the draw observer in `ui_cocoatouch.m` skips `task_queue_check` when the loop
@@ -213,6 +220,25 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   over 200 lines a second are counted, not written; at 2 MB the file starts over. Its lock is a
   leaf lock: nothing called under it may log. Tests: `CoreSource/tests/core_stop/run.sh` (the
   `game_log_test.c` part, plus checks that each hook is where it should be).
+  From the DS fix build (Dec 16), a timing line every 5 s after the status line ("timing (5 s):
+  core run N times, X ms on average, longest Y; video frame ...; sound write waited ...; sound
+  buffer A-B% full; U underruns (M ms of silence); sound driver coreaudio3; phone heat
+  normal/fair/serious/critical[, Low Power Mode]"), from `manic_timing_*` in `runloop.c`: the time
+  around `core_run()` (includes the video frame and sound writes the core makes inside it), around
+  the video driver's frame (`video_driver.c`: drawing + waiting for a screen buffer) and the sound
+  driver's write (`audio_driver.c`: waiting for room), the buffer's fill before each write (only
+  with rate control on), and underruns reported by both CoreAudio drivers' playback
+  (`manic_timing_audio_underrun`, two atomics; declared in `audio_driver.h`). No line when nothing
+  ran. `rarch_start_draw_observer` starts it over (`manic_timing_reset`), since a pause doesn't
+  stop the sound driver and its underruns meanwhile aren't the game's (a few right after a start
+  or resume are normal). `fastForward:` logs "fast-forward at R" / "fast-forward off". The iOS
+  build's sound driver is `coreaudio3` (the default: `LibretroConfig.xcconfig` defines both
+  HAVE_COREAUDIO and HAVE_COREAUDIO3, nothing sets `audio_driver`). Its ring buffer
+  (`coreaudio3.m`) got two fixes: after an underrun the rest is silence (upstream's `continue` in
+  a do-while(0) left the loop, so the rest kept old sound) and `rb_len` is an acquire load (was
+  relaxed: ThreadSanitizer reports a race). Tests: `CoreSource/tests/timing/run.sh` (the line's
+  text and timing, the ring buffer alone and with a writer and a reader thread, ASan/UBSan, TSan,
+  TSan on the old ring buffer must find the race; hook checks; `audio_driver.c` syntax).
 - **What's New (app, from the changelog build):** Settings > App > What's New lists this fork's
   builds and their changes, newest first (`QoLChangelog.entries` in
   `Business/Settings/Views/WhatsNewView.swift`); the row shows the running build number. 5 s after
@@ -240,16 +266,21 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   gives, 60 in Low Power Mode). Decisions in `gfx/manic_refresh.h`: down at once, up after two
   windows in a row, after two downs in one game it stays at 60 and stops asking. With the option
   off the measuring is a safety net: whether iOS runs the game screen at 120 Hz unasked now that
-  the app may isn't known. OpenGL (DS 2x-4x) has no present times: without the display link it's
-  taken as 60 (so if iOS did that for OpenGL with the option off, DS 2x-4x frames would be
-  uneven; nothing can measure it). AirPlay: no display link (it measures the phone's screen);
+  the app may isn't known. OpenGL (DS 2x-4x) has no present times, so it always runs at 60 Hz
+  (swap 1) and never asks for 120 (from the DS fix build, Dec 16; `manic_refresh_update_link` and
+  `manic_refresh_tick` check `manic_refresh_is_vulkan()`). Before, with the option on, the display
+  link's 120 Hz was taken on trust for OpenGL too and each frame was shown twice; the owner saw DS
+  2x and up at 30-36 FPS with choppy sound and flicker (Dec 16), which is what that does if the
+  OpenGL screen stays at 60 Hz. (If iOS ran OpenGL at 120 Hz unasked, DS 2x-4x frames would be
+  uneven; nothing can measure it.) AirPlay: no display link (it measures the phone's screen);
   Vulkan measures the TV's frames, OpenGL is taken as 60. Reset to 1/60 at each `loadGame` and at
   `stop`; only for games Manic set up (`setHighRefreshRate:` before each load and on changes).
   The FPS counter adds "· 120 Hz" (and "· 60 Hz" while the option is on); game log lines start
   "120 Hz". Tests: `CoreSource/tests/refresh/run.sh` (Linux: the header; the controller and the gl2
   block extracted and run in a simulated phone: 60/120 Hz, Low Power Mode, iOS at 120 unasked,
-  AirPlay, OpenGL, fast-forward, pauses, heavy frames; the Vulkan collector with a stand-in for
-  MoltenVK 1.2.8's history; ASan/UBSan, TSan; hook checks). Run it after touching any of it.
+  AirPlay, OpenGL (60 Hz with the option on, also after a Vulkan game at 120), fast-forward,
+  pauses, heavy frames; the Vulkan collector with a stand-in for MoltenVK 1.2.8's history;
+  ASan/UBSan, TSan; hook checks). Run it after touching any of it.
 - **3DS texture filter (from the texture filter build, branch `claude/texture-filter`):** game menu
   and game settings > Texture Filter, Azahar games only (`GameOption.azaharTextureFilter`, right
   after `fpsCounter`; the enum's last case until build-152 added the switches): Off, Bicubic, ScaleForce, xBRZ, MMPX (`GameOption.AzaharTextureFilter`). It's
@@ -784,6 +815,18 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   changed), Assets.car and RealmSwift (as before). All cores byte-identical to `Cores/`.
 
 ## Findings that drive the next work
+- **DS 2x+ slow, sound after fast-forward (owner, Dec 16; build not stated, the newest was 162):** "2x resolution and
+  up on NDS causes choppy audio and fps fluxs from 36-30 and flickering on bottom screen", and
+  "Using fast forward speed and cycling back to 1x cause audio to be choppy" (also DS). Not known
+  yet: whether 120 Hz was on, the game, JIT, the look. Fixed on `claude/ds-gl-60hz` (see Gotchas:
+  "120 Hz option", "Fast-forward audio", "Game log"): OpenGL never at 120 Hz (the likely cause of
+  30-36 FPS if 120 Hz was on: each frame shown twice on a 60 Hz OpenGL screen; flicker effects
+  that alternate frames then show at 30 Hz), fast-forward steering its buffer, silence after an
+  underrun, and the timing line. If DS 2x+ stays slow with 120 Hz off, the timing line says
+  where: a long core run (emulation, e.g. JIT off, or melonDS's OpenGL display-capture readback,
+  which waits for the GPU each frame in games that capture 3D), a long video frame, or heat.
+  Bottom-screen flicker in games that show 3D on both screens can also be melonDS 0.9.5's OpenGL
+  renderer: display capture is read back at 1x, so each screen alternates sharp and 1x frames.
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
   resolution, live) crashes Pokémon DS games at once, and the game keeps failing until the
   resolution is set back in settings and the app is force-closed. The owner's DS skin (v3, made
@@ -903,6 +946,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 10. **Owner tests build-152**, the one-tap switches build (branch `claude/fsr-switch`: FSR, 120 Hz, Battery Saver, High
     Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13);
     compile check run 150 passed (no warnings in the changed files).
+11. **DS fix build** (branch `claude/ds-gl-60hz`, from main = build-162; see Findings, "DS 2x+ slow"):
+    build with the owner's OK. Then the owner tests DS 2x-4x (FPS counter on) and fast-forward back to
+    1x, and sends `game-log.txt` if anything is still off; the timing lines say where the time goes.
 
 11. **Owner tests build-184** (build-176's HDR + fast-forward 60/120/240, with both HDR start crashes fixed; branch `claude/hdr`, see Gotchas, "HDR"). Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
     game log if it stays SDR (its "Vulkan: swapchain" line says why).

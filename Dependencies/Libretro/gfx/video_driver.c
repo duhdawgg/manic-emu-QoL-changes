@@ -4277,6 +4277,8 @@ void video_driver_frame(const void *data, unsigned width,
          && video_st->current_video
          && video_st->current_video->frame)
    {
+      /* Manic QoL build: the game log's timing line (manic_timing_video) */
+      retro_time_t manic_frame_start = cpu_features_get_time_usec();
       video_info.current_subframe = 0;
       if (video_st->current_video->frame(
                video_st->data, data, width, height,
@@ -4293,6 +4295,7 @@ void video_driver_frame(const void *data, unsigned width,
          video_st->flags |=  VIDEO_FLAG_ACTIVE;
       else
          video_st->flags &= ~VIDEO_FLAG_ACTIVE;
+      manic_timing_video(cpu_features_get_time_usec() - manic_frame_start);
    }
 
    video_st->frame_count++;

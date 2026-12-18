@@ -550,9 +550,24 @@ static void audio_driver_flush(
       }
 
       audio_st->ff_last_flush = now;
+      speed = audio_st->ff_speed;
+      /* Meanwhile, steer the output buffer back to half full. Measuring the
+       * speed leaves small errors that add up over a fast-forward, and at
+       * normal speed only rate control refills the buffer, by at most 0.5%, so
+       * a buffer left low cut the sound for a while after fast-forward (owner,
+       * Dec 16). Inaudible here: the stretcher skips a little less or more.
+       * (Same reading as rate control: the driver's free space against half.) */
+      if (     (audio_st->flags & AUDIO_FLAG_CONTROL)
+            && (audio_st->buffer_size > 1))
+      {
+         double half      = (double)audio_st->buffer_size / 2.0;
+         double direction = ((double)audio_st->current_audio->write_avail(
+                  audio_st->context_audio_data) - half) / half;
+         speed           /= 1.0 + AUDIO_FF_STEER * MAX(-1.0, MIN(1.0, direction));
+      }
       /* Never lengthen (a fast-forward slower than real time would just be
        * a slow game), and stay within what the output buffer was sized for. */
-      speed = MAX(1.0, MIN(AUDIO_MAX_RATIO, audio_st->ff_speed));
+      speed = MAX(1.0, MIN(AUDIO_MAX_RATIO, speed));
 
       if (!audio_st->ff_stretch)
          audio_st->ff_stretch = audio_ff_stretch_new();
@@ -618,8 +633,24 @@ static void audio_driver_flush(
          output_frames       *= sizeof(int16_t);  /* Unit: bytes */
       }
 
-      audio_st->current_audio->write(audio_st->context_audio_data,
-            output_data, output_frames * 2);
+      {
+         /* Manic QoL build: the game log's timing line (manic_timing_audio): how
+          * full the buffer is, and how long the write waits for room */
+         size_t manic_free         = 0;
+         size_t manic_size         = 0;
+         retro_time_t manic_start;
+         if (audio_st->flags & AUDIO_FLAG_CONTROL) /* (the driver tells both) */
+         {
+            manic_free             = audio_st->current_audio->write_avail(
+                  audio_st->context_audio_data);
+            manic_size             = audio_st->buffer_size;
+         }
+         manic_start               = cpu_features_get_time_usec();
+         audio_st->current_audio->write(audio_st->context_audio_data,
+               output_data, output_frames * 2);
+         manic_timing_audio(cpu_features_get_time_usec() - manic_start,
+               manic_free, manic_size);
+      }
    }
 }
 
