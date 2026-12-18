@@ -208,7 +208,7 @@ typedef struct CADisplayLink CADisplayLink; /* an Objective-C class in the app *
 #define HAVE_VULKAN  1
 #define HAVE_THREADS 1
 
-typedef struct { struct { unsigned video_swap_interval; } uints; struct { float video_refresh_rate; } floats; } settings_t;
+typedef struct { struct { unsigned video_swap_interval, video_black_frame_insertion, video_bfi_dark_frames; } uints; struct { float video_refresh_rate; } floats; } settings_t;
 static settings_t sim_settings;
 static settings_t *config_get_ptr(void) { return &sim_settings; }
 
@@ -692,6 +692,7 @@ static void test_phone(void)
 
 int main(void)
 {
+   manic_bfi_wanted = false; /* Sharper Motion: tested on its own by sharper_test.c */
    test_header();
    test_gl2_dupes();
    test_phone();

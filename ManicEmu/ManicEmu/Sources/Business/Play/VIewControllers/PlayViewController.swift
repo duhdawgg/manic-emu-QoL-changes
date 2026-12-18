@@ -463,6 +463,7 @@ class PlayViewController: GameViewController {
             //Settings > Play > 120 Hz switched while this game is open
             guard let self, self.manicGame.isLibretroType else { return }
             LibretroCore.sharedInstance().setHighRefreshRate(Self.highRefreshRateEnabled)
+            LibretroCore.sharedInstance().setSharperMotion(Self.sharperMotionEnabled)
         })
         notificationTokens.append(center.addObserver(forName: .externalGameControllerDidConnect, object: nil, queue: .main) { [weak self] notification in
             //手柄连接
@@ -2651,9 +2652,14 @@ extension PlayViewController {
         SettingItem.screenSupportsHDR && (Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false)
     }
     
-    ///Settings > Play > 120 Hz (offered on ProMotion screens only).
+    ///Settings > Play > 120 Hz (offered on ProMotion screens only). Sharper Motion needs 120 Hz, so it asks for it too.
     private static var highRefreshRateEnabled: Bool {
-        UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false)
+        UIScreen.main.maximumFramesPerSecond > 60 && ((Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) || sharperMotionEnabled)
+    }
+    
+    ///Settings > Play > Sharper Motion: black frame insertion while the screen runs at 120 Hz (RetroArch fork, ui_cocoatouch.m).
+    private static var sharperMotionEnabled: Bool {
+        UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false)
     }
     
     ///Shows or hides the FPS counter (Settings > Play > FPS Counter): the game's frames per
@@ -3116,6 +3122,7 @@ extension PlayViewController {
                     self.updateDualScreenViews()
                     //Settings > Play > 120 Hz, for this game (RetroArch measures the screen either way)
                     LibretroCore.sharedInstance().setHighRefreshRate(Self.highRefreshRateEnabled)
+                    LibretroCore.sharedInstance().setSharperMotion(Self.sharperMotionEnabled)
                     LibretroCore.sharedInstance().setHDREnabled(Self.hdrEnabled, paperWhiteNits: Float(SettingItem.hdrBrightnessNits))
                     LibretroCore.sharedInstance().setCustomSaveExtension(customSaveExtension)
                     if self.manicGame.isNDSHomeMenuGame || self.manicGame.isDSiHomeMenuGame || self.manicGame.isDOSHomeMenuGame {

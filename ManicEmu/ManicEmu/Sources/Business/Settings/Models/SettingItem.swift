@@ -40,7 +40,8 @@ struct SettingItem {
              resumeGames,
              backupSaves,
              hdr,
-             hdrBrightness
+             hdrBrightness,
+             sharperMotion
     }
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
@@ -115,6 +116,8 @@ struct SettingItem {
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off))
         case .highRefreshRate:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) ? .on : .off))
+        case .sharperMotion:
+            return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false) ? .on : .off))
         case .hdr:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false) ? .on : .off))
         case .resumeGames:
@@ -135,6 +138,7 @@ struct SettingItem {
                 .skinSound,
                 .fpsCounter,
                 .highRefreshRate,
+                .sharperMotion,
                 .resumeGames,
                 .hdr,
                 .appearance:
@@ -171,7 +175,7 @@ struct SettingItem {
             [R.Color.Indigo]
         case .quickGame, .iCloud, .clearCache, .backupSaves:
             [R.Color.Yellow]
-        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate:
+        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate, .sharperMotion:
             [R.Color.Cyan]
         case .hdr, .hdrBrightness:
             [R.Color.Yellow]
@@ -236,6 +240,8 @@ struct SettingItem {
             ASIcon.symbolImage(R.image.show_iconSymbols(), colors: iconColors)
         case .highRefreshRate:
             ASIcon.symbol(.speedometer, colors: iconColors)
+        case .sharperMotion:
+            ASIcon.symbol(.eye, colors: iconColors)
         case .whatsNew:
             ASIcon.symbol(.sparkles, colors: iconColors)
         case .resumeGames:
@@ -303,6 +309,8 @@ struct SettingItem {
             "FPS Counter"
         case .highRefreshRate:
             "120 Hz"
+        case .sharperMotion:
+            "Sharper Motion"
         case .whatsNew:
             "What's New"
         case .resumeGames:
@@ -367,6 +375,8 @@ struct SettingItem {
             return "Shows games in HDR on this screen: brighter highlights, with true blacks. Not for DS at Resolution 2x to 4x yet. Uses more battery."
         } else if type == .hdrBrightness {
             return "How bright normal white is in HDR. Tap to change: Dim, Normal or Bright."
+        } else if type == .sharperMotion {
+            return "Less blur when things move, like an old CRT: at 120 Hz each frame is shown once, then a black refresh. The picture looks darker (HDR makes up for it) and some people see flicker. Turns on 120 Hz for games; off in fast-forward and Low Power Mode."
         } else if type == .highRefreshRate {
             return "Lets the game screen refresh at 120 Hz: smoother fast-forward and a little less input lag. Games keep their normal speed. Uses more battery; Low Power Mode keeps it at 60."
         }

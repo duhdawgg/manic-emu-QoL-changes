@@ -68,6 +68,7 @@ class SettingsListView: BaseView {
                 //120 Hz: only on screens that can (ProMotion)
                 if UIScreen.main.maximumFramesPerSecond > 60 {
                     datas[section]?.append(.init(type: .highRefreshRate))
+                    datas[section]?.append(.init(type: .sharperMotion))
                 }
                 datas[section]?.append(.init(type: .globalCoreSwitch))
             case .lookAndSound:
@@ -446,6 +447,11 @@ class SettingsListView: BaseView {
                         case .highRefreshRate:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: value)
+                            NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: self)
+                            
+                        case .sharperMotion:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.sharperMotion.rawValue, value: value)
                             NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: self)
                             
                         case .hdr:

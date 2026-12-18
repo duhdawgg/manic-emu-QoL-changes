@@ -390,6 +390,12 @@ static manic_link_stats_t    manic_hz_link_stats;
 static retro_time_t          manic_hz_window_start;
 static bool                  manic_hz_window_bad;
 static unsigned              manic_hz_applied = 1; /* the swap interval set in RetroArch */
+/* Sharper Motion (Settings > Play; owner, Dec 18): at 120 Hz, each frame is shown once and the next
+ * refresh is black (RetroArch's black frame insertion, video_black_frame_insertion = 1, one dark
+ * frame) instead of the same frame twice. Like a CRT, the eye sees less blur in motion; the
+ * picture is darker. Only while the screen runs at 120 Hz (at 60 it would flicker at 30), and the
+ * Vulkan driver skips it in fast-forward, slow motion, pause and the menu. */
+static bool                  manic_bfi_wanted;
 static CADisplayLink        *_Nullable manic_hz_link; /* (annotated: this file counts as a header in griffin) */
 
 @interface ManicRefreshLinkTarget : NSObject
@@ -454,15 +460,21 @@ static void manic_refresh_apply(unsigned swap)
    settings_t *settings           = config_get_ptr();
    video_driver_state_t *video_st = video_state_get_ptr();
    float hz                       = (swap > 1) ? 120.0f : 60.0f;
+   bool bfi;
    if (     !settings || !video_st
          || !(video_st->flags & VIDEO_FLAG_ACTIVE)
          || !(video_st->av_info.timing.fps > 0.0))
       return; /* tried again at the next window */
-   settings->uints.video_swap_interval = swap;
+   /* Sharper Motion: the second refresh is a black frame instead of a repeat. RetroArch's rate
+    * control divides the refresh by (BFI + 1) x swap interval, so it's the same 60 a second. */
+   bfi = manic_bfi_wanted && swap > 1 && manic_refresh_is_vulkan();
+   settings->uints.video_swap_interval         = bfi ? 1 : swap;
+   settings->uints.video_black_frame_insertion = bfi ? 1 : 0;
+   settings->uints.video_bfi_dark_frames       = bfi ? 1 : 0;
    driver_ctl(RARCH_DRIVER_CTL_SET_REFRESH_RATE, &hz);
    manic_hz_applied = swap;
    manic_game_log("Frontend", "120 Hz: the screen shows frames at %u Hz, each frame is shown %s",
-         manic_hz_st.hz, (swap > 1) ? "twice" : "once");
+         manic_hz_st.hz, bfi ? "once, then a black frame (Sharper Motion)" : ((swap > 1) ? "twice" : "once"));
 }
 
 static void manic_refresh_restart_window(void)
@@ -535,8 +547,10 @@ static void manic_refresh_reset_for_load(void)
    manic_hz_applied = 1;
    if (settings)
    {
-      settings->uints.video_swap_interval = 1;
-      settings->floats.video_refresh_rate = 60.0f;
+      settings->uints.video_swap_interval         = 1;
+      settings->uints.video_black_frame_insertion = 0; /* Sharper Motion: only once 120 Hz is measured */
+      settings->uints.video_bfi_dark_frames       = 0;
+      settings->floats.video_refresh_rate         = 60.0f;
    }
 }
 /* end of the 120 Hz option */
@@ -1724,6 +1738,17 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     manic_hz_wanted = enabled;
     manic_hz_running = manic_hz_running || (iterate_observer && CFRunLoopObserverIsValid(iterate_observer));
     manic_refresh_update_link();
+}
+
+- (void)setSharperMotion:(BOOL)enabled {
+    // Manic QoL: Sharper Motion (see manic_bfi_wanted). Called before each game and when it changes;
+    // the app also asks for 120 Hz while it's on (setHighRefreshRate:).
+    if (manic_bfi_wanted == (bool)enabled)
+        return;
+    manic_bfi_wanted = enabled;
+    manic_game_log("Frontend", "Sharper Motion: %s", enabled ? "on" : "off");
+    if (manic_hz_applied > 1)
+        manic_refresh_apply(manic_hz_applied); // at 120 Hz now: switch at once
 }
 
 - (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits {

@@ -409,6 +409,18 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   no cover at all; Free Covers runs it for the library. Checks: `CoreSource/tests/covers/run.sh` (check_ids.py: codes,
   CRCs and titles to boxes; banner.py: the banner's name cleanup and line split, Python twins of the Swift).
 
+- **Sharper Motion (branch `claude/sharper-motion`, on `claude/hack-covers`; owner, Dec 18: "Sharper motion make it a
+  toggle"):** Settings > Play > Sharper Motion (`ExtraKey.sharperMotion`, off by default, ProMotion only, under 120 Hz) and
+  the game-menu switch `GameOption.sharperMotionToggle` (the enum's last case, after `batterySaver`). RetroArch's black frame
+  insertion at 120 Hz: `manic_refresh_apply` (`ui_cocoatouch.m`) sets swap interval 1 + `video_black_frame_insertion` 1 +
+  `video_bfi_dark_frames` 1 instead of swap interval 2 while the 120 Hz controller has measured 120 Hz, the driver is Vulkan
+  and `manic_bfi_wanted` (`-[RetroArch_iOS setSharperMotion:]`, set before each game and on changes; it switches at once
+  while at 120 Hz). RetroArch's rate control divides the refresh by (BFI + 1) x swap interval, so it stays 60 a second.
+  `vulkan_frame` already skips BFI in fast-forward, slow motion, pause and the menu; at 60 Hz (Low Power Mode) it's off.
+  The app asks for 120 Hz while it's on (`PlayViewController.highRefreshRateEnabled` includes it); Battery Saver turns it
+  off and back on like 120 Hz. Tests: `CoreSource/tests/refresh/run.sh` (`sharper_test.c`: the real `manic_refresh_apply`
+  and `_reset_for_load`, extracted).
+
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
 (GitHub often runs it late) it takes the newest `build-N` release here and signs it, using a

@@ -119,4 +119,6 @@ enum ExtraKey: String {
     case hdr
     /// Settings > Look & Sound > HDR Brightness: how bright normal white is in HDR, in nits.
     case hdrBrightness
+    /// Settings > Play > Sharper Motion: at 120 Hz, a black refresh between frames (black frame insertion).
+    case sharperMotion
 }
