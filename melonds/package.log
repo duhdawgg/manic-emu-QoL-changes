@@ -1,5 +1,5 @@
 Built: CoreSource/melonds-ds/build/src/libretro/melondsds.libretro.framework/melondsds.libretro
-Size: 4772784
+Size: 4791280
 Functions in the SDK's OpenGL ES 3.0 header:      246
 OpenGL functions imported:      136
 All of them are core OpenGL ES 3.0.
@@ -7,6 +7,6 @@ All of them are core OpenGL ES 3.0.
 Cores/melondsds.libretro.framework/melondsds.libretro:
 	@rpath/melondsds.libretro.framework/melondsds.libretro (compatibility version 1.0.0, current version 1.2.0)
 	/usr/lib/libobjc.A.dylib (compatibility version 1.0.0, current version 228.0.0)
-	/System/Library/Frameworks/OpenGLES.framework/OpenGLES (compatibility version 1.0.0, current version 1.0.0)
-	/usr/lib/libresolv.9.dylib (compatibility version 1.0.0, current version 1.0.0)
+	/System/Library/Frameworks/CoreVideo.framework/CoreVideo (compatibility version 1.2.0, current version 734.4.0)
+	/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation (compatibility version 150.0.0, current version 5026.5.4)
 Non-fat file: Cores/melondsds.libretro.framework/melondsds.libretro is architecture: arm64
