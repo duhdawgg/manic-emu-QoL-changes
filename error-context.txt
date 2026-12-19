@@ -1,0 +1,105 @@
+18791-119 | 
+18792-120 |     /// The "appicon_dark" asset catalog image resource.
+18793-
+18794:/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Tools/QoLWidget/QoLRestoreBackup.swift:330:26: error: cannot find 'CreamAsset' in scope
+18795-328 |         state.type = info.flatMap { GameSaveStateType(rawValue: $0.type) } ?? .manualSaveState
+18796-329 |         state.date = date
+18797-330 |         guard let data = CreamAsset.create(objectID: state.name, propName: "stateData", url: file) else { return false }
+18798:    |                          `- error: cannot find 'CreamAsset' in scope
+18799-331 |         state.stateData = data
+18800-332 |         let cover = file.deletingPathExtension().appendingPathExtension("jpg")
+18801-
+18802:/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Tools/QoLWidget/QoLRestoreBackup.swift:334:32: error: cannot find 'CreamAsset' in scope
+18803-332 |         let cover = file.deletingPathExtension().appendingPathExtension("jpg")
+18804-333 |         if FileManager.default.fileExists(atPath: cover.path) {
+18805-334 |             state.stateCover = CreamAsset.create(objectID: state.name, propName: "stateCover", url: cover)
+18806:    |                                `- error: cannot find 'CreamAsset' in scope
+18807-335 |         }
+18808-336 |         Game.change { _ in
+18809-
+18810:/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Tools/QoLWidget/QoLCoolDown.swift:81:60: error: ambiguous use of 'currentGame'
+18811- 79 | 
+18812- 80 |     private static func check() {
+18813- 81 |         guard gameID != nil, let game = PlayViewController.currentGame, game.id == gameID else { return }
+18814:    |                                                            `- error: ambiguous use of 'currentGame'
+18815- 82 |         let state = ProcessInfo.processInfo.thermalState
+18816- 83 |         let hot = state == .serious || state == .critical
+18817-
+18818-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Business/Play/VIewControllers/PlayViewController.swift:4891:16: note: found this candidate 
+18819-4889 |     
+18820-4890 |     /// The running game, for Auto Cool-Down and the Dynamic Island.
+18821-4891 |     static var currentGame: Game? { currentPlayViewController?.manicGame }
+18822-     |                `- note: found this candidate 
+18823-4892 |     
+18824-4893 |     static func consoleHome() {
+18825-     :
+18826-4966 |     }
+--
+18830-4969 |         if let currentPlayViewController {
+18831-4970 |             return currentPlayViewController.manicGame
+18832-
+18833:/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Tools/QoLWidget/QoLLiveActivity.swift:78:82: error: ambiguous use of 'currentGame'
+18834- 76 |             generation += 1
+18835- 77 |             endActivity()
+18836- 78 |         } else if activity == nil, session != nil, let game = PlayViewController.currentGame {
+18837:    |                                                                                  `- error: ambiguous use of 'currentGame'
+18838- 79 |             generation += 1
+18839- 80 |             request(game: game)
+18840-
+18841-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Business/Play/VIewControllers/PlayViewController.swift:4891:16: note: found this candidate 
+18842-4889 |     
+18843-4890 |     /// The running game, for Auto Cool-Down and the Dynamic Island.
+18844-4891 |     static var currentGame: Game? { currentPlayViewController?.manicGame }
+18845-     |                `- note: found this candidate 
+18846-4892 |     
+18847-4893 |     static func consoleHome() {
+18848-     :
+18849-4966 |     }
+--
+19043-327 |                     UIView.hideLoading()
+19044-328 |                     if success {
+19045-
+19046:/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Business/Skin/ViewControllers/FlexSkinSettingViewController.swift:821:59: error: ambiguous use of operator '=='
+19047- 819 |     private func updateGamingBackgroundIfNeed() {
+19048- 820 |         guard PlayViewController.isGaming else { return }
+19049- 821 |         if let gameId, PlayViewController.currentGame?.id == gameId {
+19050:     |                                                           `- error: ambiguous use of operator '=='
+19051- 822 |             PlayViewController.updateBackground()
+19052- 823 |         } else if self.gameType == PlayViewController.currentGameType {
+19053-
+19054-Swift.Equatable.==:2:13: note: found this candidate in module 'Swift'
+19055-1 | protocol Equatable {
+19056-2 | static func == (lhs: borrowing Self, rhs: borrowing Self) -> Bool}
+19057-  |             `- note: found this candidate in module 'Swift'
+19058-3 | 
+19059-
+19060-Swift.Optional.==:2:20: note: found this candidate in module 'Swift'
+19061-1 | generic enum Optional {
+19062-2 | public static func == (lhs: Wrapped?, rhs: Wrapped?) -> Bool}
+19063-  |                    `- note: found this candidate in module 'Swift'
+19064-3 | 
+19065-
+19066:/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Business/Play/VIewControllers/PlayViewController.swift:4968:16: error: invalid redeclaration of 'currentGame'
+19067-4889 |     
+19068-4890 |     /// The running game, for Auto Cool-Down and the Dynamic Island.
+19069-4891 |     static var currentGame: Game? { currentPlayViewController?.manicGame }
+19070-     |                `- note: 'currentGame' previously declared here
+19071-4892 |     
+19072-4893 |     static func consoleHome() {
+19073-     :
+19074-4966 |     }
+19075-4967 |     
+19076-4968 |     static var currentGame: Game? {
+19077:     |                `- error: invalid redeclaration of 'currentGame'
+19078-4969 |         if let currentPlayViewController {
+19079-4970 |             return currentPlayViewController.manicGame
+19080-
+19081-[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+19082-[#ImplicitStrongCapture]: <https://docs.swift.org/compiler/documentation/diagnostics/implicit-strong-capture>
+19083-[#NoUseUnstructuredThrowingTask]: <https://docs.swift.org/compiler/documentation/diagnostics/no-use-throwing-unstructured-task>
+19084-[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+19085-Failed frontend command:
+19086-
+19087-SwiftCompile normal arm64 (in target 'ManicEmuSideload' from project 'ManicEmu')
+19088-    cd /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu
+19089-    
