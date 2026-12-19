@@ -157,12 +157,8 @@ class GamesViewController: BaseViewController {
         super.viewDidLoad()
         self.updateViews(isLandscape: view.preferredLayoutStyle == .landscape)
         //处理Launch Link
-        if let launchGameID = ApplicationSceneDelegate.launchGameID {
-            ApplicationSceneDelegate.launchGameID = nil
-            let realm = Database.realm
-            if let game = realm.object(ofType: Game.self, forPrimaryKey: launchGameID) {
-                game.handleTapAction(forceQuick: true, in: hostingWindowScene)
-            }
+        if ApplicationSceneDelegate.launchGameID != nil {
+            ApplicationSceneDelegate.launchPendingGameWhenReady()
         } else {
             // QoL build: after an update, a short note instead of upstream's What's New sheet
             // (this fork's own list is in Settings > App > What's New).

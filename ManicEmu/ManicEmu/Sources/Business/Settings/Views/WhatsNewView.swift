@@ -19,6 +19,9 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
+        Entry(build: nil, date: "Dec 19, 2026", changes: [
+            "Tapping a game on a widget starts that game again. It only opened the app: the game was started before the app was ready. Now it waits until the app is up, then starts it (also for game links).",
+        ]),
         Entry(build: 231, date: "Dec 19, 2026", changes: [
             "DS at Resolution 2x to 4x should run at full speed now. Each frame waited 20 to 35 ms for the graphics chip to hand the picture back (your game log showed it). Now the picture is drawn straight into memory the app can read, with no hand-back. If that can't be set up on a phone, it falls back to the old way, and the game log says which one it uses.",
         ]),

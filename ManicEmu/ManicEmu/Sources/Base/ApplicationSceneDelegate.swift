@@ -199,6 +199,39 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         QoLWidgetWriter.refresh(after: 0)
     }
     
+    /// QoL build: a game link (widget tap, "Copy game link", Shortcuts) starts its game only once
+    /// the app is in front with its home screen showing. Started earlier (a cold start, right after
+    /// the root view is set, or while the app is still coming back from the background) the game
+    /// screen can't be presented and nothing happens: widget taps only opened the app (owner, Dec 19).
+    /// Checks every 0.25 s for up to 30 s (first launch after an update unpacks resources); the first caller that finds it ready starts the game.
+    static func launchPendingGameWhenReady(attempt: Int = 0) {
+        guard let gameID = launchGameID else { return }
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.delegate as? ApplicationSceneDelegate }
+            .first?.window
+        let ready = UIApplication.shared.applicationState == .active
+            && window?.rootViewController is HomeViewController
+            && window?.rootViewController?.viewIfLoaded?.window != nil
+            && !PlayViewController.isGaming
+        guard ready else {
+            if attempt < 120 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    launchPendingGameWhenReady(attempt: attempt + 1)
+                }
+            } else {
+                Log.debug("Game link dropped, the app wasn't ready in 30 s: \(gameID)")
+                launchGameID = nil
+            }
+            return
+        }
+        launchGameID = nil
+        if let game = Database.realm.object(ofType: Game.self, forPrimaryKey: gameID), !game.isDeleted {
+            game.handleTapAction(forceQuick: true, in: window?.windowScene)
+        } else {
+            UIView.makeToast(message: "That game isn't in your library any more.")
+        }
+    }
+    
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         for URLContext in URLContexts {
             let url = URLContext.url
@@ -233,14 +266,8 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
         }
         
-        if let launchGameID = Self.launchGameID, let window, let _ = window.rootViewController {
-            //页面已经初始化好了，在这里处理, 如果没有初始化好，则交给GamesViewController处理
-            Self.launchGameID = nil
-            let realm = Database.realm
-            if let game = realm.object(ofType: Game.self, forPrimaryKey: launchGameID) {
-                game.handleTapAction(forceQuick: true, in: nil)
-            }
-        }
+        //QoL build: start the linked game once the app can show it (see launchPendingGameWhenReady)
+        Self.launchPendingGameWhenReady()
         
         DispatchQueue.global().async {
             let allSupportExtentions = FileType.allSupportFileExtension()
