@@ -41,7 +41,10 @@ struct SettingItem {
              backupSaves,
              hdr,
              hdrBrightness,
-             sharperMotion
+             sharperMotion,
+             dynamicIsland,
+             autoCoolDown,
+             restoreBackup
     }
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
@@ -120,6 +123,10 @@ struct SettingItem {
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false) ? .on : .off))
         case .hdr:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false) ? .on : .off))
+        case .dynamicIsland:
+            return .switch(.init(state: QoLLiveActivity.isEnabled ? .on : .off))
+        case .autoCoolDown:
+            return .switch(.init(state: QoLCoolDown.isEnabled ? .on : .off))
         case .resumeGames:
             return .switch(.init(state: PlayViewController.resumeGamesEnabled ? .on : .off))
         default:
@@ -139,6 +146,8 @@ struct SettingItem {
                 .fpsCounter,
                 .highRefreshRate,
                 .sharperMotion,
+                .dynamicIsland,
+                .autoCoolDown,
                 .resumeGames,
                 .hdr,
                 .appearance:
@@ -173,9 +182,9 @@ struct SettingItem {
             [R.Color.Pink]
         case .airPlay, .coverScraping:
             [R.Color.Indigo]
-        case .quickGame, .iCloud, .clearCache, .backupSaves:
+        case .quickGame, .iCloud, .clearCache, .backupSaves, .restoreBackup:
             [R.Color.Yellow]
-        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate, .sharperMotion:
+        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate, .sharperMotion, .dynamicIsland, .autoCoolDown:
             [R.Color.Cyan]
         case .hdr, .hdrBrightness:
             [R.Color.Yellow]
@@ -252,6 +261,12 @@ struct SettingItem {
             ASIcon.symbol(.sunMaxFill, colors: iconColors)
         case .hdrBrightness:
             ASIcon.symbol(.sunMin, colors: iconColors)
+        case .dynamicIsland:
+            ASIcon.symbol(.capsuleFill, colors: iconColors)
+        case .autoCoolDown:
+            ASIcon.symbol(.thermometer, colors: iconColors)
+        case .restoreBackup:
+            ASIcon.symbol(.arrowUturnBackwardCircleFill, colors: iconColors)
         }
     }
     
@@ -321,6 +336,12 @@ struct SettingItem {
             "HDR"
         case .hdrBrightness:
             "HDR Brightness"
+        case .dynamicIsland:
+            "Dynamic Island"
+        case .autoCoolDown:
+            "Auto Cool-Down"
+        case .restoreBackup:
+            "Restore Backup"
         }
     }
     
@@ -369,6 +390,12 @@ struct SettingItem {
             return "Shows how many frames per second the game runs at, in the top corner while playing."
         } else if type == .backupSaves {
             return "Puts every game's save file and save states into one zip, to keep in Files or elsewhere."
+        } else if type == .restoreBackup {
+            return "Puts saves and save states from a Back Up Saves zip back into your games. Saves it replaces are kept in Files > Manic EMU > Before Restore."
+        } else if type == .dynamicIsland {
+            return "While you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back."
+        } else if type == .autoCoolDown {
+            return "When the phone gets hot, DS and 3DS games drop to 1x and 120 Hz turns off until it cools down, then your settings come back. Nothing is saved."
         } else if type == .resumeGames {
             return "When you close a game, its spot is saved. The next time you open it, you can continue from there or start fresh."
         } else if type == .hdr {

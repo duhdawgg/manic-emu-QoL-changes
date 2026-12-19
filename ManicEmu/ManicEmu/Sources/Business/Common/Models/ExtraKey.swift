@@ -121,4 +121,9 @@ enum ExtraKey: String {
     case hdrBrightness
     /// Settings > Play > Sharper Motion: at 120 Hz, a black refresh between frames (black frame insertion).
     case sharperMotion
+    /// Settings > Play > Dynamic Island: the game's cover and play time in the Dynamic Island and on
+    /// the Lock Screen while Manic is in the background (on by default).
+    case dynamicIsland
+    /// Settings > Play > Auto Cool-Down: when the phone gets hot, 1x and 60 Hz until it cools (on by default).
+    case autoCoolDown
 }

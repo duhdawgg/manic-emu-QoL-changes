@@ -1998,12 +1998,24 @@
 		5A1D6E700000000000000017 /* ManicWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000001 /* ManicWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5A1D6E700000000000000030 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
 		5A1D6E700000000000000031 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
+		5A1D6E700000000000000112 /* QoLRestoreBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000111 /* QoLRestoreBackup.swift */; };
+		5A1D6E700000000000000107 /* QoLCoolDown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000106 /* QoLCoolDown.swift */; };
+		5A1D6E700000000000000102 /* QoLLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000101 /* QoLLiveActivity.swift */; };
 		5A1D6E700000000000000032 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
 		5A1D6E700000000000000033 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
+		5A1D6E700000000000000113 /* QoLRestoreBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000111 /* QoLRestoreBackup.swift */; };
+		5A1D6E700000000000000108 /* QoLCoolDown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000106 /* QoLCoolDown.swift */; };
+		5A1D6E700000000000000103 /* QoLLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000101 /* QoLLiveActivity.swift */; };
 		5A1D6E700000000000000034 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
 		5A1D6E700000000000000035 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
+		5A1D6E700000000000000114 /* QoLRestoreBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000111 /* QoLRestoreBackup.swift */; };
+		5A1D6E700000000000000109 /* QoLCoolDown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000106 /* QoLCoolDown.swift */; };
+		5A1D6E700000000000000104 /* QoLLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000101 /* QoLLiveActivity.swift */; };
 		5A1D6E700000000000000036 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
 		5A1D6E700000000000000037 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
+		5A1D6E700000000000000115 /* QoLRestoreBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000111 /* QoLRestoreBackup.swift */; };
+		5A1D6E700000000000000110 /* QoLCoolDown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000106 /* QoLCoolDown.swift */; };
+		5A1D6E700000000000000105 /* QoLLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000101 /* QoLLiveActivity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -7051,6 +7063,9 @@
 		5A1D6E700000000000000002 /* ManicWidgetExtension.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ManicWidgetExtension.xcconfig; sourceTree = "<group>"; };
 		5A1D6E700000000000000003 /* QoLWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLWidgetShared.swift; sourceTree = "<group>"; };
 		5A1D6E700000000000000004 /* QoLWidgetWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLWidgetWriter.swift; sourceTree = "<group>"; };
+		5A1D6E700000000000000111 /* QoLRestoreBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLRestoreBackup.swift; sourceTree = "<group>"; };
+		5A1D6E700000000000000106 /* QoLCoolDown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLCoolDown.swift; sourceTree = "<group>"; };
+		5A1D6E700000000000000101 /* QoLLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLLiveActivity.swift; sourceTree = "<group>"; };
 		5A1D6E700000000000000005 /* ManicWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManicWidget.swift; sourceTree = "<group>"; };
 		5A1D6E700000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5A1D6E700000000000000007 /* ManicWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ManicWidget.entitlements; sourceTree = "<group>"; };
@@ -13687,6 +13702,9 @@
 			children = (
 				5A1D6E700000000000000003 /* QoLWidgetShared.swift */,
 				5A1D6E700000000000000004 /* QoLWidgetWriter.swift */,
+				5A1D6E700000000000000111 /* QoLRestoreBackup.swift */,
+				5A1D6E700000000000000106 /* QoLCoolDown.swift */,
+				5A1D6E700000000000000101 /* QoLLiveActivity.swift */,
 				5A1D6E700000000000000008 /* QoLApp.entitlements */,
 				5A1D6E70000000000000000A /* ManicWidget */,
 			);
@@ -14178,6 +14196,9 @@
 			files = (
 				5A1D6E700000000000000030 /* QoLWidgetShared.swift in Sources */,
 				5A1D6E700000000000000031 /* QoLWidgetWriter.swift in Sources */,
+				5A1D6E700000000000000112 /* QoLRestoreBackup.swift in Sources */,
+				5A1D6E700000000000000107 /* QoLCoolDown.swift in Sources */,
+				5A1D6E700000000000000102 /* QoLLiveActivity.swift in Sources */,
 				00000000000051A10000000F /* RuffleView.swift in Sources */,
 				00000000000051A100000010 /* FLASH.swift in Sources */,
 				00000000000051A100000011 /* WSC.swift in Sources */,
@@ -14596,6 +14617,9 @@
 			files = (
 				5A1D6E700000000000000032 /* QoLWidgetShared.swift in Sources */,
 				5A1D6E700000000000000033 /* QoLWidgetWriter.swift in Sources */,
+				5A1D6E700000000000000113 /* QoLRestoreBackup.swift in Sources */,
+				5A1D6E700000000000000108 /* QoLCoolDown.swift in Sources */,
+				5A1D6E700000000000000103 /* QoLLiveActivity.swift in Sources */,
 				EBEB3F16C0556BF2D35A4ADC /* R.generated.swift in Sources */,
 				C425CFE2F6744DD2B82FDB01 /* RuffleView.swift in Sources */,
 				4C03A073F6DB40669F022100 /* FLASH.swift in Sources */,
@@ -15052,6 +15076,9 @@
 			files = (
 				5A1D6E700000000000000034 /* QoLWidgetShared.swift in Sources */,
 				5A1D6E700000000000000035 /* QoLWidgetWriter.swift in Sources */,
+				5A1D6E700000000000000114 /* QoLRestoreBackup.swift in Sources */,
+				5A1D6E700000000000000109 /* QoLCoolDown.swift in Sources */,
+				5A1D6E700000000000000104 /* QoLLiveActivity.swift in Sources */,
 				220A1FDAB02E4E41999363CA /* RuffleView.swift in Sources */,
 				2315CFACDCA546689D506EEB /* FLASH.swift in Sources */,
 				54CDF4E1512F4F639EE3CDC2 /* WSC.swift in Sources */,
@@ -15490,6 +15517,9 @@
 			files = (
 				5A1D6E700000000000000036 /* QoLWidgetShared.swift in Sources */,
 				5A1D6E700000000000000037 /* QoLWidgetWriter.swift in Sources */,
+				5A1D6E700000000000000115 /* QoLRestoreBackup.swift in Sources */,
+				5A1D6E700000000000000110 /* QoLCoolDown.swift in Sources */,
+				5A1D6E700000000000000105 /* QoLLiveActivity.swift in Sources */,
 				E4DFA97292C840F29BC49ED5 /* RuffleView.swift in Sources */,
 				A0D929BA27CC4FE68A49BDAB /* FLASH.swift in Sources */,
 				AD7D0110DD684A0DA5505F08 /* WSC.swift in Sources */,

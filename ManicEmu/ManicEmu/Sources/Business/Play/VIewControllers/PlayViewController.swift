@@ -355,6 +355,9 @@ class PlayViewController: GameViewController {
     }
     
     //MARK: 生命周期
+    ///Auto Cool-Down's resolution while the phone is hot (not saved on the game); nil otherwise.
+    private var coolDownResolution: GameOption.Resolution? = nil
+    
     deinit {
         Log.debug("✅ \(objectInfo(self)) deinit")
         gameUpdateToken = nil
@@ -842,6 +845,9 @@ class PlayViewController: GameViewController {
         
         //发送开始游戏通知
         NotificationCenter.default.post(name: R.NotificationName.StartPlayGame, object: nil)
+        //QoL build: Dynamic Island and Auto Cool-Down follow this game until it closes
+        QoLLiveActivity.gameStarted(manicGame)
+        QoLCoolDown.gameStarted(manicGame)
         
         //添加功能按钮容器按钮
         shortcutsButtonContainer.isHidden = true
@@ -926,6 +932,10 @@ class PlayViewController: GameViewController {
         }
         
         removeExternalGameControllerReceivers()
+        if PlayViewController.currentPlayViewController === self {
+            QoLLiveActivity.gameEnded()
+            QoLCoolDown.gameEnded()
+        }
         PlayViewController.currentPlayViewController = nil
         PlayViewController.refreshExternalInputSink()
         if isBeingDismissed || isMovingFromParent {
@@ -2655,12 +2665,22 @@ extension PlayViewController {
     }
     
     ///Settings > Play > 120 Hz (offered on ProMotion screens only). Sharper Motion needs 120 Hz, so it asks for it too.
-    private static var highRefreshRateEnabled: Bool {
-        UIScreen.main.maximumFramesPerSecond > 60 && ((Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) || sharperMotionEnabled)
+    ///Auto Cool-Down keeps it off while the phone is hot (QoLCoolDown).
+    static var highRefreshRateEnabled: Bool {
+        !QoLCoolDown.isCooling && highRefreshRateWanted
+    }
+    
+    ///What the settings ask for, heat aside.
+    static var highRefreshRateWanted: Bool {
+        UIScreen.main.maximumFramesPerSecond > 60 && ((Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) || sharperMotionWanted)
     }
     
     ///Settings > Play > Sharper Motion: black frame insertion while the screen runs at 120 Hz (RetroArch fork, ui_cocoatouch.m).
     private static var sharperMotionEnabled: Bool {
+        !QoLCoolDown.isCooling && sharperMotionWanted
+    }
+    
+    private static var sharperMotionWanted: Bool {
         UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false)
     }
     
@@ -3530,10 +3550,10 @@ extension PlayViewController {
         let factor: Int
         if manicGame.gameType == .ds {
             nativeHeight = 192
-            factor = manicGame.resolution.melonDSResolutionFactor
+            factor = (coolDownResolution ?? manicGame.resolution).melonDSResolutionFactor
         } else if manicGame.isAzahar3DS {
             nativeHeight = 240
-            factor = manicGame.resolution.azaharResolutionFactor
+            factor = (coolDownResolution ?? manicGame.resolution).azaharResolutionFactor
         } else {
             return nil
         }
@@ -4847,9 +4867,28 @@ extension PlayViewController {
     
     static func updateResolution(_ resolution: GameOption.Resolution) {
         if let currentPlayViewController {
+            //The player picked a resolution (menu, High Resolution, Battery Saver): it's saved on
+            //the game, and Auto Cool-Down no longer puts its own back.
+            QoLCoolDown.resolutionChangedByPlayer()
+            currentPlayViewController.coolDownResolution = nil
             currentPlayViewController.updateResolution(resolution)
         }
     }
+    
+    /// Auto Cool-Down: runs the game at `resolution` without saving it on the game (nil: back to the
+    /// game's own, `restore`). Returns false when no game is running.
+    @discardableResult
+    static func applyCoolDownResolution(_ resolution: GameOption.Resolution?, restore: GameOption.Resolution? = nil) -> Bool {
+        guard let currentPlayViewController else { return false }
+        currentPlayViewController.coolDownResolution = resolution
+        if let target = resolution ?? restore {
+            currentPlayViewController.updateResolution(target)
+        }
+        return true
+    }
+    
+    /// The running game, for Auto Cool-Down and the Dynamic Island.
+    static var currentGame: Game? { currentPlayViewController?.manicGame }
     
     static func consoleHome() {
         if let currentPlayViewController {

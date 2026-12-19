@@ -190,6 +190,8 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         //QoL build: widgets' data (renamed, deleted or new covers since the last time)
         QoLWidgetWriter.refresh(after: 3)
+        //QoL build: a Dynamic Island left from a game that's no longer open
+        QoLLiveActivity.endLeftovers()
     }
     
     func sceneDidEnterBackground(_ scene: UIScene) {

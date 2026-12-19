@@ -70,6 +70,11 @@ class SettingsListView: BaseView {
                     datas[section]?.append(.init(type: .highRefreshRate))
                     datas[section]?.append(.init(type: .sharperMotion))
                 }
+                datas[section]?.append(.init(type: .autoCoolDown))
+                //Dynamic Island: iOS 16.2+ (Live Activities)
+                if QoLLiveActivity.isSupported {
+                    datas[section]?.append(.init(type: .dynamicIsland))
+                }
                 datas[section]?.append(.init(type: .globalCoreSwitch))
             case .lookAndSound:
                 datas[section] = [.init(type: .appearance),
@@ -95,6 +100,7 @@ class SettingsListView: BaseView {
             case .library:
 #if SIDE_LOAD
                 datas[section] = [.init(type: .backupSaves),
+                                  .init(type: .restoreBackup),
                                   .init(type: .coverScraping),
                                   .init(type: .clearCache)]
 #else
@@ -319,6 +325,9 @@ class SettingsListView: BaseView {
                         case .backupSaves:
                             ShareManager.backupSavesAndStates(in: hostingWindowScene)
                             
+                        case .restoreBackup:
+                            QoLRestoreBackup.pickAndRestore(in: hostingWindowScene)
+                            
                         case .hdrBrightness:
                             //Dim -> Normal -> Bright -> Dim
                             let levels = SettingItem.hdrBrightnessLevels
@@ -443,6 +452,16 @@ class SettingsListView: BaseView {
                         case .resumeGames:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.resumeGames.rawValue, value: value)
+                            
+                        case .dynamicIsland:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.dynamicIsland.rawValue, value: value)
+                            QoLLiveActivity.settingChanged()
+                            
+                        case .autoCoolDown:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.autoCoolDown.rawValue, value: value)
+                            QoLCoolDown.settingChanged()
                             
                         case .highRefreshRate:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)

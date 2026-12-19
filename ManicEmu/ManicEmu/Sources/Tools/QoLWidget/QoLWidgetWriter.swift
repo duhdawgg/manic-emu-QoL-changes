@@ -136,7 +136,9 @@ enum QoLWidgetWriter {
                 try? data.write(to: url, options: .atomic)
             }
             // Pictures no longer listed.
-            for name in (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [] where !keep.contains(name) {
+            // (The Dynamic Island's cover, island-*, is QoLLiveActivity's.)
+            for name in (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []
+            where !keep.contains(name) && !name.hasPrefix(QoLLiveActivity.islandPrefix) {
                 try? fileManager.removeItem(at: directory.appendingPathComponent(name))
             }
             if changed {

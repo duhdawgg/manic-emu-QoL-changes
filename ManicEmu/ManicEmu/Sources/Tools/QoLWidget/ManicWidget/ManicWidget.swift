@@ -14,12 +14,14 @@
 import WidgetKit
 import SwiftUI
 import UIKit
+import ActivityKit
 
 @main
 struct ManicWidgetBundle: WidgetBundle {
     var body: some Widget {
         ContinuePlayingWidget()
         RecentGamesWidget()
+        GameActivityWidget()
     }
 }
 
@@ -371,6 +373,140 @@ private struct RecentTile: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+
+// MARK: - Dynamic Island and Lock Screen (Live Activity)
+
+/// "12:34" or "1:02:03".
+private func playTimeText(_ seconds: TimeInterval) -> String {
+    let total = max(0, Int(seconds))
+    let hours = total / 3_600, minutes = (total % 3_600) / 60, secs = total % 60
+    return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, secs) : String(format: "%d:%02d", minutes, secs)
+}
+
+private func activityCover(_ name: String?) -> UIImage? {
+    guard let name, let url = QoLWidgetStore.fileURL(name) else { return nil }
+    return UIImage(contentsOfFile: url.path)
+}
+
+/// The cover, square and rounded (a controller if the game has none).
+private struct ActivityCover: View {
+    let cover: String?
+    let size: CGFloat
+    var corner: CGFloat { size * 0.22 }
+
+    var body: some View {
+        Group {
+            if let image = activityCover(cover) {
+                Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                ZStack {
+                    Style.accent.opacity(0.45)
+                    Image(systemName: "gamecontroller.fill")
+                        .font(.system(size: size * 0.45, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+}
+
+/// This session's play time: counting up while the game runs, still while it's paused.
+private struct PlayTime: View {
+    let state: QoLGameActivityAttributes.ContentState
+
+    var body: some View {
+        if let since = state.since {
+            Text(since.addingTimeInterval(-state.played), style: .timer)
+                .monospacedDigit()
+        } else {
+            Text(playTimeText(state.played))
+                .monospacedDigit()
+        }
+    }
+}
+
+private struct StatusLine: View {
+    let context: ActivityViewContext<QoLGameActivityAttributes>
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: context.state.since == nil ? "pause.fill" : "play.fill")
+                .font(.system(size: 10, weight: .bold))
+            Text(context.state.since == nil ? "Paused" : "Playing")
+            Text("·")
+            PlayTime(state: context.state)
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(.white.opacity(0.75))
+    }
+}
+
+struct GameActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: QoLGameActivityAttributes.self) { context in
+            // Lock Screen and the banner on phones without a Dynamic Island
+            HStack(spacing: 12) {
+                ActivityCover(cover: context.attributes.cover, size: 52)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(context.attributes.name)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    StatusLine(context: context)
+                }
+                Spacer(minLength: 0)
+                Text(context.attributes.system)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Style.accent)
+            }
+            .padding(14)
+            .activityBackgroundTint(Color(red: 0.08, green: 0.07, blue: 0.12))
+            .activitySystemActionForegroundColor(.white)
+            .widgetURL(QoLWidgetStore.openAppURL)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    ActivityCover(cover: context.attributes.cover, size: 52)
+                        .padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(context.attributes.name)
+                            .font(.system(size: 15, weight: .semibold))
+                            .lineLimit(1)
+                        StatusLine(context: context)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(context.attributes.system)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Style.accent)
+                        .padding(.trailing, 4)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text("Tap to go back to your game")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.6))
+                }
+            } compactLeading: {
+                ActivityCover(cover: context.attributes.cover, size: 24)
+            } compactTrailing: {
+                PlayTime(state: context.state)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Style.accent)
+                    .frame(maxWidth: 52)
+            } minimal: {
+                ActivityCover(cover: context.attributes.cover, size: 24)
+            }
+            .widgetURL(QoLWidgetStore.openAppURL)
+            .keylineTint(Style.accent)
         }
     }
 }

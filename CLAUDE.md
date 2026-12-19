@@ -486,6 +486,28 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `"version": 2`, `appPermissions.entitlements` must list `com.apple.security.application-groups`. Check an
   IPA's entitlements on Linux: read the LC_CODE_SIGNATURE superblob's type-5 blob of each main binary.
 
+- **Dynamic Island, Restore Backup, Auto Cool-Down (branch `claude/island-backup-cool`, from main = build-215; owner,
+  Dec 19: "Dynamic Island, then back up, and auto cooldown. All in one build"):**
+  - Dynamic Island (`ExtraKey.dynamicIsland`, on by default, Settings > Play, iOS 16.2+): a Live Activity
+    (`QoLGameActivityAttributes` in `QoLWidgetShared.swift`; drawn by `GameActivityWidget` in the ManicWidget extension;
+    app side `Tools/QoLWidget/QoLLiveActivity.swift`). Starts in `PlayViewController.viewDidLoad`, ends in
+    `viewDidDisappear` (and leftovers at `sceneDidBecomeActive` with no game open). Session play time counts up while the
+    phone's own scene is active and freezes ("Paused") on `willDeactivate` (Manic pauses the game then). Cover: a 160 px
+    JPEG `island-<hash>.jpg` in the App Group's QoLWidget folder (the widget writer leaves `island-*` alone). Taps open
+    `manicemu://widget`. Info.plist: `NSSupportsLiveActivities`. No entitlement, no extra App ID.
+  - Restore Backup (Settings > Library, `QoLRestoreBackup.swift`): unzips a Back Up Saves zip, matches folders to games
+    by the manifest's game ID, else `<system short name>/<game name>` (pre-manifest backups); confirms with counts; saves
+    replace `gameSaveUrl` (3DS: only when it resolves to `.../data/00000001`), the old one moved to
+    `Documents/Before Restore/<time>/<folder>/` first, identical ones skipped; states are added unless a `GameSaveState`
+    with that name exists (name, kind, date, core from the manifest; old backups: the file name, its time prefix, manual,
+    the game's core). Refused while a game runs. Back Up Saves now writes `manifest.json` (`QoLBackupManifest`).
+  - Auto Cool-Down (`ExtraKey.autoCoolDown`, on by default, Settings > Play, `QoLCoolDown.swift`): checks every 5 s and on
+    `thermalStateDidChangeNotification` while a libretro game runs. Serious/critical: DS/3DS at 2x+ go to 1x
+    (`PlayViewController.applyCoolDownResolution`, not saved on the game; the FSR layout follows `coolDownResolution`) and
+    `highRefreshRateEnabled`/`sharperMotionEnabled` read false while `QoLCoolDown.isCooling`. Back after 2 minutes at
+    nominal/fair. Waits while the game menu is open or the app is in the background. A resolution the player picks
+    meanwhile (`PlayViewController.updateResolution`, the menu path) cancels the restore. Game log: "Auto cool-down: ...".
+
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
 (GitHub often runs it late) it takes the newest `build-N` release here and signs it, using a
@@ -1000,6 +1022,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 14. **Owner tests build-215** (everything above in one): Sharper Motion, Polished Crystal's cover (Free Covers), widgets,
     and plays a DS game at 2x for 20 s, then sends `game-log.txt`: the DS "timing (300 frames)" lines say where the
     30 FPS comes from (Blue Rescue Team, JIT on, 120 Hz off). Fix that part next.
+15. **Island / Restore / Cool-Down build** (`claude/island-backup-cool`, see Gotchas): owner tests the Dynamic Island
+    (start a game, swipe home), Back Up Saves then Restore Backup, and a long 3DS/DS 2x+ session for the cool-down toast.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

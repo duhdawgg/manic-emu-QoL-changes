@@ -19,6 +19,11 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
+        Entry(build: nil, date: "Dec 19, 2026", changes: [
+            "Dynamic Island: while you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back to your game. Turn it off in Settings > Play > Dynamic Island.",
+            "Restore Backup (Settings > Library): puts a Back Up Saves zip back into your games. Save states are added (ones you already have are skipped); saves replace the ones on the phone, which are kept in Files > Manic EMU > Before Restore first. New backups also note each state's date and kind, so they come back exactly.",
+            "Auto Cool-Down (Settings > Play, on by default): when the phone gets hot, DS and 3DS games drop to 1x and 120 Hz turns off. Once it has cooled down for 2 minutes, your settings come back. Nothing is saved, and a resolution you pick meanwhile stays.",
+        ]),
         Entry(build: 215, date: "Dec 19, 2026", changes: [
             "Sharper Motion (Settings > Play, and a switch in the game menu): less blur when things move, like an old CRT. At 120 Hz each frame is shown once and the next refresh is black. The picture gets darker (HDR helps) and some people see flicker, so it's off by default. It turns 120 Hz on for games, and pauses itself in fast-forward and Low Power Mode.",
             "Pokemon hacks that changed their ROM's ID (like Polished Crystal) now get a cover too: the version in the name or ROM title (Crystal, FireRed, Platinum...) picks the base box. Tap Free Covers in Cover Scraping to fill them in.",

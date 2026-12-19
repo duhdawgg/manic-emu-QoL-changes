@@ -204,12 +204,15 @@ extension ShareManager {
     
     /// Settings > Library > Back Up Saves: every game's save file (3DS: its save folder) and its
     /// save states, in one zip: Saves/<system>/<game>/..., States/<system>/<game>/<state>.state
-    /// (+ .jpg thumbnail). Built in the temporary folder, then handed to the share sheet.
+    /// (+ .jpg thumbnail), and manifest.json (QoLBackupManifest: which game each folder is and each
+    /// state's name, kind, date and core, for Restore Backup). Built in the temporary folder, then
+    /// handed to the share sheet.
     static func backupSavesAndStates(in scene: UIWindowScene?) {
         struct Entry {
             let folder: String
             let save: URL?
             let states: [(name: String, data: URL, cover: URL?)]
+            let manifest: QoLBackupManifest.Game
         }
         func safeName(_ name: String) -> String {
             let cleaned = name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: "_")
@@ -221,9 +224,15 @@ extension ShareManager {
         var usedFolders = Set<String>()
         for game in Database.realm.objects(Game.self).where({ !$0.isDeleted }) {
             let save: URL? = game.isSaveExtsts ? game.gameSaveUrl : nil
+            var stateInfos = [QoLBackupManifest.State]()
             let states = game.gameSaveStates.where({ !$0.isDeleted }).compactMap { state -> (name: String, data: URL, cover: URL?)? in
                 guard let data = state.stateData?.filePath, FileManager.default.fileExists(atPath: data.path) else { return nil }
                 let cover = state.stateCover?.filePath
+                stateInfos.append(QoLBackupManifest.State(file: safeName(state.name) + ".state",
+                                                          name: state.name,
+                                                          type: state.type.rawValue,
+                                                          date: state.date.timeIntervalSince1970,
+                                                          core: state.getExtraInt(key: ExtraKey.saveStateCore.rawValue)))
                 return (safeName(state.name), data, cover.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil })
             }
             guard save != nil || !states.isEmpty else { continue }
@@ -235,7 +244,10 @@ extension ShareManager {
                 index += 1
             }
             usedFolders.insert(folder)
-            entries.append(Entry(folder: folder, save: save, states: Array(states)))
+            entries.append(Entry(folder: folder, save: save, states: Array(states),
+                                 manifest: QoLBackupManifest.Game(folder: folder, gameID: game.id, name: game.name,
+                                                                  system: game.gameType.localizedShortName,
+                                                                  states: stateInfos)))
         }
         guard !entries.isEmpty else {
             UIView.makeToast(message: "No saves or save states to back up yet.")
@@ -274,6 +286,10 @@ extension ShareManager {
                     }
                 }
                 if copied > 0 {
+                    let manifest = QoLBackupManifest(version: 1, games: entries.map { $0.manifest })
+                    if let data = try? JSONEncoder().encode(manifest) {
+                        try? data.write(to: staging.appendingPathComponent(QoLBackupManifest.fileName))
+                    }
                     try fileManager.zipItem(at: staging, to: zipUrl)
                 }
             } catch {
