@@ -100,6 +100,7 @@ class SettingsListView: BaseView {
             case .library:
 #if SIDE_LOAD
                 datas[section] = [.init(type: .backupSaves),
+                                  .init(type: .autoBackup),
                                   .init(type: .restoreBackup),
                                   .init(type: .coverScraping),
                                   .init(type: .clearCache)]
@@ -462,6 +463,10 @@ class SettingsListView: BaseView {
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.autoCoolDown.rawValue, value: value)
                             QoLCoolDown.settingChanged()
+                            
+                        case .autoBackup:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.autoBackup.rawValue, value: value)
                             
                         case .highRefreshRate:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)

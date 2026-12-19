@@ -935,6 +935,7 @@ class PlayViewController: GameViewController {
         if PlayViewController.currentPlayViewController === self {
             QoLLiveActivity.gameEnded()
             QoLCoolDown.gameEnded()
+            QoLAutoBackup.gameClosed()
         }
         PlayViewController.currentPlayViewController = nil
         PlayViewController.refreshExternalInputSink()

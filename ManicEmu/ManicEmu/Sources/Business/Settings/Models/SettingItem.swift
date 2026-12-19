@@ -44,7 +44,8 @@ struct SettingItem {
              sharperMotion,
              dynamicIsland,
              autoCoolDown,
-             restoreBackup
+             restoreBackup,
+             autoBackup
     }
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
@@ -127,6 +128,8 @@ struct SettingItem {
             return .switch(.init(state: QoLLiveActivity.isEnabled ? .on : .off))
         case .autoCoolDown:
             return .switch(.init(state: QoLCoolDown.isEnabled ? .on : .off))
+        case .autoBackup:
+            return .switch(.init(state: QoLAutoBackup.isEnabled ? .on : .off))
         case .resumeGames:
             return .switch(.init(state: PlayViewController.resumeGamesEnabled ? .on : .off))
         default:
@@ -148,6 +151,7 @@ struct SettingItem {
                 .sharperMotion,
                 .dynamicIsland,
                 .autoCoolDown,
+                .autoBackup,
                 .resumeGames,
                 .hdr,
                 .appearance:
@@ -182,7 +186,7 @@ struct SettingItem {
             [R.Color.Pink]
         case .airPlay, .coverScraping:
             [R.Color.Indigo]
-        case .quickGame, .iCloud, .clearCache, .backupSaves, .restoreBackup:
+        case .quickGame, .iCloud, .clearCache, .backupSaves, .restoreBackup, .autoBackup:
             [R.Color.Yellow]
         case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate, .sharperMotion, .dynamicIsland, .autoCoolDown:
             [R.Color.Cyan]
@@ -267,6 +271,8 @@ struct SettingItem {
             ASIcon.symbol(.thermometer, colors: iconColors)
         case .restoreBackup:
             ASIcon.symbol(.arrowUturnBackwardCircleFill, colors: iconColors)
+        case .autoBackup:
+            ASIcon.symbol(.clockArrowCirclepath, colors: iconColors)
         }
     }
     
@@ -342,6 +348,8 @@ struct SettingItem {
             "Auto Cool-Down"
         case .restoreBackup:
             "Restore Backup"
+        case .autoBackup:
+            "Auto Backup"
         }
     }
     
@@ -392,6 +400,8 @@ struct SettingItem {
             return "Puts every game's save file and save states into one zip, to keep in Files or elsewhere."
         } else if type == .restoreBackup {
             return "Puts saves and save states from a Back Up Saves zip back into your games. Saves it replaces are kept in Files > Manic EMU > Before Restore."
+        } else if type == .autoBackup {
+            return "When you close a game, every save and each game's newest save states are backed up to Files > Manic EMU > Backups (at most every 30 minutes, the last 5 kept). Restore Backup reads them."
         } else if type == .dynamicIsland {
             return "While you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back."
         } else if type == .autoCoolDown {

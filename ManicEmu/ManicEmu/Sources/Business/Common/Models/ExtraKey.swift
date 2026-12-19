@@ -126,4 +126,6 @@ enum ExtraKey: String {
     case dynamicIsland
     /// Settings > Play > Auto Cool-Down: when the phone gets hot, 1x and 60 Hz until it cools (on by default).
     case autoCoolDown
+    /// Settings > Library > Auto Backup: a backup into Files > Manic EMU > Backups when a game closes (on by default).
+    case autoBackup
 }

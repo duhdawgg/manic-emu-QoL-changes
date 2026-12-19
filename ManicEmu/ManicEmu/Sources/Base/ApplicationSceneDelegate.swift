@@ -192,6 +192,8 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         QoLWidgetWriter.refresh(after: 3)
         //QoL build: a Dynamic Island left from a game that's no longer open
         QoLLiveActivity.endLeftovers()
+        //QoL build: Siri's game names (Play Game) follow the library
+        QoLShortcuts.refreshGameNames()
     }
     
     func sceneDidEnterBackground(_ scene: UIScene) {
