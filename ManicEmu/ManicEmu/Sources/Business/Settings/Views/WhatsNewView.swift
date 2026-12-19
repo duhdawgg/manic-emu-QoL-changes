@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 18, 2026", changes: [
+        Entry(build: 215, date: "Dec 19, 2026", changes: [
             "Sharper Motion (Settings > Play, and a switch in the game menu): less blur when things move, like an old CRT. At 120 Hz each frame is shown once and the next refresh is black. The picture gets darker (HDR helps) and some people see flicker, so it's off by default. It turns 120 Hz on for games, and pauses itself in fast-forward and Low Power Mode.",
             "Pokemon hacks that changed their ROM's ID (like Polished Crystal) now get a cover too: the version in the name or ROM title (Crystal, FireRed, Platinum...) picks the base box. Tap Free Covers in Cover Scraping to fill them in.",
             "Fast-forward keeps the sound buffer half full while it runs. It could end low, and then the sound broke up for a while after going back to 1x.",

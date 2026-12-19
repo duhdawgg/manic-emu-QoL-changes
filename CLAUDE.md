@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-202's branch** (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
+- **main = build-215's branch** (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -844,6 +844,15 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   started by hand (workflow_dispatch), got a Mac at once). IPA checked against build-195, same 471 files: the app,
   Info.plist (only CFBundleVersion 1202), System.core (+ the 5 `BoxArts/*.ids.txt`, identical to the repo; nothing else
   changed), Assets.car and RealmSwift (as before). All cores byte-identical to `Cores/`.
+- Combined patch, **build-215** (published Dec 19 2026, not tested yet; owner: "push this combined "patch" together", then
+  "Yes" to merging the widgets in; branch `claude/sharper-motion`, commit f1f207d9). Contents: Sharper Motion, Pokémon hack
+  covers (step 4), the fast-forward buffer steering + underrun silence + game log timing line (`claude/ds-gl-60hz`), the DS
+  core timing line (core built by melonDS run 184, 6th try for a Mac) and the widgets (build-206, merged; only CLAUDE.md
+  and What's New conflicted). build-214 (same without widgets, commit f7626efc) was published first and superseded before
+  ipa-signer took it. IPA checked: same 480 files as build-206 (widget + `_CodeSignature`s from its ad-hoc signing step);
+  against build-214: Info.plist only CFBundleVersion 1215, System.core identical; all three cores and Libretro/RealmSwift
+  identical to `Cores/`/build-214 apart from the ad-hoc signature (Mach-O body before LC_CODE_SIGNATURE compared, mGBA
+  per slice). App and widget carry `group.aoshuang.manicemu`. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **DS 2x+ slow, sound after fast-forward (owner, Dec 16; build not stated, the newest was 162):** "2x resolution and
@@ -988,6 +997,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 13. **Widgets build** (branch `claude/quirky-shannon-kx5g64`, see Gotchas, "Widgets"): compile check run 198 passed (IPA: app + ManicWidget.appex carry the App Group, JITEnabler none, widget version/build = the app's; no warnings in the changed files); owner said build it and push it to the store (Dec 18). Published as **build-206** (Dec 18, ~23:50 UTC, after about 25 tries for a Mac from 17:32); release and SideStore copy (2.0.206) checked: app + widget carry the App Group (also after ipa-signer's repack), JITEnabler none, widget version = app's. ipa-signer was run by hand.
     Owner tests: SideStore install (App Group + a third App ID), play a game, add Continue Playing / Recent
     Games / a Lock Screen widget, tap them (cold start and with the app open), a game link while playing.
+14. **Owner tests build-215** (everything above in one): Sharper Motion, Polished Crystal's cover (Free Covers), widgets,
+    and plays a DS game at 2x for 20 s, then sends `game-log.txt`: the DS "timing (300 frames)" lines say where the
+    30 FPS comes from (Blue Rescue Team, JIT on, 120 Hz off). Fix that part next.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
