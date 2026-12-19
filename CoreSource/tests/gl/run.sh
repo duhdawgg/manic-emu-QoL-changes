@@ -289,8 +289,13 @@ own_suite() {   # <file prefix> <name in messages>: every own-context check
 own_suite o "own context"
 echo "== the same with shared frames (iOS: IOSurface frames; here textures read back at hand-over, rows padded)"
 MELONDSDS_TEST_SHARED_FRAMES=1 own_suite x "shared frames"
-grep -q "Frames for the frontend: .*textures read back" "$W/out/x_s1_2.log" || { echo "FAIL: shared frames weren't used (no 'Frames for the frontend' line)"; fail=1; }
-if grep -q "Frames for the frontend" "$W/out/o_s1_2.log"; then echo "FAIL: shared frames used without being asked for"; fail=1; fi
+# Which path each one took (info-level lines: the harness shows warnings and up by default)
+LRH_LOG=1 MELONDSDS_TEST_SHARED_FRAMES=1 run x_path.log "$OWN" "$W/rom/test1.nds" gles 5 x_path 999 \
+    melonds_render_mode=opengl melonds_opengl_resolution=2 $COMMON "$NATIVE"
+LRH_LOG=1 run o_path.log "$OWN" "$W/rom/test1.nds" gles 5 o_path 999 \
+    melonds_render_mode=opengl melonds_opengl_resolution=2 $COMMON "$NATIVE"
+grep -q "Frames for the frontend: [0-9]*x[0-9]*, textures read back" x_path.log || { echo "FAIL: shared frames weren't used (no 'Frames for the frontend' line)"; fail=1; }
+if grep -q "Frames for the frontend" o_path.log; then echo "FAIL: shared frames used without being asked for"; fail=1; fi
 
 [ $fail = 0 ] && echo "== OK: ES == desktop OpenGL everywhere, no GL errors, frontend framebuffer within 4096x4096, game frame counts exact, own-context read-back identical"
 exit $fail
