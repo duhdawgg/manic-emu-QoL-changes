@@ -135,6 +135,35 @@ jobs:
           # else changes). Signed inside out: nested code first (no entitlements), then the
           # widget, then the app.
           set -o pipefail
+
+          # Smaller app (QoL build, Dec 19): local symbols out of every binary (about 51 MB of
+          # 190; exported names stay, so cores still load and dlsym/dladdr still work), and only
+          # English (the development region; a language folder goes only where en.lproj sits
+          # next to it). The full binaries are kept as the "symbols" artifact for crash reports.
+          mkdir -p symbols
+          BINS=$(find "$APP" -type f -perm -u+x ! -name "*.sh" -exec sh -c 'file -b "$1" | grep -q "Mach-O"' _ {} \; -print)
+          for B in $BINS; do
+            REL="${B#$APP/}"
+            mkdir -p "symbols/$(dirname "$REL")"
+            cp "$B" "symbols/$REL"
+            BEFORE=$(stat -f %z "$B")
+            xcrun strip -x "$B"
+            echo "stripped $REL: $BEFORE -> $(stat -f %z "$B") bytes"
+          done
+          for CORE in "$APP"/Frameworks/*.libretro.framework/*.libretro; do
+            nm -gU "$CORE" | grep -q " _retro_run$" || { echo "error: $CORE lost retro_run"; exit 1; }
+          done
+          nm -gU "$APP/Frameworks/melondsds.libretro.framework/melondsds.libretro" | grep -q " _retro_manic_game_frame_count$" ||
+            { echo "error: the DS core lost retro_manic_game_frame_count"; exit 1; }
+          find "$APP" -type d -name "en.lproj" | while IFS= read -r EN; do
+            DIR=$(dirname "$EN")
+            for L in "$DIR"/*.lproj; do
+              case "$(basename "$L")" in en.lproj|Base.lproj) ;; *) rm -rf "$L" ;; esac
+            done
+          done
+          echo "language folders left: $(find "$APP" -type d -name "*.lproj" | sed 's|.*/||' | sort | uniq -c | tr '\n' ' ')"
+          du -sh "$APP"
+
           WIDGET="$APP/PlugIns/ManicWidget.appex"
           [ -f "$WIDGET/ManicWidget" ] || { echo "error: widget extension missing"; exit 1; }
           ENTS=ManicEmu/ManicEmu/Sources/Tools/QoLWidget
@@ -168,6 +197,14 @@ jobs:
         with:
           name: ManicEmu-QoL-unsigned-ipa
           path: ManicEmu-QoL-unsigned.ipa
+
+      - name: Upload symbols (the binaries before stripping, for crash reports)
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ManicEmu-QoL-symbols
+          path: symbols
+          if-no-files-found: ignore
 
       # Every build-N release is picked up, signed and served by ipa-signer. A manual run with
       # "publish" off only checks that the app builds.
