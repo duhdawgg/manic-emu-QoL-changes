@@ -19,6 +19,9 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
+        Entry(build: nil, date: "Dec 19, 2026", changes: [
+            "DS at Resolution 2x to 4x should run at full speed now. Each frame waited 20 to 35 ms for the graphics chip to hand the picture back (your game log showed it). Now the picture is drawn straight into memory the app can read, with no hand-back. If that can't be set up on a phone, it falls back to the old way, and the game log says which one it uses.",
+        ]),
         Entry(build: 224, date: "Dec 19, 2026", changes: [
             "Dynamic Island: while you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back to your game. Turn it off in Settings > Play > Dynamic Island.",
             "Restore Backup (Settings > Library): puts a Back Up Saves zip back into your games. Save states are added (ones you already have are skipped); saves replace the ones on the phone, which are kept in Files > Manic EMU > Before Restore first. New backups also note each state's date and kind, so they come back exactly.",
