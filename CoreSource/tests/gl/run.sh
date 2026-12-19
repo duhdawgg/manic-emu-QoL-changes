@@ -239,50 +239,58 @@ owncheck() {   # <log>: no context asked of the frontend, every frame a software
     if grep -q "SET_HW_RENDER" "$1"; then echo "FAIL: $1: the own-context core asked the frontend for a context"; fail=1; fi
     if grep -q "frame .* hw ->" "$1"; then echo "FAIL: $1: the own-context core handed over a hardware frame"; fail=1; fi
 }
-for t in 1 2 3 4 5 6; do
-    for scale in 1 2 4; do
-        run "o_s${t}_$scale.log" "$OWN" "$W/rom/test$t.nds" gles 41 "o_s${t}_$scale" 40 \
-            melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "$NATIVE"
-        owncheck "o_s${t}_$scale.log"
-        same "s${t}_gles${scale}_f0039.ppm" "o_s${t}_${scale}_f0040.ppm" "own context, scene $t ${scale}x differs from the frontend-context build"
+own_suite() {   # <file prefix> <name in messages>: every own-context check
+    local P="$1" N="$2"
+    for t in 1 2 3 4 5 6; do
+        for scale in 1 2 4; do
+            run "${P}_s${t}_$scale.log" "$OWN" "$W/rom/test$t.nds" gles 41 "${P}_s${t}_$scale" 40 \
+                melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "$NATIVE"
+            owncheck "${P}_s${t}_$scale.log"
+            same "s${t}_gles${scale}_f0039.ppm" "${P}_s${t}_${scale}_f0040.ppm" "$N, scene $t ${scale}x differs from the frontend-context build"
+        done
     done
-done
-echo "   6 scenes x 1x/2x/4x identical"
-for entry in $LAYOUTS; do
-    name="${entry%%:*}"; L="melonds_custom_layout_config=${entry#*:}"
+    echo "   6 scenes x 1x/2x/4x identical"
+    for entry in $LAYOUTS; do
+        name="${entry%%:*}"; L="melonds_custom_layout_config=${entry#*:}"
+        for scale in 1 4; do
+            run "${P}_l_${name}$scale.log" "$OWN" "$W/rom/test1.nds" gles 41 "${P}_l_${name}$scale" 40 \
+                melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "$L"
+            owncheck "${P}_l_${name}$scale.log"
+            same "l_${name}_gles${scale}_f0039.ppm" "${P}_l_${name}${scale}_f0040.ppm" "$N, layout $name ${scale}x differs"
+        done
+    done
+    echo "   phone layouts at 1x/4x identical"
     for scale in 1 4; do
-        run "o_l_${name}$scale.log" "$OWN" "$W/rom/test1.nds" gles 41 "o_l_${name}$scale" 40 \
-            melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "$L"
-        owncheck "o_l_${name}$scale.log"
-        same "l_${name}_gles${scale}_f0039.ppm" "o_l_${name}${scale}_f0040.ppm" "own context, layout $name ${scale}x differs"
+        LRH_SET_AT="20:melonds_custom_layout_config=0,0,1311,983,1311,0,1311,983,2622,983;30:melonds_custom_layout_config=100,50,800,600,100,700,800,600,1000,1400" \
+            run "${P}_rotate$scale.log" "$OWN" "$W/rom/test1.nds" gles 41 "${P}_rotate$scale" 26,40 \
+            melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "melonds_custom_layout_config=0,0,1206,904,0,904,1206,904,1206,1808"
+        same "l_landscape_gles${scale}_f0039.ppm" "${P}_rotate${scale}_f0026.ppm" "$N, ${scale}x: frame after rotating differs"
+        same "l_letterbox_gles${scale}_f0039.ppm" "${P}_rotate${scale}_f0040.ppm" "$N, ${scale}x: frame after the second change differs (stale pixels?)"
     done
-done
-echo "   phone layouts at 1x/4x identical"
-for scale in 1 4; do
-    LRH_SET_AT="20:melonds_custom_layout_config=0,0,1311,983,1311,0,1311,983,2622,983;30:melonds_custom_layout_config=100,50,800,600,100,700,800,600,1000,1400" \
-        run "o_rotate$scale.log" "$OWN" "$W/rom/test1.nds" gles 41 "o_rotate$scale" 26,40 \
-        melonds_render_mode=opengl melonds_opengl_resolution=$scale $COMMON "melonds_custom_layout_config=0,0,1206,904,0,904,1206,904,1206,1808"
-    same "l_landscape_gles${scale}_f0039.ppm" "o_rotate${scale}_f0026.ppm" "own context, ${scale}x: frame after rotating differs"
-    same "l_letterbox_gles${scale}_f0039.ppm" "o_rotate${scale}_f0040.ppm" "own context, ${scale}x: frame after the second change differs (stale pixels?)"
-done
-echo "   live layout changes identical"
-for t in 1 4 6; do
-    R="$W/rom/test$t.nds"
-    for at in 0 5; do
-        f=$((at + 30)); F=$(printf %04d $f)
-        LRH_LOAD_AT=$at:"$W/out/ss_soft$t.state" run "o_ss_soft2gl${t}_$at.log" "$OWN" "$R" gles $((f + 1)) "o_ss_soft2gl${t}_$at" $f $GL2 $COMMON "$NATIVE"
-        LRH_LOAD_AT=$at:"$W/out/ss_gl$t.state" run "o_ss_gl2gl${t}_$at.log" "$OWN" "$R" gles $((f + 1)) "o_ss_gl2gl${t}_$at" $f $GL2 $COMMON "$NATIVE"
-        same "ss_ref_gl${t}_f0059.ppm" "o_ss_soft2gl${t}_${at}_f$F.ppm" "own context, scene $t: software state loaded (before frame $at) differs"
-        same "ss_ref_gl${t}_f0059.ppm" "o_ss_gl2gl${t}_${at}_f$F.ppm" "own context, scene $t: OpenGL state loaded (before frame $at) differs"
+    echo "   live layout changes identical"
+    for t in 1 4 6; do
+        R="$W/rom/test$t.nds"
+        for at in 0 5; do
+            f=$((at + 30)); F=$(printf %04d $f)
+            LRH_LOAD_AT=$at:"$W/out/ss_soft$t.state" run "${P}_ss_soft2gl${t}_$at.log" "$OWN" "$R" gles $((f + 1)) "${P}_ss_soft2gl${t}_$at" $f $GL2 $COMMON "$NATIVE"
+            LRH_LOAD_AT=$at:"$W/out/ss_gl$t.state" run "${P}_ss_gl2gl${t}_$at.log" "$OWN" "$R" gles $((f + 1)) "${P}_ss_gl2gl${t}_$at" $f $GL2 $COMMON "$NATIVE"
+            same "ss_ref_gl${t}_f0059.ppm" "${P}_ss_soft2gl${t}_${at}_f$F.ppm" "$N, scene $t: software state loaded (before frame $at) differs"
+            same "ss_ref_gl${t}_f0059.ppm" "${P}_ss_gl2gl${t}_${at}_f$F.ppm" "$N, scene $t: OpenGL state loaded (before frame $at) differs"
+        done
     done
-done
-echo "   save states loaded into it identical"
-for k in 1 2 3 0; do
-    want=0; [ $k -gt 0 ] && want=$((60 / k))
-    LRH_GAME_FRAMES=20,80 run "o_gf_$k.log" "$OWN" "$W/rom/rate$k.nds" gles 80 "o_gf_$k" 999 \
-        melonds_render_mode=opengl melonds_opengl_resolution=2 $COMMON "$NATIVE"
-    gf_check "o_gf_$k.log" $want "own context, a 3D frame every $k"
-done
+    echo "   save states loaded into it identical"
+    for k in 1 2 3 0; do
+        want=0; [ $k -gt 0 ] && want=$((60 / k))
+        LRH_GAME_FRAMES=20,80 run "${P}_gf_$k.log" "$OWN" "$W/rom/rate$k.nds" gles 80 "${P}_gf_$k" 999 \
+            melonds_render_mode=opengl melonds_opengl_resolution=2 $COMMON "$NATIVE"
+        gf_check "${P}_gf_$k.log" $want "$N, a 3D frame every $k"
+    done
+}
+own_suite o "own context"
+echo "== the same with shared frames (iOS: IOSurface frames; here textures read back at hand-over, rows padded)"
+MELONDSDS_TEST_SHARED_FRAMES=1 own_suite x "shared frames"
+grep -q "Frames for the frontend: .*textures read back" "$W/out/x_s1_2.log" || { echo "FAIL: shared frames weren't used (no 'Frames for the frontend' line)"; fail=1; }
+if grep -q "Frames for the frontend" "$W/out/o_s1_2.log"; then echo "FAIL: shared frames used without being asked for"; fail=1; fi
 
 [ $fail = 0 ] && echo "== OK: ES == desktop OpenGL everywhere, no GL errors, frontend framebuffer within 4096x4096, game frame counts exact, own-context read-back identical"
 exit $fail

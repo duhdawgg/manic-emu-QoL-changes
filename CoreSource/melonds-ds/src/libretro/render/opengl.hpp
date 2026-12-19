@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "render.hpp"
 
@@ -121,6 +122,34 @@ namespace MelonDsDs {
         unsigned _ownTargetWidth = 0;
         unsigned _ownTargetHeight = 0;
         unsigned _ownPboNext = 0; // the pixel buffer this frame is read into
+
+        // Shared frames (iOS; the Linux tests with MELONDSDS_TEST_SHARED_FRAMES=1): no
+        // glReadPixels, which on iOS waits for everything the GPU has queued (20-35 ms a frame
+        // at DS 3x on an iPhone 17 Pro, owner's game log, Dec 19). The picture is flipped into
+        // one of two frames, a fence is set, and last frame's is handed over once its fence has
+        // passed. On iOS a frame is a texture over an IOSurface (CoreVideo), which the CPU
+        // reads directly; elsewhere, or if that fails, a plain texture read back when handed
+        // over. Either way the bytes are B, G, R, X (XRGB8888) with rows top-down.
+        struct OwnFrame {
+            GLuint fbo = 0;
+            GLuint texture = 0;          // ours, or CoreVideo's (then not deleted by us)
+            void* pixelBuffer = nullptr; // CVPixelBufferRef
+            void* cvTexture = nullptr;   // CVOpenGLESTextureRef
+            GLsync fence = nullptr;
+            unsigned width = 0, height = 0;
+            size_t pitch = 0;
+            bool drawn = false;
+            std::vector<uint8_t> copy;   // plain textures: read back into this
+        };
+        bool CreateOwnFrame(OwnFrame& frame, unsigned width, unsigned height) noexcept;
+        void DeleteOwnFrame(OwnFrame& frame) noexcept;
+        const void* LockOwnFrame(OwnFrame& frame, size_t& pitch) noexcept;
+        void UnlockOwnFrame(OwnFrame& frame) noexcept;
+        void PresentSharedFrame(unsigned width, unsigned height) noexcept;
+        OwnFrame _ownFrames[2];
+        unsigned _ownFrameNext = 0;
+        bool _ownShared = false;      // shared frames (else the pixel buffers above)
+        bool _ownCheckBlit = false;   // check the first copy into new IOSurface frames
 #endif
 
 #ifdef HAVE_TRACY
