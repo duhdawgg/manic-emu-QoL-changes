@@ -25,6 +25,9 @@ enum QoLChangelog {
             "Siri and Shortcuts: \"Continue playing in Manic EMU\" starts your last game, and the Play Game action starts any game. For JIT, make a shortcut that turns on LocalDevVPN (Set VPN) and then plays a game.",
             "Built-in cheat list: in a game's Cheat Codes, tap search, then Built-in Cheat List. It finds your game's cheats (DS, GBA, GBC, GB) so you just tick the ones you want. They're added switched off.",
         ]),
+        Entry(build: 235, date: "Dec 19, 2026", changes: [
+            "Tapping a game on a widget starts that game again. It only opened the app: the game was started before the app was ready. Now it waits until the app is up, then starts it (also for game links).",
+        ]),
         Entry(build: 231, date: "Dec 19, 2026", changes: [
             "DS at Resolution 2x to 4x should run at full speed now. Each frame waited 20 to 35 ms for the graphics chip to hand the picture back (your game log showed it). Now the picture is drawn straight into memory the app can read, with no hand-back. If that can't be set up on a phone, it falls back to the old way, and the game log says which one it uses.",
         ]),
