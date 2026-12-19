@@ -1,5 +1,5 @@
-commit: 997e95e9f13abad0fca9e172ca366dfb25ac02c2
-branch: claude/ds-shared-frames
-run: 231
-result: success
-published: success
+commit: e1c82e59866dc49375f1b104b6d7739a55cfbfea
+branch: claude/slim-shortcuts
+run: 237
+result: failure
+published: skipped
