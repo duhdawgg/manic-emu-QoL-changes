@@ -848,8 +848,8 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   "Yes" to merging the widgets in; branch `claude/sharper-motion`, commit f1f207d9). Contents: Sharper Motion, Pokémon hack
   covers (step 4), the fast-forward buffer steering + underrun silence + game log timing line (`claude/ds-gl-60hz`), the DS
   core timing line (core built by melonDS run 184, 6th try for a Mac) and the widgets (build-206, merged; only CLAUDE.md
-  and What's New conflicted). build-214 (same without widgets, commit f7626efc) was published first and superseded before
-  ipa-signer took it. IPA checked: same 480 files as build-206 (widget + `_CodeSignature`s from its ad-hoc signing step);
+  and What's New conflicted). build-214 (same without widgets, commit f7626efc) was published first; an hourly ipa-signer run listed it
+  as 2.0.214 before 215 was out. IPA checked: same 480 files as build-206 (widget + `_CodeSignature`s from its ad-hoc signing step);
   against build-214: Info.plist only CFBundleVersion 1215, System.core identical; all three cores and Libretro/RealmSwift
   identical to `Cores/`/build-214 apart from the ad-hoc signature (Mach-O body before LC_CODE_SIGNATURE compared, mGBA
   per slice). App and widget carry `group.aoshuang.manicemu`. ipa-signer was run by hand.
