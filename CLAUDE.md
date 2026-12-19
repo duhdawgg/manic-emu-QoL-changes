@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-235's branch** (`claude/widget-launch`, Dec 19 2026: build-231 + widget taps start the game); before that build-231's (`claude/ds-shared-frames`, Dec 19 2026: build-224 + DS 2x-4x shared frames); before that build-224's (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
+- **main = build-243's branch** (`claude/slim-shortcuts`, Dec 19 2026: build-235 + stripped binaries, English only, Auto Backup, Siri & Shortcuts, built-in cheat list); before that build-235's (`claude/widget-launch`, Dec 19 2026: build-231 + widget taps start the game); before that build-231's (`claude/ds-shared-frames`, Dec 19 2026: build-224 + DS 2x-4x shared frames); before that build-224's (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -258,6 +258,27 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   for the frontend: WxH, shared with the CPU (IOSurface), no read-back" (or "textures read back when handed over"). Linux:
   the old pixel-buffer path unless `MELONDSDS_TEST_SHARED_FRAMES=1`; `CoreSource/tests/gl/run.sh` runs every own-context
   check both ways (shared frames as plain textures with rows padded to 64 bytes) and checks which path each took.
+
+- **Slim + Shortcuts build (branch `claude/slim-shortcuts`, owner Dec 19: "1, 2, 5, 6, 7 ... Make this one build"):**
+  - Stripped binaries: `build-ipa.yml`'s Package step runs `xcrun strip -x` on every Mach-O before the ad-hoc signing
+    (exports stay: the cores' `retro_*`, `retro_manic_game_frame_count` are checked; LC_UUIDs don't change, so the Azahar
+    UUID checks still match) and uploads the unstripped binaries as the `ManicEmu-QoL-symbols` artifact for crash reports.
+    Installed size 190 -> 140 MB, IPA 79 -> 71 MB (build-243).
+  - English only: the same step deletes every `*.lproj` except `en`/`Base` in folders that have `en.lproj` (app root,
+    HXPhotoPicker, KeyboardKit). The development region is `en`.
+  - Auto Backup (`ExtraKey.autoBackup`, on by default, Settings > Library, `QoLAutoBackup.swift`): when a game screen closes
+    (`PlayViewController.viewDidDisappear`, 3 s later), at most every 30 min (UserDefaults `QoLAutoBackupLast`), not under
+    1 GB free: `ShareManager.writeBackup` (shared with Back Up Saves; files hard-linked into the staging folder where
+    possible) with `newestStatesOnly` (each game's newest manual + newest auto state) and deflate, into
+    `Documents/Backups/Auto Backup <time>.zip`, keeping the newest 5.
+  - Siri & Shortcuts (`QoLShortcuts.swift`, iOS 17+): App Intents "Play Game" (`QoLGameEntity` from the library,
+    `EntityStringQuery`) and "Continue Playing", both `openAppWhenRun` and through `launchPendingGameWhenReady`; an
+    `AppShortcutsProvider` with Siri phrases; `updateAppShortcutParameters` at `sceneDidBecomeActive`.
+  - Built-in cheat list (`QoLCheatList.swift`): Cheat Codes > search > Built-in Cheat List (DS/GBA/GBC/GB). libretro-database's
+    cht file names are bundled (`System.core/Cheats/<repo>.txt`, 7,176 names, 304 KB, from 2e90a30 by
+    `CoreSource/tests/cheats/make_lists.py`), matched with `CoverNameMatch.candidates`, the file fetched from
+    raw.githubusercontent.com, parsed (cheatN_desc/code), and the ticked cheats added off, typed by
+    `AddCheatCodeView.checkCheat`. Checks: `CoreSource/tests/cheats/check.py <libretro-database checkout>`.
 
 - **What's New (app, from the changelog build):** Settings > App > What's New lists this fork's
   builds and their changes, newest first (`QoLChangelog.entries` in
@@ -909,6 +930,11 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   `ApplicationSceneDelegate.launchPendingGameWhenReady` waits (0.25 s steps, up to 30 s) until the app is active, the root is
   `HomeViewController` in the window and no game runs; `GamesViewController` calls it too. IPA checked against build-231:
   app, widget, Info.plist (only CFBundleVersion 1235), Assets.car, System.core, CodeResources. ipa-signer was run by hand.
+- Slim + Shortcuts, **build-243** (published Dec 19 2026; branch `claude/slim-shortcuts`; compile check 237 failed (the cheat
+  list called `QoLBoxArts.candidates`, it's `CoverNameMatch`), 238 passed). IPA checked against build-235: 310 files (177
+  language files gone, + `Metadata.appintents`), only `en`/`Base` lproj left, installed 190 -> 140 MB, IPA 79 -> 71 MB;
+  cores export their `retro_*` functions (26/25/32) and the DS core `retro_manic_game_frame_count`; Azahar's LC_UUID unchanged
+  (c6c274c5...); System.core only + `Cheats/`; app and widget keep the App Group. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **DS 2x+ slow, sound after fast-forward (owner, Dec 16; build not stated, the newest was 162):** "2x resolution and
@@ -1056,6 +1082,10 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 14. **Owner tests build-215** (everything above in one): Sharper Motion, Polished Crystal's cover (Free Covers), widgets,
     and plays a DS game at 2x for 20 s, then sends `game-log.txt`: the DS "timing (300 frames)" lines say where the
     30 FPS comes from (Blue Rescue Team, JIT on, 120 Hz off). Fix that part next.
+17. **Owner tests build-243**: Auto Backup (close a game, then Files > Manic EMU > Backups), Siri "Continue playing in Manic
+    EMU", the Shortcuts app's Play Game, Cheat Codes > search > Built-in Cheat List; everything still loads (stripped build).
+    Then the UI pass the owner picks (dark mode contrast: LabelTertiary #403E46 is 1.4-1.8:1 on the dark backgrounds,
+    LabelSecondary 4.6:1 on #27272E; Import tab -> a + button and a Saves tab; bigger game-menu targets; OLED black).
 16. **Owner tests build-231**: DS at 2x-4x with the FPS counter (should hold 60, fast-forward should go above it); the game
     log's "Frames for the frontend" line says which path ran and the core's timing line should show read-back start near 0.
 15. **Island / Restore / Cool-Down build** (`claude/island-backup-cool`, see Gotchas): owner tests the Dynamic Island

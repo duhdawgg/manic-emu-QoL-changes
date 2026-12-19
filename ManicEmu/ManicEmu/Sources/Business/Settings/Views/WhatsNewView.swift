@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 19, 2026", changes: [
+        Entry(build: 243, date: "Dec 19, 2026", changes: [
             "Smaller app: about 50 MB less on the phone (debugging names taken out of the app and cores) and English only.",
             "Auto Backup (Settings > Library, on): when you close a game, your saves and each game's newest save states are backed up to Files > Manic EMU > Backups, at most every 30 minutes, the last 5 kept. Restore Backup reads them.",
             "Siri and Shortcuts: \"Continue playing in Manic EMU\" starts your last game, and the Play Game action starts any game. For JIT, make a shortcut that turns on LocalDevVPN (Set VPN) and then plays a game.",
