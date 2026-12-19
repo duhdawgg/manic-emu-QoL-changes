@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 19, 2026", changes: [
+        Entry(build: 235, date: "Dec 19, 2026", changes: [
             "Tapping a game on a widget starts that game again. It only opened the app: the game was started before the app was ready. Now it waits until the app is up, then starts it (also for game links).",
         ]),
         Entry(build: 231, date: "Dec 19, 2026", changes: [
