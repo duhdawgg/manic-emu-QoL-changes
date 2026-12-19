@@ -5,7 +5,7 @@
 //  QoL build: a built-in cheat list (game > Cheat Codes > search button > Built-in Cheat List).
 //  The cheat files of libretro-database (cht/<system>/<game>.cht, the codes RetroArch offers) are
 //  listed by name in System.core/Cheats/<repo>.txt (CoreSource/tests/cheats/make_lists.py); the
-//  game's name is matched against them like a cover (QoLBoxArts.candidates), the file is fetched
+//  game's name is matched against them like a cover (CoverNameMatch.candidates), the file is fetched
 //  from GitHub, and the cheats picked are added to the game's list, switched off. DS, GBA, GBC, GB
 //  (libretro-database has no 3DS cheats).
 //
@@ -47,7 +47,7 @@ enum QoLCheatList {
             let list = QoLCheatList.names(repo: repo)
             var match: String? = nil
             for query in queries where match == nil {
-                match = QoLBoxArts.candidates(query: query, fileNames: list).first?.fileName
+                match = CoverNameMatch.candidates(query: query, fileNames: list).first?.fileName
             }
             guard let match,
                   let url = URL(string: QoLCheatList.root)?
