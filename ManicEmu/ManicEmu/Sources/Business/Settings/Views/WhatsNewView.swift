@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 19, 2026", changes: [
+        Entry(build: 231, date: "Dec 19, 2026", changes: [
             "DS at Resolution 2x to 4x should run at full speed now. Each frame waited 20 to 35 ms for the graphics chip to hand the picture back (your game log showed it). Now the picture is drawn straight into memory the app can read, with no hand-back. If that can't be set up on a phone, it falls back to the old way, and the game log says which one it uses.",
         ]),
         Entry(build: 224, date: "Dec 19, 2026", changes: [

@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-224's branch** (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
+- **main = build-231's branch** (`claude/ds-shared-frames`, Dec 19 2026: build-224 + DS 2x-4x shared frames); before that build-224's (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -245,6 +245,20 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `ManicCaptureWaitNs`), drawing + hand-over (RenderState::Render), of which read-back start / read-back wait / frontend
   copy (own context), sound; renderer, scale, JIT (the console's)": `render/manic_timing.hpp`,
   `CoreState::LogManicTiming`. Next: read the owner's log and fix the part that takes the time.
+- **DS shared frames (branch `claude/ds-shared-frames`, Dec 19; owner's game log of build 215, Blue Rescue Team at 3x, JIT
+  off, 120 Hz on: emulation 1.4 ms, "read-back start" 20-35 ms a frame, worse in fast-forward; the FPS counter showed 26-28 at
+  2x+ and fast-forward couldn't raise it, the owner's screen recording):** on iOS `glReadPixels` into a pixel buffer waits for
+  everything the GPU has queued. The own-context path now flips each frame into one of two shared frames
+  (`OpenGLRenderState::OwnFrame`, `PresentSharedFrame` in `render/opengl.cpp`), sets a fence, and hands over the previous
+  frame once its fence has passed (`glClientWaitSync`). On iOS a frame is a texture over an IOSurface (CoreVideo
+  `CVPixelBufferCreate` 32BGRA + `CVOpenGLESTextureCacheCreateTextureFromImage` on `OwnGl::NativeContext()`), which the CPU
+  reads directly (`CVPixelBufferLockBaseAddress`, its own pitch); the core links CoreVideo and CoreFoundation. Since a BGRA
+  frame stores B, G, R itself, the screen shader drops `MANIC_READBACK` in shared mode (`_ownShared`). If the cache, the
+  pixel buffer, the framebuffer or the first blit fails, plain textures read back at hand-over (logged). Game log line: "Frames
+  for the frontend: WxH, shared with the CPU (IOSurface), no read-back" (or "textures read back when handed over"). Linux:
+  the old pixel-buffer path unless `MELONDSDS_TEST_SHARED_FRAMES=1`; `CoreSource/tests/gl/run.sh` runs every own-context
+  check both ways (shared frames as plain textures with rows padded to 64 bytes) and checks which path each took.
+
 - **What's New (app, from the changelog build):** Settings > App > What's New lists this fork's
   builds and their changes, newest first (`QoLChangelog.entries` in
   `Business/Settings/Views/WhatsNewView.swift`); the row shows the running build number. 5 s after
@@ -882,6 +896,12 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   (has the Live Activity), Info.plist (CFBundleVersion 1224 + `NSSupportsLiveActivities`), the widget's Info.plist (only
   CFBundleVersion), Assets.car, the two CodeResources. Libretro, RealmSwift and all cores byte-identical; System.core same
   content. App and widget still carry the App Group. ipa-signer was run by hand.
+- DS shared frames, **build-231** (published Dec 19 2026, not tested yet; owner: "If it passes, make the real build and push
+  it"; branch `claude/ds-shared-frames`; core check run 198 passed, the core built by run 200, IPA run 231 got a Mac at once).
+  IPA checked against build-224, same 480 files: the DS core (identical to `Cores/` apart from the signature; imports
+  `CVPixelBufferCreate`, `CVOpenGLESTextureCacheCreateTextureFromImage`, `glFenceSync`, `glClientWaitSync`; has the "shared
+  with the CPU" line), the app and widget (rebuilt; What's New), Info.plist (only CFBundleVersion 1231), RealmSwift (as
+  before), System.core same content. Libretro, Azahar, mGBA unchanged. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **DS 2x+ slow, sound after fast-forward (owner, Dec 16; build not stated, the newest was 162):** "2x resolution and
@@ -1029,6 +1049,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 14. **Owner tests build-215** (everything above in one): Sharper Motion, Polished Crystal's cover (Free Covers), widgets,
     and plays a DS game at 2x for 20 s, then sends `game-log.txt`: the DS "timing (300 frames)" lines say where the
     30 FPS comes from (Blue Rescue Team, JIT on, 120 Hz off). Fix that part next.
+16. **Owner tests build-231**: DS at 2x-4x with the FPS counter (should hold 60, fast-forward should go above it); the game
+    log's "Frames for the frontend" line says which path ran and the core's timing line should show read-back start near 0.
 15. **Island / Restore / Cool-Down build** (`claude/island-backup-cool`, see Gotchas): owner tests the Dynamic Island
     (start a game, swipe home), Back Up Saves then Restore Backup, and a long 3DS/DS 2x+ session for the cool-down toast.
 
