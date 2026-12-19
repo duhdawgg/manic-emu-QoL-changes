@@ -1,5 +1,5 @@
-commit: e1c82e59866dc49375f1b104b6d7739a55cfbfea
-branch: claude/slim-shortcuts
-run: 237
-result: failure
-published: skipped
+commit: 1f915a51d5450e36d9723602ca069a5cadf751d2
+branch: claude/widget-launch
+run: 235
+result: success
+published: success
