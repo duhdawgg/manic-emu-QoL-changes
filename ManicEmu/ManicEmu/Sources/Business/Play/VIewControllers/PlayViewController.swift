@@ -4886,9 +4886,7 @@ extension PlayViewController {
         }
         return true
     }
-    
-    /// The running game, for Auto Cool-Down and the Dynamic Island.
-    static var currentGame: Game? { currentPlayViewController?.manicGame }
+
     
     static func consoleHome() {
         if let currentPlayViewController {
