@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 19, 2026", changes: [
+        Entry(build: 224, date: "Dec 19, 2026", changes: [
             "Dynamic Island: while you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back to your game. Turn it off in Settings > Play > Dynamic Island.",
             "Restore Backup (Settings > Library): puts a Back Up Saves zip back into your games. Save states are added (ones you already have are skipped); saves replace the ones on the phone, which are kept in Files > Manic EMU > Before Restore first. New backups also note each state's date and kind, so they come back exactly.",
             "Auto Cool-Down (Settings > Play, on by default): when the phone gets hot, DS and 3DS games drop to 1x and 120 Hz turns off. Once it has cooled down for 2 minutes, your settings come back. Nothing is saved, and a resolution you pick meanwhile stays.",

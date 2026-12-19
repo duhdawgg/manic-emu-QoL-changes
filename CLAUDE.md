@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-215's branch** (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
+- **main = build-224's branch** (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -875,6 +875,13 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   against build-214: Info.plist only CFBundleVersion 1215, System.core identical; all three cores and Libretro/RealmSwift
   identical to `Cores/`/build-214 apart from the ad-hoc signature (Mach-O body before LC_CODE_SIGNATURE compared, mGBA
   per slice). App and widget carry `group.aoshuang.manicemu`. ipa-signer was run by hand.
+- Dynamic Island + Restore Backup + Auto Cool-Down, **build-224** (published Dec 19 2026, not tested yet; owner: "All in one
+  build"; branch `claude/island-backup-cool`, commit 4c39aa86; compile check run 221 failed (a duplicate
+  `PlayViewController.currentGame`, a missing `import IceCream`), run 222 passed with no warnings in the changed files; got a
+  Mac at once). IPA checked against build-215, same 480 files: the app (has "Restore Backup", "Auto Cool-Down"), the widget
+  (has the Live Activity), Info.plist (CFBundleVersion 1224 + `NSSupportsLiveActivities`), the widget's Info.plist (only
+  CFBundleVersion), Assets.car, the two CodeResources. Libretro, RealmSwift and all cores byte-identical; System.core same
+  content. App and widget still carry the App Group. ipa-signer was run by hand.
 
 ## Findings that drive the next work
 - **DS 2x+ slow, sound after fast-forward (owner, Dec 16; build not stated, the newest was 162):** "2x resolution and
