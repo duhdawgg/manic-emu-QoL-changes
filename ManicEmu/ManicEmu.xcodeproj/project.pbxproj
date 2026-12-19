@@ -1993,6 +1993,17 @@
 		F86B554686AA4FD091DF9AEE /* IQKeyboardManagerSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 57C7590A2FD42C2E0093A2B3 /* IQKeyboardManagerSwift */; };
 		F9A3C32228B84AD391F34585 /* NVActivityIndicatorView in Frameworks */ = {isa = PBXBuildFile; productRef = 578E26D32FD41D9300A2749A /* NVActivityIndicatorView */; };
 		FDD0064DAC7645118F826ED7 /* Closures in Frameworks */ = {isa = PBXBuildFile; productRef = 578E231F2FD288C600A2749A /* Closures */; };
+		5A1D6E700000000000000015 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
+		5A1D6E700000000000000016 /* ManicWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000005 /* ManicWidget.swift */; };
+		5A1D6E700000000000000017 /* ManicWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000001 /* ManicWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5A1D6E700000000000000030 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
+		5A1D6E700000000000000031 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
+		5A1D6E700000000000000032 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
+		5A1D6E700000000000000033 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
+		5A1D6E700000000000000034 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
+		5A1D6E700000000000000035 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
+		5A1D6E700000000000000036 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
+		5A1D6E700000000000000037 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -2038,6 +2049,13 @@
 			remoteGlobalIDString = 57E8A110304A4A1100000003;
 			remoteInfo = JITEnabler;
 		};
+		5A1D6E700000000000000013 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A5A001E724555A5F006E0F0E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A1D6E70000000000000000B;
+			remoteInfo = ManicWidget;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -2073,6 +2091,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				57E8A110304A4A110000000D /* JITEnabler.appex in Embed Foundation Extensions */,
+				5A1D6E700000000000000017 /* ManicWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -7028,6 +7047,14 @@
 		F0C500000000000000000106 /* FocusCollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusCollectionView.swift; sourceTree = "<group>"; };
 		F0C500000000000000000107 /* FocusSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusSystem.swift; sourceTree = "<group>"; };
 		F0C500000000000000000108 /* FocusSystem+UIViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FocusSystem+UIViewController.swift"; sourceTree = "<group>"; };
+		5A1D6E700000000000000001 /* ManicWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ManicWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A1D6E700000000000000002 /* ManicWidgetExtension.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ManicWidgetExtension.xcconfig; sourceTree = "<group>"; };
+		5A1D6E700000000000000003 /* QoLWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLWidgetShared.swift; sourceTree = "<group>"; };
+		5A1D6E700000000000000004 /* QoLWidgetWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLWidgetWriter.swift; sourceTree = "<group>"; };
+		5A1D6E700000000000000005 /* ManicWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManicWidget.swift; sourceTree = "<group>"; };
+		5A1D6E700000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5A1D6E700000000000000007 /* ManicWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ManicWidget.entitlements; sourceTree = "<group>"; };
+		5A1D6E700000000000000008 /* QoLApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QoLApp.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -7334,6 +7361,13 @@
 				578E24012FD31C0100A2749A /* ZIPFoundation in Frameworks */,
 				57F8A0B12FD31C0100A274A1 /* Unrar in Frameworks */,
 				576C8D9A30335C8100AEB08F /* AttributedString in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5A1D6E700000000000000011 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -13405,6 +13439,7 @@
 				57F0D8402DE2CD7500760F57 /* Cores */,
 				F0C5000000000000000000FF /* FocusKit */,
 				57E8A110304A4A1100000014 /* JIT */,
+				5A1D6E700000000000000009 /* QoLWidget */,
 				E524FA843088644C009885DA /* DuoTabletop */,
 				A5A69BA9256E56FF00D51C09 /* Others */,
 				A5DE1F73256BDE140099425B /* Extensions */,
@@ -13434,6 +13469,7 @@
 				00000000000051A100000002 /* ManicEmuSimulator.app */,
 				5790958B303C7D9100A53656 /* ManicEmuSideload.app */,
 				57E8A110304A4A1100000001 /* JITEnabler.appex */,
+				5A1D6E700000000000000001 /* ManicWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -13462,6 +13498,7 @@
 				579DDA47305ABD8A003AB167 /* WhatsNew-Sideload.strings */,
 				57BA45C12D1B235400BCA5E1 /* Config-Base.xcconfig */,
 				57E8A110304A4A1100000002 /* JITEnablerExtension.xcconfig */,
+				5A1D6E700000000000000002 /* ManicWidgetExtension.xcconfig */,
 				57C7595C2FD451130093A2B3 /* System.core */,
 			);
 			path = Resources;
@@ -13645,6 +13682,27 @@
 			path = FocusKit;
 			sourceTree = "<group>";
 		};
+		5A1D6E700000000000000009 /* QoLWidget */ = {
+			isa = PBXGroup;
+			children = (
+				5A1D6E700000000000000003 /* QoLWidgetShared.swift */,
+				5A1D6E700000000000000004 /* QoLWidgetWriter.swift */,
+				5A1D6E700000000000000008 /* QoLApp.entitlements */,
+				5A1D6E70000000000000000A /* ManicWidget */,
+			);
+			path = QoLWidget;
+			sourceTree = "<group>";
+		};
+		5A1D6E70000000000000000A /* ManicWidget */ = {
+			isa = PBXGroup;
+			children = (
+				5A1D6E700000000000000005 /* ManicWidget.swift */,
+				5A1D6E700000000000000006 /* Info.plist */,
+				5A1D6E700000000000000007 /* ManicWidget.entitlements */,
+			);
+			path = ManicWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXHeadersBuildPhase section */
@@ -13700,6 +13758,7 @@
 			dependencies = (
 				57909382303C7D9100A53656 /* PBXTargetDependency */,
 				57E8A110304A4A1100000009 /* PBXTargetDependency */,
+				5A1D6E700000000000000014 /* PBXTargetDependency */,
 			);
 			name = ManicEmuSideload;
 			productName = ManicEMU;
@@ -13812,6 +13871,23 @@
 			productReference = A5A001EF24555A5F006E0F0E /* ManicEmu.app */;
 			productType = "com.apple.product-type.application";
 		};
+		5A1D6E70000000000000000B /* ManicWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A1D6E70000000000000000C /* Build configuration list for PBXNativeTarget "ManicWidget" */;
+			buildPhases = (
+				5A1D6E700000000000000010 /* Sources */,
+				5A1D6E700000000000000011 /* Frameworks */,
+				5A1D6E700000000000000012 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ManicWidget;
+			productName = ManicWidget;
+			productReference = 5A1D6E700000000000000001 /* ManicWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -13831,6 +13907,9 @@
 					};
 					57E8A110304A4A1100000003 = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					5A1D6E70000000000000000B = {
+						CreatedOnToolsVersion = 27.0;
 					};
 					A5A001EE24555A5F006E0F0E = {
 						CreatedOnToolsVersion = 11.2.1;
@@ -13953,6 +14032,7 @@
 				57B591792FD06468003C4235 /* ManicEmuTV */,
 				57BFBE162DD32F7700AABF98 /* Libretro */,
 				57E8A110304A4A1100000003 /* JITEnabler */,
+				5A1D6E70000000000000000B /* ManicWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -14041,6 +14121,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A1D6E700000000000000012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
@@ -14089,6 +14176,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A1D6E700000000000000030 /* QoLWidgetShared.swift in Sources */,
+				5A1D6E700000000000000031 /* QoLWidgetWriter.swift in Sources */,
 				00000000000051A10000000F /* RuffleView.swift in Sources */,
 				00000000000051A100000010 /* FLASH.swift in Sources */,
 				00000000000051A100000011 /* WSC.swift in Sources */,
@@ -14505,6 +14594,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A1D6E700000000000000032 /* QoLWidgetShared.swift in Sources */,
+				5A1D6E700000000000000033 /* QoLWidgetWriter.swift in Sources */,
 				EBEB3F16C0556BF2D35A4ADC /* R.generated.swift in Sources */,
 				C425CFE2F6744DD2B82FDB01 /* RuffleView.swift in Sources */,
 				4C03A073F6DB40669F022100 /* FLASH.swift in Sources */,
@@ -14959,6 +15050,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A1D6E700000000000000034 /* QoLWidgetShared.swift in Sources */,
+				5A1D6E700000000000000035 /* QoLWidgetWriter.swift in Sources */,
 				220A1FDAB02E4E41999363CA /* RuffleView.swift in Sources */,
 				2315CFACDCA546689D506EEB /* FLASH.swift in Sources */,
 				54CDF4E1512F4F639EE3CDC2 /* WSC.swift in Sources */,
@@ -15395,6 +15488,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A1D6E700000000000000036 /* QoLWidgetShared.swift in Sources */,
+				5A1D6E700000000000000037 /* QoLWidgetWriter.swift in Sources */,
 				E4DFA97292C840F29BC49ED5 /* RuffleView.swift in Sources */,
 				A0D929BA27CC4FE68A49BDAB /* FLASH.swift in Sources */,
 				AD7D0110DD684A0DA5505F08 /* WSC.swift in Sources */,
@@ -15802,6 +15897,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A1D6E700000000000000010 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A1D6E700000000000000016 /* ManicWidget.swift in Sources */,
+				5A1D6E700000000000000015 /* QoLWidgetShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -15850,6 +15954,11 @@
 			isa = PBXTargetDependency;
 			target = 57E8A110304A4A1100000003 /* JITEnabler */;
 			targetProxy = 57E8A110304A4A11000000A2 /* PBXContainerItemProxy */;
+		};
+		5A1D6E700000000000000014 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A1D6E70000000000000000B /* ManicWidget */;
+			targetProxy = 5A1D6E700000000000000013 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -17195,6 +17304,27 @@
 			};
 			name = Release;
 		};
+		5A1D6E70000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1D6E700000000000000002 /* ManicWidgetExtension.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		5A1D6E70000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1D6E700000000000000002 /* ManicWidgetExtension.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		5A1D6E70000000000000000F /* SideloadRelease */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5A1D6E700000000000000002 /* ManicWidgetExtension.xcconfig */;
+			buildSettings = {
+			};
+			name = SideloadRelease;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -17274,6 +17404,16 @@
 				A5A0020424555A5F006E0F0E /* Debug */,
 				A5A0020524555A5F006E0F0E /* Release */,
 				575A3A3F2DCEE98500B28FC2 /* SideloadRelease */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A1D6E70000000000000000C /* Build configuration list for PBXNativeTarget "ManicWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A1D6E70000000000000000D /* Debug */,
+				5A1D6E70000000000000000E /* Release */,
+				5A1D6E70000000000000000F /* SideloadRelease */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

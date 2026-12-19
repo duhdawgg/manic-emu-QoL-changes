@@ -26,6 +26,10 @@ enum QoLChangelog {
             "When the sound runs out for a moment, it's now silence instead of a bit of old sound played again.",
             "The game log (Files > Manic EMU > Logs) now also notes every 5 seconds how long each frame takes, how full the sound buffer is, any gaps in the sound, and how hot the phone is. DS games add a line saying where each frame's time goes (emulation, graphics, hand-over) and whether JIT is on.",
         ]),
+        Entry(build: 206, date: "Dec 18, 2026", changes: [
+            "Widgets: long-press the Home Screen, tap Edit > Add Widget and pick Manic EMU. Continue Playing shows your last game (small or medium; also on the Lock Screen), Recent Games your last 4 or 8. Tap a game to start it. They fill in after you play a game.",
+            "Opening a game link (or a widget) while a game is running now leaves that game alone instead of starting the other one over it.",
+        ]),
         Entry(build: 202, date: "Dec 18, 2026", changes: [
             "ROM hacks get covers: when a game's name matches no box, the app looks inside the ROM. A ROM hack keeps its base game's ID, so it gets that game's box with a gold frame and a black banner with the hack's name (Pokemon Unbound shows FireRed's box with POKEMON / UNBOUND). Renaming the game redraws the banner. A normal game saved under an odd file name is recognised too and gets its plain box. Tap Free Covers in Cover Scraping to fill in games you already have.",
         ]),
