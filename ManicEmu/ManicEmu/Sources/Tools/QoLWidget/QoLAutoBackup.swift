@@ -62,6 +62,7 @@ enum QoLAutoBackup {
             if zipUrl != nil {
                 UserDefaults.standard.set(Date(), forKey: lastKey)
                 pruneOld()
+                NotificationCenter.default.post(name: .QoLBackupsChanged, object: nil)
                 Log.debug("Auto Backup written: \(name)")
             }
             if task != .invalid {

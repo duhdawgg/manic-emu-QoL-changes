@@ -25,12 +25,18 @@ class GamesNavigationView: BaseView {
         return view
     }()
     
+    /// QoL build: Import (it was the middle tab)
+    var importButton: ASButtonView = {
+        let view = ASButtonView(.iconOnlyWithSmallSize(icon: .symbol(.plus, weight: .bold)).enableGlass(true))
+        return view
+    }()
+    
     var scrollToTopView = UIView()
     
     override init(frame: CGRect) {
         super.init(frame: frame)
         
-        addSubviews([scrollToTopView, controllerButton, appTitle, historyButton])
+        addSubviews([scrollToTopView, controllerButton, appTitle, importButton, historyButton])
         scrollToTopView.snp.makeConstraints { make in
             make.leading.trailing.top.equalToSuperview()
             make.height.equalToSuperview().dividedBy(2)
@@ -47,6 +53,11 @@ class GamesNavigationView: BaseView {
         
         historyButton.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-R.Size.ContentSpaceMedium)
+            make.centerY.equalToSuperview()
+        }
+        
+        importButton.snp.makeConstraints { make in
+            make.trailing.equalTo(historyButton.snp.leading).offset(-R.Size.ContentSpaceSmall)
             make.centerY.equalToSuperview()
         }
     }

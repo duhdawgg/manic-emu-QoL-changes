@@ -160,13 +160,13 @@ class HomeTabBar: BaseView {
                                    title: R.string.localizable.tabbarTitleGames())
     private let importBar = BarView(frame: .zero,
                                     isSelected: false,
-                                    normalSymbol: .symbolImage(R.image.import_iconSymbols(),
-                                                               weight: .bold,
-                                                               colors: [R.Color.LabelPrimary]),
-                                    selectedSymbol: .symbolImage(R.image.importFill_iconSymbols(),
-                                                                 weight: .bold,
-                                                                 colors: [R.Color.LabelPrimary.forceStyle(.dark)]),
-                                    title: R.string.localizable.tabbarTitleImport())
+                                    normalSymbol: .symbol(.trayFull,
+                                                          weight: .bold,
+                                                          colors: [R.Color.LabelPrimary]),
+                                    selectedSymbol: .symbol(.trayFullFill,
+                                                            weight: .bold,
+                                                            colors: [R.Color.LabelPrimary.forceStyle(.dark)]),
+                                    title: "Saves") //QoL build: the middle tab is Saves (QoLSavesViewController)
     private let settingsBar = BarView(frame: .zero,
                                       isSelected: false,
                                       normalSymbol: .symbolImage(R.image.settings_iconSymbols(),

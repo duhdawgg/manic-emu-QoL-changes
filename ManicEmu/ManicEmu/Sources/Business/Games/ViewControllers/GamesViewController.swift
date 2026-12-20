@@ -25,6 +25,10 @@ class GamesViewController: BaseViewController {
             self.showSideMenu(leftSide: false)
         }
         
+        view.importButton.didTapButton = { [weak self] in
+            QoLImport.show(in: self?.hostingWindowScene)
+        }
+        
         view.scrollToTopView.addTapGesture { [weak self] gesture in
             guard let self else { return }
             if UIDevice.isPhone && self.view.preferredLayoutStyle == .landscape {

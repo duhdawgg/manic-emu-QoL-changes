@@ -78,6 +78,22 @@ enum QoLRestoreBackup {
         }, in: scene)
     }
 
+    /// A zip already on the phone (the Saves tab's backups): works on a copy, since `open` removes its input.
+    static func restore(zipAt url: URL) {
+        guard !PlayViewController.isGaming else {
+            UIView.makeToast(message: "Close the game first, then restore.")
+            return
+        }
+        let copy = URL(fileURLWithPath: R.Path.Temp).appendingPathComponent("restore-\(UUID().uuidString).zip")
+        do {
+            try FileManager.default.copyItem(at: url, to: copy)
+        } catch {
+            UIView.makeToast(message: "Couldn't read that backup.")
+            return
+        }
+        open(zip: copy)
+    }
+
     private static func open(zip url: URL) {
         UIView.makeLoading()
         DispatchQueue.global(qos: .userInitiated).async {
@@ -258,6 +274,7 @@ enum QoLRestoreBackup {
         if savesFailed > 0 { parts.append("\(plural(savesFailed, "save")) couldn't be restored") }
         let message = parts.isEmpty ? "Nothing to restore." : parts.joined(separator: ", ") + "."
         UIView.makeAlert(title: "Restore Backup", detail: message, cancelTitle: "OK")
+        NotificationCenter.default.post(name: .QoLBackupsChanged, object: nil)
     }
 
     private enum SaveResult { case restored, same, failed }

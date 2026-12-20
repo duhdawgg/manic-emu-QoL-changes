@@ -208,11 +208,13 @@ class ASSheetView: BaseView {
             sheetView.config.cardCornerRadius = 0
             sheetView.config.stackDepthEffect = sheetData.enableStackDepthEffect
             sheetView.config.backgroundViewMask { mask in
+                //QoL build: dark mode dims more (0.5 black barely showed over the dark library), and a
+                //sheet over another sheet dims it too (it was clear, so the two blended together)
                 if UIDevice.isDarkMode {
                     if SheetProvider.findAll().count == 0 {
-                        mask.backgroundColor = .black.withAlphaComponent(0.5)
+                        mask.backgroundColor = .black.withAlphaComponent(0.65)
                     } else {
-                        mask.backgroundColor = .clear
+                        mask.backgroundColor = .black.withAlphaComponent(0.35)
                     }
                 } else {
                     mask.backgroundColor = .black.withAlphaComponent(0.5)

@@ -19,6 +19,14 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
+        Entry(build: nil, date: "Dec 20, 2026", changes: [
+            "New Saves tab (the middle one): Back Up Now, Restore Backup, the Auto Backup switch, your backups (tap one to restore, share or delete it) and every game's save states (pick one to play from it).",
+            "Import moved to the + button at the top of Games. It's the same screen as before.",
+            "Dark mode is easier to read: grey text and the faint hints, placeholders and arrows are brighter.",
+            "Pop-ups and menus dim what's behind them more, so they stand out from the library.",
+            "The game menu while playing has taller rows and bigger icons, easier to hit with a thumb. Your skins and controls aren't changed.",
+            "OLED Black (Settings > Look & Sound): true black backgrounds in dark mode. Reopen the app after switching it.",
+        ]),
         Entry(build: 243, date: "Dec 19, 2026", changes: [
             "Smaller app: about 50 MB less on the phone (debugging names taken out of the app and cores) and English only.",
             "Auto Backup (Settings > Library, on): when you close a game, your saves and each game's newest save states are backed up to Files > Manic EMU > Backups, at most every 30 minutes, the last 5 kept. Restore Backup reads them.",

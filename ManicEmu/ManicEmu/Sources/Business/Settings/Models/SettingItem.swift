@@ -45,7 +45,8 @@ struct SettingItem {
              dynamicIsland,
              autoCoolDown,
              restoreBackup,
-             autoBackup
+             autoBackup,
+             oledBlack
     }
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
@@ -130,6 +131,8 @@ struct SettingItem {
             return .switch(.init(state: QoLCoolDown.isEnabled ? .on : .off))
         case .autoBackup:
             return .switch(.init(state: QoLAutoBackup.isEnabled ? .on : .off))
+        case .oledBlack:
+            return .switch(.init(state: QoLAppearance.oledBlack ? .on : .off))
         case .resumeGames:
             return .switch(.init(state: PlayViewController.resumeGamesEnabled ? .on : .off))
         default:
@@ -152,6 +155,7 @@ struct SettingItem {
                 .dynamicIsland,
                 .autoCoolDown,
                 .autoBackup,
+                .oledBlack,
                 .resumeGames,
                 .hdr,
                 .appearance:
@@ -176,7 +180,7 @@ struct SettingItem {
     
     var iconColors: [UIColor] {
         switch type {
-        case .appearance, .respectSilentMode, .globalCoreSwitch, .privacyPolicy:
+        case .appearance, .respectSilentMode, .globalCoreSwitch, .privacyPolicy, .oledBlack:
             [R.Color.Purple]
         case .theme, .onlinePlay, .whatsNew:
             [R.Color.Orange]
@@ -273,6 +277,8 @@ struct SettingItem {
             ASIcon.symbol(.arrowUturnBackwardCircleFill, colors: iconColors)
         case .autoBackup:
             ASIcon.symbol(.clockArrowCirclepath, colors: iconColors)
+        case .oledBlack:
+            ASIcon.symbol(.moonFill, colors: iconColors)
         }
     }
     
@@ -350,6 +356,8 @@ struct SettingItem {
             "Restore Backup"
         case .autoBackup:
             "Auto Backup"
+        case .oledBlack:
+            "OLED Black"
         }
     }
     
@@ -400,6 +408,8 @@ struct SettingItem {
             return "Puts every game's save file and save states into one zip, to keep in Files or elsewhere."
         } else if type == .restoreBackup {
             return "Puts saves and save states from a Back Up Saves zip back into your games. Saves it replaces are kept in Files > Manic EMU > Before Restore."
+        } else if type == .oledBlack {
+            return "True black backgrounds in dark mode: crisper on this screen and a little easier on the battery. Takes effect the next time you open the app."
         } else if type == .autoBackup {
             return "When you close a game, every save and each game's newest save states are backed up to Files > Manic EMU > Backups (at most every 30 minutes, the last 5 kept). Restore Backup reads them."
         } else if type == .dynamicIsland {

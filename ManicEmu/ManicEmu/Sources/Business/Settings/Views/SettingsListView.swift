@@ -78,6 +78,7 @@ class SettingsListView: BaseView {
                 datas[section]?.append(.init(type: .globalCoreSwitch))
             case .lookAndSound:
                 datas[section] = [.init(type: .appearance),
+                                  .init(type: .oledBlack),
                                   .init(type: .theme),
                                   .init(type: .skin),
                                   .init(type: .shaders)]
@@ -467,6 +468,12 @@ class SettingsListView: BaseView {
                         case .autoBackup:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.autoBackup.rawValue, value: value)
+                            
+                        case .oledBlack:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            let on = value ?? QoLAppearance.oledBlack
+                            QoLAppearance.oledBlack = on
+                            UIView.makeToast(message: "OLED Black \(on ? "on" : "off"): close and reopen the app to see it.")
                             
                         case .highRefreshRate:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)

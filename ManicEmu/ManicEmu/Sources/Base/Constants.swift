@@ -359,14 +359,17 @@ extension _R {
         static let LabelPrimary = UIColor(.dm,
                                           light: UIColor(hexString: "#323443")!,
                                           dark: UIColor(hexString: "#ffffff")!)
-        /// dark: #8F8F92 light: #90929F
+        /// dark: #A6A6AD light: #90929F
+        /// QoL build: dark was #8F8F92 (4.6:1 on #27272E cells); now 6.1:1 or better on every dark background.
         static let LabelSecondary = UIColor(.dm,
                                             light: UIColor(hexString: "#90929F")!,
-                                            dark: UIColor(hexString: "#8F8F92")!)
-        /// dark: #403E46 light: #C7C6CC
+                                            dark: UIColor(hexString: "#A6A6AD")!)
+        /// dark: #7C7A85 light: #C7C6CC
+        /// QoL build: dark was #403E46 (1.4-1.8:1, nearly invisible: placeholders, hints, chevrons, disabled
+        /// buttons); now 3.5-4.4:1, still clearly dimmer than LabelSecondary.
         static let LabelTertiary = UIColor(.dm,
                                            light: UIColor(hexString: "#C7C6CC")!,
-                                           dark: UIColor(hexString: "#403E46")!)
+                                           dark: UIColor(hexString: "#7C7A85")!)
         
         //MARK: - Border Color
         /// dark: #FFFFFF 5% light: #000000 5%
@@ -375,20 +378,20 @@ extension _R {
                                     dark: .white.withAlphaComponent(0.05))
         
         //MARK: - Side Menu Color
-        /// dark: #121212 light: #C7C6CC
+        /// dark: #121212 (#000000 with OLED Black) light: #C7C6CC
         static let SideList = UIColor(.dm,
                                       light: UIColor(hexString: "#C7C6CC")!,
-                                      dark: UIColor(hexString: "#121212")!)
+                                      dark: UIColor(hexString: QoLAppearance.oledBlackAtLaunch ? "#000000" : "#121212")!)
         
         static let Switch = UIColor(.dm,
                                     light: UIColor(hexString: "#E0E0E0")!,
                                     dark: UIColor(hexString: "#35353D")!)
         
         //MARK: - Background
-        /// dark: #121212 light: #F2F2F6
+        /// dark: #121212 (#000000 with OLED Black) light: #F2F2F6
         static let BackgroundPrimary = UIColor(.dm,
                                                light: UIColor(hexString: "#F2F2F6")!,
-                                               dark: UIColor(hexString: "#121212")!)
+                                               dark: UIColor(hexString: QoLAppearance.oledBlackAtLaunch ? "#000000" : "#121212")!)
         /// dark: #1B1B20 light: #FFFFFF
         static let BackgroundSecondary = UIColor(.dm,
                                                  light: UIColor(hexString: "#FFFFFF")!,
