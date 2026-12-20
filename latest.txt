@@ -1,5 +1,5 @@
-commit: 848b5b3a55bc93254f97569f8213ef3d79557d6e
-branch: claude/slim-shortcuts
-run: 243
+commit: fba059dcb13f8305977023e5dca6e0e6ec1ab485
+branch: claude/ui-pass
+run: 246
 result: success
-published: success
+published: skipped
