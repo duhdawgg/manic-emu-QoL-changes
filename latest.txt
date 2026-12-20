@@ -1,5 +1,5 @@
-commit: ce6f9c6947692f67c764a5608427926272ccf44d
-branch: claude/quicksave-stats
-run: 257
+commit: ec93736b06675e4c7bd6fe8989fca8f4f2761353
+branch: claude/widget-resume
+run: 260
 result: success
-published: success
+published: skipped
