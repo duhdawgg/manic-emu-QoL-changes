@@ -20,6 +20,9 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 20, 2026", changes: [
+            "Settings is shorter: everything is in 7 groups (Gameplay, Display & Performance, Appearance, Controls & Sound, Saves & Library, System, App), each one row that opens when you tap it. Opening one closes the others. Nothing was removed.",
+        ]),
+        Entry(build: 253, date: "Dec 20, 2026", changes: [
             "Quick Save button: a small Save button at the top middle of the game screen. Tap it to save a state, hold it to load your newest one, without opening the menu. Your skins aren't changed. Turn it off in Settings > Play > Quick Save Button.",
             "Play stats: a game's info page now shows how long you played it this week and in the last 30 days, under the total. Counting starts with this build.",
         ]),

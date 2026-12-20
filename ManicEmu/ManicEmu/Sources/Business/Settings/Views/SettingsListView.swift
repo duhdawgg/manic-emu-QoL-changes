@@ -11,21 +11,37 @@ import UIKit
 import RealmSwift
 
 class SettingsListView: BaseView {
-    // QoL build: settings grouped by what they're for.
+    // QoL build: settings grouped by what they're for, each group folded into one row that
+    // opens when tapped (one group open at a time), so the page is short to scroll.
     enum SectionIndex: Int, CaseIterable {
-        case top, play, lookAndSound, controllers, system, library, app, bottom
+        case top, gameplay, display, appearance, controls, saves, system, app, bottom
         var title: String {
             switch self {
             case .top, .bottom: ""
-            case .play: "Play"
-            case .lookAndSound: "Look & Sound"
-            case .controllers: "Controllers"
+            case .gameplay: "Gameplay"
+            case .display: "Display & Performance"
+            case .appearance: "Appearance"
+            case .controls: "Controls & Sound"
+            case .saves: "Saves & Library"
             case .system: "System"
-            case .library: "Library"
             case .app: "App"
             }
         }
+        var icon: ASIcon {
+            switch self {
+            case .top, .bottom, .gameplay: .symbol(.gamecontrollerFill, colors: [R.Color.Green])
+            case .display: .symbol(.tvFill, colors: [R.Color.Cyan])
+            case .appearance: .symbol(.paintbrushFill, colors: [R.Color.Purple])
+            case .controls: .symbol(.speakerWave2Fill, colors: [R.Color.Pink])
+            case .saves: .symbol(.trayFullFill, colors: [R.Color.Yellow])
+            case .system: .symbol(.gearshapeFill, colors: [R.Color.Indigo])
+            case .app: .symbol(.infoCircleFill, colors: [R.Color.Orange])
+            }
+        }
     }
+    
+    ///The group whose settings are shown; nil = all folded (how the page opens).
+    private var expandedSection: SectionIndex? = nil
     
     private var listPageView: ASListPageView? = nil
     private let topView = SettingsTopView()
@@ -60,46 +76,40 @@ class SettingsListView: BaseView {
             switch section {
             case .top, .bottom:
                 datas[section] = []
-            case .play:
+            case .gameplay:
                 datas[section] = [.init(type: .quickGame),
                                   .init(type: .resumeGames),
                                   .init(type: .autoSaveState),
-                                  .init(type: .quickSaveButton),
-                                  .init(type: .fpsCounter)]
+                                  .init(type: .quickSaveButton)]
+            case .display:
+                datas[section] = [.init(type: .fpsCounter)]
                 //120 Hz: only on screens that can (ProMotion)
                 if UIScreen.main.maximumFramesPerSecond > 60 {
                     datas[section]?.append(.init(type: .highRefreshRate))
                     datas[section]?.append(.init(type: .sharperMotion))
                 }
-                datas[section]?.append(.init(type: .autoCoolDown))
-                //Dynamic Island: iOS 16.2+ (Live Activities)
-                if QoLLiveActivity.isSupported {
-                    datas[section]?.append(.init(type: .dynamicIsland))
-                }
-                datas[section]?.append(.init(type: .globalCoreSwitch))
-            case .lookAndSound:
-                datas[section] = [.init(type: .appearance),
-                                  .init(type: .oledBlack),
-                                  .init(type: .theme),
-                                  .init(type: .skin),
-                                  .init(type: .shaders)]
+                datas[section]?.append(.init(type: .shaders))
                 //HDR: only on screens that can show it
                 if SettingItem.screenSupportsHDR {
                     datas[section]?.append(.init(type: .hdr))
                     datas[section]?.append(.init(type: .hdrBrightness))
                 }
-                datas[section]?.append(contentsOf: [.init(type: .skinSound),
+                datas[section]?.append(.init(type: .autoCoolDown))
+            case .appearance:
+                datas[section] = [.init(type: .appearance),
+                                  .init(type: .oledBlack),
+                                  .init(type: .theme)]
+                //Dynamic Island: iOS 16.2+ (Live Activities)
+                if QoLLiveActivity.isSupported {
+                    datas[section]?.append(.init(type: .dynamicIsland))
+                }
+            case .controls:
+                datas[section] = [.init(type: .skin),
+                                  .init(type: .fullScreenWhenConnectController),
                                   .init(type: .rumble),
-                                  .init(type: .respectSilentMode)])
-            case .controllers:
-                datas[section] = [.init(type: .fullScreenWhenConnectController)]
-            case .system:
-                datas[section] = [.init(type: .bios),
-                                  .init(type: .jit),
-                                  .init(type: .onlinePlay),
-                                  .init(type: .airPlay),
-                                  .init(type: .retro)]
-            case .library:
+                                  .init(type: .skinSound),
+                                  .init(type: .respectSilentMode)]
+            case .saves:
 #if SIDE_LOAD
                 datas[section] = [.init(type: .backupSaves),
                                   .init(type: .autoBackup),
@@ -111,6 +121,13 @@ class SettingsListView: BaseView {
                                   .init(type: .coverScraping),
                                   .init(type: .clearCache)]
 #endif
+            case .system:
+                datas[section] = [.init(type: .bios),
+                                  .init(type: .jit),
+                                  .init(type: .globalCoreSwitch),
+                                  .init(type: .onlinePlay),
+                                  .init(type: .airPlay),
+                                  .init(type: .retro)]
             case .app:
                 // QoL build: About / Terms of Use / Privacy Policy (upstream Manic's web pages) removed;
                 // What's New lists this fork's own changes.
@@ -198,13 +215,13 @@ class SettingsListView: BaseView {
                                                    decoration: .init(enable: false),
                                                    itemLayout: .fixedHeight(((UIDevice.isPhone && !UIDevice.isPhoneDuoInnerFullScreen) && preferredLayoutStyle == .landscape) ? 165 : 301)))
                 
-            case .play, .lookAndSound, .controllers, .system, .library, .app:
-                var header: ASListPage.Supplementary? = nil
-                if !sectionIndex.title.isEmpty {
-                    header = .defaultHeader(title: sectionIndex.title)
+            case .gameplay, .display, .appearance, .controls, .saves, .system, .app:
+                //row 0 is the group's own row; its settings follow while it's open
+                var cells = [groupCell(sectionIndex, items: settingItems)]
+                if expandedSection == sectionIndex {
+                    cells.append(contentsOf: settingItems.map({ $0.cellData }))
                 }
-                let section = ASListPage.Section(cells: settingItems.map({ $0.cellData }), header: header)
-                sections.append(section)
+                sections.append(ASListPage.Section(cells: cells))
                 
             case .bottom:
                 // QoL build: only the app name/version block (donate and rate-us removed).
@@ -224,6 +241,27 @@ class SettingsListView: BaseView {
                           backgroundColor: .clear,
                           listInsets: .insets(bottom: listBottomInset),
                           pageInsets: .insets(top: pageTopInset))
+    }
+    
+    ///A group's row: its name, and while folded what's inside (one line).
+    private func groupCell(_ section: SectionIndex, items: [SettingItem]) -> ASListPage.Cell {
+        let open = expandedSection == section
+        var styles = [ASListPage.Cell.Style]()
+        styles.append(.icon(section.icon, iconSize: .fixSize(CGSize(R.Size.ButtonExtraExtraSmall))))
+        styles.append(.title(.largeText(section.title)))
+        if !open {
+            styles.append(.detail(.extraSmallText(items.map({ $0.title }).joined(separator: ", "),
+                                                  color: R.Color.LabelSecondary,
+                                                  numberOfLines: 1)))
+        }
+        styles.append(.chevron(ASChevron(icon: .symbol(open ? .chevronUp : .chevronDown, colors: [R.Color.LabelTertiary]))))
+        return .normal(styles, enablePressEffect: true)
+    }
+    
+    private func toggleGroup(_ section: SectionIndex) {
+        expandedSection = (expandedSection == section) ? nil : section
+        UISelectionFeedbackGenerator().selectionChanged()
+        reloadData()
     }
     
     private func showMemberShip(featuresType: FeaturesType = .advance) {
@@ -262,8 +300,9 @@ class SettingsListView: BaseView {
             }
         }
         
-        if let section, let row {
-            listPageView?.updateCellData(item.cellData, indexPath: IndexPath(row: row, section: section.rawValue))
+        //only an open group shows its settings, one row below the group's own row
+        if let section, let row, section == expandedSection {
+            listPageView?.updateCellData(item.cellData, indexPath: IndexPath(row: row + 1, section: section.rawValue))
         }
     }
     
@@ -275,8 +314,13 @@ class SettingsListView: BaseView {
                 case .top:
                     break
                     
-                case .play, .lookAndSound, .controllers, .system, .library, .app:
-                    if let item = items[sectionIndex]?[indexPath.row] {
+                case .gameplay, .display, .appearance, .controls, .saves, .system, .app:
+                    if indexPath.row == 0 {
+                        toggleGroup(sectionIndex)
+                        return
+                    }
+                    if let groupItems = items[sectionIndex], indexPath.row - 1 < groupItems.count {
+                        let item = groupItems[indexPath.row - 1]
                         guard let _ = hostingWindow else { return }
                         switch item.type {
                         case .retro:
