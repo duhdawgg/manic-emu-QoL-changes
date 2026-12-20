@@ -1,5 +1,5 @@
-commit: 0900b381ef990c6364e0334a5956e98d73608b46
-branch: claude/widget-resume
-run: 262
+commit: af53dfdfb5cfd7acb44c3310ea3cb9975834c67f
+branch: claude/keep-open
+run: 266
 result: success
 published: success
