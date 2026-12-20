@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 20, 2026", changes: [
+        Entry(build: 248, date: "Dec 20, 2026", changes: [
             "New Saves tab (the middle one): Back Up Now, Restore Backup, the Auto Backup switch, your backups (tap one to restore, share or delete it) and every game's save states (pick one to play from it).",
             "Import moved to the + button at the top of Games. It's the same screen as before.",
             "Dark mode is easier to read: grey text and the faint hints, placeholders and arrows are brighter.",
