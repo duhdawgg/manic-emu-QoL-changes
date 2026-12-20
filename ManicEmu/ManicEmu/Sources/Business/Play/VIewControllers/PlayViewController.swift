@@ -122,6 +122,7 @@ class PlayViewController: GameViewController {
     private var lastSaveDate: Date? = nil
     /// Resume Games: the game's spot is being saved before it closes.
     private var isSavingResumeState = false
+    private var lastBackgroundResumeSave: Date? = nil
     private var lastLoadDate: Date? = nil
     
     private var isFullScreen = false
@@ -153,7 +154,15 @@ class PlayViewController: GameViewController {
     //皮肤中的Switch绑定数据
     private var skinSwitchBindDatas = [String: Bool]()
     
+    /// QoL build: set by a game link (widget tap, "Copy game link", Siri / Shortcuts) right before it starts
+    /// its game, so the game goes straight on from where it was left (Resume Games) without asking: after
+    /// iOS closed the app in the background, a widget tap still stopped at "Continue?" (owner, Dec 20).
+    /// Read once, at the next startGame.
+    static var continueWithoutAskingOnce = false
+    
     static func startGame(game: Game, saveState: GameSaveState? = nil, in scene: UIWindowScene?) {
+        let continueWithoutAsking = continueWithoutAskingOnce
+        continueWithoutAskingOnce = false
         var tabletopPaused = false
         var holdTabletopPause = false
         if #available(iOS 27.1, *) {
@@ -250,7 +259,10 @@ class PlayViewController: GameViewController {
                 }
                 func launchGameByDismissOtherVC() {
                     //Resume Games: offer the spot saved when the game last closed
-                    if saveState == nil, let resumeState = resumeState(for: game) {
+                    if saveState == nil, continueWithoutAsking, let resumeState = resumeState(for: game) {
+                        //game link: straight on, no question
+                        launchGame(saveState: resumeState)
+                    } else if saveState == nil, let resumeState = resumeState(for: game) {
                         let formatter = DateFormatter()
                         formatter.dateStyle = .medium
                         formatter.timeStyle = .short
@@ -508,6 +520,9 @@ class PlayViewController: GameViewController {
         notificationTokens.append(center.addObserver(forName: UIScene.willDeactivateNotification, object: nil, queue: .main) { [weak self] notification in
             //进入后台
             guard let self = self else { return }
+            //QoL: iOS may close the app later while it's in the background, so keep the spot now,
+            //while the game is still on screen (its picture is read from the GPU, not allowed in the background)
+            self.saveResumeStateOnLeaving()
             self.pauseEmulationIfNeed()
         })
         notificationTokens.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] notification in
@@ -3751,6 +3766,29 @@ extension PlayViewController {
         }
         saveState(type: .autoSaveState, completion: { DispatchQueue.main.async { done() } })
         DispatchQueue.main.asyncAfter(delay: 4) { done() }
+    }
+    
+    /// Resume Games when the app is left with a game open (scene willDeactivate: app switcher, home,
+    /// Control Center): iOS can close a suspended app at any time, and then only the state saved at the
+    /// last quit was there to continue from (owner, Dec 20: a widget tap after a while in the background
+    /// went back two days). At most every 30 s; a background task lets the file write finish.
+    private func saveResumeStateOnLeaving() {
+        guard !isSavingResumeState, Self.resumeGamesEnabled, manicGame.isLibretroType, manicGame.supportSaveState,
+              !manicGame.safeMode, !isHardcoreMode else { return }
+        if let last = lastBackgroundResumeSave, Date().timeIntervalSince(last) < 30 { return }
+        lastBackgroundResumeSave = Date()
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask(withName: "QoLResumeState") {
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+        saveResumeStateIfNeeded {
+            //the Realm write is done on the main thread before this runs
+            if task != .invalid {
+                UIApplication.shared.endBackgroundTask(task)
+                task = .invalid
+            }
+        }
     }
     
     private func quit() {

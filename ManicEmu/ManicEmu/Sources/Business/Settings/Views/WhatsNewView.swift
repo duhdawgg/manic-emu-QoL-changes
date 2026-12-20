@@ -20,6 +20,10 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 20, 2026", changes: [
+            "Your spot is saved the moment you leave a game (home, app switcher), so when iOS closes Manic in the background you don't go back to an old spot.",
+            "A widget tap, game link or Siri goes straight back into the game from where you left off, without the Continue? question. Tapping a game in the library still asks.",
+        ]),
+        Entry(build: 257, date: "Dec 20, 2026", changes: [
             "Settings is shorter: everything is in 7 groups (Gameplay, Display & Performance, Appearance, Controls & Sound, Saves & Library, System, App), each one row that opens when you tap it. Opening one closes the others. Nothing was removed.",
             "Older notes below name the old places: Play is now Gameplay or Display & Performance, Look & Sound is Appearance or Controls & Sound, Library is Saves & Library.",
         ]),

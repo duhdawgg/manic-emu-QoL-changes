@@ -228,7 +228,11 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         launchGameID = nil
         if let game = Database.realm.object(ofType: Game.self, forPrimaryKey: gameID), !game.isDeleted {
+            //a game link goes on from where the game was left, without the Continue? question
+            PlayViewController.continueWithoutAskingOnce = true
             game.handleTapAction(forceQuick: true, in: window?.windowScene)
+            //if the tap didn't reach startGame, a later library tap must still ask
+            PlayViewController.continueWithoutAskingOnce = false
         } else {
             UIView.makeToast(message: "That game isn't in your library any more.")
         }
