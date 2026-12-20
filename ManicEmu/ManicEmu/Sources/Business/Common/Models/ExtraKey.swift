@@ -130,4 +130,6 @@ enum ExtraKey: String {
     case autoBackup
     /// Settings > Play > Quick Save Button: a Save pill at the top of the game screen; tap saves, long press loads (on by default).
     case quickSaveButton
+    /// Settings > Gameplay > Keep Game Open: keep the app running for up to an hour while a game is open in the background (on by default).
+    case keepGameOpen
 }

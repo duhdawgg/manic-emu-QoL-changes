@@ -525,6 +525,13 @@ class PlayViewController: GameViewController {
             self.saveResumeStateOnLeaving()
             self.pauseEmulationIfNeed()
         })
+        notificationTokens.append(center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            //QoL: Settings > Gameplay > Keep Game Open (QoLKeepAlive)
+            QoLKeepAlive.appEnteredBackground()
+        })
+        notificationTokens.append(center.addObserver(forName: UIScene.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+            QoLKeepAlive.appWillEnterForeground()
+        })
         notificationTokens.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] notification in
             //从后台回到前台
             self?.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
@@ -923,6 +930,7 @@ class PlayViewController: GameViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         repeatTimer.suspend()
+        QoLKeepAlive.gameClosed()
         //清理AirPlay画面
         if let airPlayViewController = ExternalSceneDelegate.airPlayViewController, let airPlayGameView = airPlayViewController.libretroView {
             if manicGame.isLibretroType || manicGame.isJGenesisCore || manicGame.isJ2MECore || manicGame.isRuffleCore {

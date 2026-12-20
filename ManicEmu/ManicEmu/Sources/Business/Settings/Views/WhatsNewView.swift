@@ -20,6 +20,10 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 20, 2026", changes: [
+            "Keep Game Open (Settings > Gameplay, on): while you use other apps, the game stays open and paused for up to an hour, so going back or tapping the widget is instant. Your music keeps playing.",
+            "While you're away, Manic lets go of memory it doesn't need (picture caches), so iOS is less likely to close it when another app needs room.",
+        ]),
+        Entry(build: 262, date: "Dec 20, 2026", changes: [
             "Your spot is saved the moment you leave a game (home, app switcher), so when iOS closes Manic in the background you don't go back to an old spot.",
             "A widget tap, game link or Siri goes straight back into the game from where you left off, without the Continue? question. Tapping a game in the library still asks.",
         ]),

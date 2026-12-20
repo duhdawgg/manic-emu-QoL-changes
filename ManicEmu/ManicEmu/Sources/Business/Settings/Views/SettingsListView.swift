@@ -80,7 +80,8 @@ class SettingsListView: BaseView {
                 datas[section] = [.init(type: .quickGame),
                                   .init(type: .resumeGames),
                                   .init(type: .autoSaveState),
-                                  .init(type: .quickSaveButton)]
+                                  .init(type: .quickSaveButton),
+                                  .init(type: .keepGameOpen)]
             case .display:
                 datas[section] = [.init(type: .fpsCounter)]
                 //120 Hz: only on screens that can (ProMotion)
@@ -499,6 +500,10 @@ class SettingsListView: BaseView {
                         case .resumeGames:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.resumeGames.rawValue, value: value)
+                            
+                        case .keepGameOpen:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.keepGameOpen.rawValue, value: value)
                             
                         case .quickSaveButton:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)

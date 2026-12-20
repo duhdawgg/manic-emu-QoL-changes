@@ -47,7 +47,8 @@ struct SettingItem {
              restoreBackup,
              autoBackup,
              oledBlack,
-             quickSaveButton
+             quickSaveButton,
+             keepGameOpen
     }
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
@@ -136,6 +137,8 @@ struct SettingItem {
             return .switch(.init(state: QoLAppearance.oledBlack ? .on : .off))
         case .quickSaveButton:
             return .switch(.init(state: PlayViewController.quickSaveButtonEnabled ? .on : .off))
+        case .keepGameOpen:
+            return .switch(.init(state: QoLKeepAlive.isEnabled ? .on : .off))
         case .resumeGames:
             return .switch(.init(state: PlayViewController.resumeGamesEnabled ? .on : .off))
         default:
@@ -160,6 +163,7 @@ struct SettingItem {
                 .autoBackup,
                 .oledBlack,
                 .quickSaveButton,
+                .keepGameOpen,
                 .resumeGames,
                 .hdr,
                 .appearance:
@@ -188,7 +192,7 @@ struct SettingItem {
             [R.Color.Purple]
         case .theme, .onlinePlay, .whatsNew:
             [R.Color.Orange]
-        case .autoSaveState, .rumble, .resetTips, .resumeGames, .quickSaveButton:
+        case .autoSaveState, .rumble, .resetTips, .resumeGames, .quickSaveButton, .keepGameOpen:
             [R.Color.Green]
         case .skin, .skinSound, .about:
             [R.Color.Pink]
@@ -285,6 +289,8 @@ struct SettingItem {
             ASIcon.symbol(.moonFill, colors: iconColors)
         case .quickSaveButton:
             ASIcon.symbol(.bookmarkFill, colors: iconColors)
+        case .keepGameOpen:
+            ASIcon.symbol(.pauseCircleFill, colors: iconColors)
         }
     }
     
@@ -366,6 +372,8 @@ struct SettingItem {
             "OLED Black"
         case .quickSaveButton:
             "Quick Save Button"
+        case .keepGameOpen:
+            "Keep Game Open"
         }
     }
     
@@ -424,6 +432,8 @@ struct SettingItem {
             return "While you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back."
         } else if type == .autoCoolDown {
             return "When the phone gets hot, DS and 3DS games drop to 1x and 120 Hz turns off until it cools down, then your settings come back. Nothing is saved."
+        } else if type == .keepGameOpen {
+            return "While you use other apps, the game stays open and paused for up to an hour, so going back (or tapping the widget) is instant. Your music keeps playing. Uses a little battery. If iOS still closes Manic, your spot is saved."
         } else if type == .quickSaveButton {
             return "A small Save button at the top of the game screen. Tap it to save a state, hold it to load your newest one. Your skin isn't changed."
         } else if type == .resumeGames {

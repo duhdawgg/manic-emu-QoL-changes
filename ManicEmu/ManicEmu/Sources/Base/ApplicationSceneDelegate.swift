@@ -199,6 +199,10 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidEnterBackground(_ scene: UIScene) {
         //QoL build: widgets' data, before the app is suspended
         QoLWidgetWriter.refresh(after: 0)
+        //QoL build: no game open, so nothing should keep the app running (QoLKeepAlive)
+        if !PlayViewController.isGaming {
+            QoLKeepAlive.appEnteredBackgroundWithoutGame()
+        }
     }
     
     /// QoL build: a game link (widget tap, "Copy game link", Shortcuts) starts its game only once
