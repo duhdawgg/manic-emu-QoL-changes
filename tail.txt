@@ -12,15 +12,15 @@ ProcessInfoPlistFile /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-chan
 
 CopySwiftLibs /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app (in target 'ManicEmuSideload' from project 'ManicEmu')
     cd /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu
-    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ManicEmuSideload --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Frameworks --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/PlugIns --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/SystemExtensions --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Extensions --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/Cores/Citra.framework --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/Libretro.framework --scan-folder /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/System/Library/Frameworks/CoreBluetooth.framework --scan-folder /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/System/Library/Frameworks/StoreKit.framework --platform iphoneos --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.gAZhPb/Metal.xctoolchain --toolchain /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ManicEmuSideload --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Frameworks --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/PlugIns --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/SystemExtensions --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Extensions --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/Cores/Citra.framework --scan-folder /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/Libretro.framework --scan-folder /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/System/Library/Frameworks/CoreBluetooth.framework --scan-folder /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk/System/Library/Frameworks/StoreKit.framework --platform iphoneos --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.yD34QZ/Metal.xctoolchain --toolchain /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
 Ignoring --strip-bitcode because --sign was not passed
 
 ExtractAppIntentsMetadata (in target 'ManicEmuSideload' from project 'ManicEmu')
     cd /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu
-    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.gAZhPb/Metal.xctoolchain --module-name ManicEmu --sdk-root /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk --xcode-version 27A9275 --platform-family iOS --deployment-target 15.0 --bundle-identifier com.aoshuang.manicemu --output /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app --target-triple arm64-apple-ios15.0 --binary-file /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ManicEmuSideload --dependency-file /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/Objects-normal/arm64/ManicEmuSideload_dependency_info.dat --stringsdata-file /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/Objects-normal/arm64/ManicEmuSideload.SwiftFileList --metadata-file-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/ManicEmuSideload.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/ManicEmuSideload.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/Objects-normal/arm64/ManicEmuSideload.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
-2026-12-20 01:43:59.206 appintentsmetadataprocessor[50147:134833] Starting appintentsmetadataprocessor export
-2026-12-20 01:43:59.523 appintentsmetadataprocessor[50147:134833] Writing Metadata.appintents
-2026-12-20 01:43:59.524 appintentsmetadataprocessor[50147:134833] Metadata root: /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Metadata.appintents
+    /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.yD34QZ/Metal.xctoolchain --module-name ManicEmu --sdk-root /Applications/Xcode_27.1.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS27.1.sdk --xcode-version 27A9275 --platform-family iOS --deployment-target 15.0 --bundle-identifier com.aoshuang.manicemu --output /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app --target-triple arm64-apple-ios15.0 --binary-file /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ManicEmuSideload --dependency-file /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/Objects-normal/arm64/ManicEmuSideload_dependency_info.dat --stringsdata-file /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/Objects-normal/arm64/ManicEmuSideload.SwiftFileList --metadata-file-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/ManicEmuSideload.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/ManicEmuSideload.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/Objects-normal/arm64/ManicEmuSideload.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-20 02:26:51.147 appintentsmetadataprocessor[54017:140443] Starting appintentsmetadataprocessor export
+2026-12-20 02:26:51.336 appintentsmetadataprocessor[54017:140443] Writing Metadata.appintents
+2026-12-20 02:26:51.336 appintentsmetadataprocessor[54017:140443] Metadata root: /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Metadata.appintents
 
 ValidateEmbeddedBinary /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/PlugIns/ManicWidget.appex (in target 'ManicEmuSideload' from project 'ManicEmu')
     cd /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu
@@ -29,244 +29,244 @@ ValidateEmbeddedBinary /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-ch
 ValidateEmbeddedBinary /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/PlugIns/JITEnabler.appex (in target 'ManicEmuSideload' from project 'ManicEmu')
     cd /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu
     /Applications/Xcode_27.1.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/PlugIns/JITEnabler.appex -info-plist-path /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Info.plist
-warning: The CFBundleVersion of an app extension ('1') must match that of its containing parent app ('1248').
+warning: The CFBundleVersion of an app extension ('1') must match that of its containing parent app ('1251').
 
 AppIntentsSSUTraining (in target 'ManicEmuSideload' from project 'ManicEmu')
     cd /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu
     /Applications/Xcode_27.1.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Info.plist --temp-dir-path /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/ssu --bundle-id com.aoshuang.manicemu --product-path /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app --extracted-metadata-path /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Metadata.appintents --metadata-file-list /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/ManicEmuSideload.DependencyMetadataFileList --source-file /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Info.plist --archive-ssu-assets
-2026-12-20 01:43:59.826 appintentsnltrainingprocessor[50150:134840] Parsing options for appintentsnltrainingprocessor
-2026-12-20 01:43:59.826 appintentsnltrainingprocessor[50150:134840] Starting AppIntents SSU YAML Generation
-2026-12-20 01:43:59.868 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for zh-Hant
-2026-12-20 01:43:59.869 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for pl
-2026-12-20 01:43:59.869 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for vi
-2026-12-20 01:43:59.869 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for en
-2026-12-20 01:43:59.870 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ko
-2026-12-20 01:43:59.870 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for uk
-2026-12-20 01:43:59.870 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for hr
-2026-12-20 01:43:59.870 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ru
-2026-12-20 01:43:59.870 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for zh-HK
-2026-12-20 01:43:59.870 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for Base
-2026-12-20 01:43:59.871 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for fi
-2026-12-20 01:43:59.871 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ro
-2026-12-20 01:43:59.871 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for th
-2026-12-20 01:43:59.871 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for zh-Hans
-2026-12-20 01:43:59.871 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for tr
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for fr
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for hi
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for hu
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for es
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for da
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for fr-CA
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for nb
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for de
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for it
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for id
-2026-12-20 01:43:59.872 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for nl
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ja
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for he
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ms
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for el
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for cs
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for sk
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for pt-PT
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for pt-BR
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ar
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for es-419
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ca
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for sv
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for zh-Hant
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for pl
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for vi
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for en
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ko
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for uk
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for hr
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ru
-2026-12-20 01:43:59.873 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for zh-HK
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for Base
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for fi
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ro
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for th
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for zh-Hans
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for tr
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for fr
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for hi
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for hu
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for es
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for da
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for fr-CA
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for nb
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for de
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for it
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for id
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for nl
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ja
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for he
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ms
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for el
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for cs
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for sk
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for pt-PT
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for pt-BR
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ar
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for es-419
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ca
-2026-12-20 01:43:59.874 appintentsnltrainingprocessor[50150:134840] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for sv
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for zh-Hant
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for pl
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for vi
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for en
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for ko
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for uk
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for hr
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for ru
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for zh-HK
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for Base
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for fi
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for ro
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for th
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for zh-Hans
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for tr
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for fr
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for hi
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for hu
-2026-12-20 01:43:59.875 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for es
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for da
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for fr-CA
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for nb
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for de
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for it
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for id
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for nl
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for ja
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for he
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for ms
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for el
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for cs
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for sk
-2026-12-20 01:43:59.876 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for pt-PT
-2026-12-20 01:43:59.877 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for pt-BR
-2026-12-20 01:43:59.877 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for ar
-2026-12-20 01:43:59.877 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for es-419
-2026-12-20 01:43:59.877 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for ca
-2026-12-20 01:43:59.877 appintentsnltrainingprocessor[50150:134840] Training Negative Phrases '' for sv
-2026-12-20 01:43:59.882 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for zh-Hant
-2026-12-20 01:43:59.883 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for pl
-2026-12-20 01:43:59.883 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for vi
-2026-12-20 01:43:59.883 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for en
-2026-12-20 01:43:59.883 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for ko
-2026-12-20 01:43:59.884 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for uk
-2026-12-20 01:43:59.884 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for hr
-2026-12-20 01:43:59.884 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for ru
-2026-12-20 01:43:59.885 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for zh-HK
-2026-12-20 01:43:59.885 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for Base
-2026-12-20 01:43:59.885 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for fi
-2026-12-20 01:43:59.885 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for ro
-2026-12-20 01:43:59.886 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for th
-2026-12-20 01:43:59.886 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for zh-Hans
-2026-12-20 01:43:59.886 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for tr
-2026-12-20 01:43:59.886 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for fr
-2026-12-20 01:43:59.887 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for hi
-2026-12-20 01:43:59.887 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for hu
-2026-12-20 01:43:59.887 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for es
-2026-12-20 01:43:59.887 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for da
-2026-12-20 01:43:59.888 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for fr-CA
-2026-12-20 01:43:59.888 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for nb
-2026-12-20 01:43:59.888 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for de
-2026-12-20 01:43:59.889 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for it
-2026-12-20 01:43:59.889 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for id
-2026-12-20 01:43:59.889 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for nl
-2026-12-20 01:43:59.889 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for ja
-2026-12-20 01:43:59.889 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for he
-2026-12-20 01:43:59.889 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for ms
-2026-12-20 01:43:59.890 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for el
-2026-12-20 01:43:59.890 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for cs
-2026-12-20 01:43:59.890 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for sk
-2026-12-20 01:43:59.891 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for pt-PT
-2026-12-20 01:43:59.891 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for pt-BR
-2026-12-20 01:43:59.891 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for ar
-2026-12-20 01:43:59.891 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for es-419
-2026-12-20 01:43:59.892 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for ca
-2026-12-20 01:43:59.892 appintentsnltrainingprocessor[50150:134840] Application name 'Manic EMU' for sv
-2026-12-20 01:44:00.311 appintentsnltrainingprocessor[50150:134840] Generated AppIntents SSU YAML files in file:///Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/ssu/
-2026-12-20 01:44:00.312 appintentsnltrainingprocessor[50150:134840] Copied AppIntents SSU YAML files to file:///Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Metadata.appintents/
+2026-12-20 02:26:51.435 appintentsnltrainingprocessor[54099:140617] Parsing options for appintentsnltrainingprocessor
+2026-12-20 02:26:51.435 appintentsnltrainingprocessor[54099:140617] Starting AppIntents SSU YAML Generation
+2026-12-20 02:26:51.453 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for nl
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for cs
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ro
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for da
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ar
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for it
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for id
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for hi
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ca
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ja
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for pt-PT
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for zh-Hant
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ms
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for he
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for hr
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ko
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for nb
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for el
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for pl
+2026-12-20 02:26:51.454 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for zh-HK
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for en
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for es
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for vi
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for ru
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for tr
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for sv
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for fr
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for es-419
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for zh-Hans
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for th
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for hu
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for pt-BR
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for fr-CA
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for de
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for fi
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for Base
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for uk
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Continue playing in ${+applicationName}|Resume my game in ${+applicationName}' for sk
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for nl
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for cs
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ro
+2026-12-20 02:26:51.455 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for da
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ar
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for it
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for id
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for hi
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ca
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ja
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for pt-PT
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for zh-Hant
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ms
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for he
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for hr
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ko
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for nb
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for el
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for pl
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for zh-HK
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for en
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for es
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for vi
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for ru
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for tr
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for sv
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for fr
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for es-419
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for zh-Hans
+2026-12-20 02:26:51.456 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for th
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for hu
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for pt-BR
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for fr-CA
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for de
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for fi
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for Base
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for uk
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training 'Play ${QoLGameEntity} in ${+applicationName}|Open ${QoLGameEntity} in ${+applicationName}' for sk
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for nl
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for cs
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for ro
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for da
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for ar
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for it
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for id
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for hi
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for ca
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for ja
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for pt-PT
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for zh-Hant
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for ms
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for he
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for hr
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for ko
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for nb
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for el
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for pl
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for zh-HK
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for en
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for es
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for vi
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for ru
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for tr
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for sv
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for fr
+2026-12-20 02:26:51.457 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for es-419
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for zh-Hans
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for th
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for hu
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for pt-BR
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for fr-CA
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for de
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for fi
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for Base
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for uk
+2026-12-20 02:26:51.458 appintentsnltrainingprocessor[54099:140617] Training Negative Phrases '' for sk
+2026-12-20 02:26:51.460 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for nl
+2026-12-20 02:26:51.460 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for cs
+2026-12-20 02:26:51.460 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for ro
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for da
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for ar
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for it
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for id
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for hi
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for ca
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for ja
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for pt-PT
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for zh-Hant
+2026-12-20 02:26:51.461 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for ms
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for he
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for hr
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for ko
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for nb
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for el
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for pl
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for zh-HK
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for en
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for es
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for vi
+2026-12-20 02:26:51.462 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for ru
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for tr
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for sv
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for fr
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for es-419
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for zh-Hans
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for th
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for hu
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for pt-BR
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for fr-CA
+2026-12-20 02:26:51.463 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for de
+2026-12-20 02:26:51.464 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for fi
+2026-12-20 02:26:51.464 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for Base
+2026-12-20 02:26:51.464 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for uk
+2026-12-20 02:26:51.464 appintentsnltrainingprocessor[54099:140617] Application name 'Manic EMU' for sk
+2026-12-20 02:26:51.625 appintentsnltrainingprocessor[54099:140617] Generated AppIntents SSU YAML files in file:///Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ManicEmu.build/Release-iphoneos/ManicEmuSideload.build/ssu/
+2026-12-20 02:26:51.626 appintentsnltrainingprocessor[54099:140617] Copied AppIntents SSU YAML files to file:///Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Metadata.appintents/
 Archiving all locales.
-[------------------------------------------------------------] 0% archiving nl[🁢-----------------------------------------------------------] 2% archived nl[🁢-----------------------------------------------------------] 2% archiving hu[🁢🁢🁢---------------------------------------------------------] 5% archived hu[🁢🁢🁢---------------------------------------------------------] 5% archiving it[🁢🁢🁢🁢--------------------------------------------------------] 7% archived it[🁢🁢🁢🁢--------------------------------------------------------] 7% archiving en[🁢🁢🁢🁢🁢🁢------------------------------------------------------] 10% archived en[🁢🁢🁢🁢🁢🁢------------------------------------------------------] 10% archiving fr[🁢🁢🁢🁢🁢🁢🁢-----------------------------------------------------] 13% archived fr[🁢🁢🁢🁢🁢🁢🁢-----------------------------------------------------] 13% archiving tr[🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------------------------------] 15% archived tr[🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------------------------------] 15% archiving nb[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------------------] 18% archived nb[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------------------] 18% archiving zh-HK[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------------------------] 21% archived zh-HK[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------------------------] 21% archiving es[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------------------] 23% archived es[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------------------] 23% archiving hr[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------------------------] 26% archived hr[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------------------------] 26% archiving pt-PT[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------------] 28% archived pt-PT[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------------] 28% archiving pl[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------------------] 31% archived pl[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------------------] 31% archiving zh-Hans[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------------] 34% archived zh-Hans[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------------] 34% archiving ja[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------------------] 36% archived ja[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------------------] 36% archiving th[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------] 39% archived th[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------] 39% archiving ms[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------------------] 42% archived ms[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------------------] 42% archiving el[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------] 44% archived el[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------] 44% archiving sk[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------------] 47% archived sk[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------------] 47% archiving ru[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------] 50% archived ru[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------] 50% archiving de[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------------] 52% archived de[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------------] 52% archiving vi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------] 55% archived vi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------] 55% archiving Base[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------] 57% archived Base[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------] 57% archiving ca[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------] 60% archived ca[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------] 60% archiving fr-CA[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------] 63% archived fr-CA[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------] 63% archiving fi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------] 65% archived fi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------] 65% archiving ro[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------] 68% archived ro[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------] 68% archiving ko[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------] 71% archived ko[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------] 71% archiving pt-BR[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------] 73% archived pt-BR[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------] 73% archiving ar[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------] 76% archived ar[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------] 76% archiving sv[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------] 78% archived sv[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------] 78% archiving hi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------] 81% archived hi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------] 81% archiving es-419[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------] 84% archived es-419[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------] 84% archiving id[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------] 86% archived id[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------] 86% archiving da[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------] 89% archived da[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------] 89% archiving uk[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----] 92% archived uk[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----] 92% archiving zh-Hant[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----] 94% archived zh-Hant[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----] 94% archiving he[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--] 97% archived he[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--] 97% archiving cs[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢] 100% archived cs[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢] 100% archived 38 locales/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/nl.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/nl.lproj/nlu.appintents/9070b442133beb0bbfb1bef53c88f51f.version
+[------------------------------------------------------------] 0% archiving id[🁢-----------------------------------------------------------] 2% archived id[🁢-----------------------------------------------------------] 2% archiving hu[🁢🁢🁢---------------------------------------------------------] 5% archived hu[🁢🁢🁢---------------------------------------------------------] 5% archiving fi[🁢🁢🁢🁢--------------------------------------------------------] 7% archived fi[🁢🁢🁢🁢--------------------------------------------------------] 7% archiving pt-PT[🁢🁢🁢🁢🁢🁢------------------------------------------------------] 10% archived pt-PT[🁢🁢🁢🁢🁢🁢------------------------------------------------------] 10% archiving he[🁢🁢🁢🁢🁢🁢🁢-----------------------------------------------------] 13% archived he[🁢🁢🁢🁢🁢🁢🁢-----------------------------------------------------] 13% archiving de[🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------------------------------] 15% archived de[🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------------------------------] 15% archiving sv[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------------------] 18% archived sv[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------------------] 18% archiving sk[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------------------------] 21% archived sk[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------------------------] 21% archiving pl[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------------------] 23% archived pl[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------------------] 23% archiving zh-Hant[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------------------------] 26% archived zh-Hant[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------------------------] 26% archiving nl[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------------] 28% archived nl[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------------] 28% archiving hi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------------------] 31% archived hi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------------------] 31% archiving ar[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------------] 34% archived ar[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------------] 34% archiving ko[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------------------] 36% archived ko[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------------------] 36% archiving ro[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------] 39% archived ro[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------------------------] 39% archiving ru[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------------------] 42% archived ru[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------------------] 42% archiving zh-HK[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------] 44% archived zh-HK[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------------------------] 44% archiving fr[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------------] 47% archived fr[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------------] 47% archiving zh-Hans[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------] 50% archived zh-Hans[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------------] 50% archiving en[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------------] 52% archived en[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------------] 52% archiving pt-BR[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------] 55% archived pt-BR[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------------] 55% archiving es-419[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------] 57% archived es-419[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------------------------] 57% archiving th[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------] 60% archived th[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------------] 60% archiving ms[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------] 63% archived ms[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----------------------] 63% archiving it[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------] 65% archived it[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------------] 65% archiving ja[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------] 68% archived ja[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------------] 68% archiving ca[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------] 71% archived ca[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------------] 71% archiving nb[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------] 73% archived nb[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------------] 73% archiving vi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------] 76% archived vi[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢---------------] 76% archiving hr[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------] 78% archived hr[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------------] 78% archiving tr[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------] 81% archived tr[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢------------] 81% archiving Base[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------] 84% archived Base[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----------] 84% archiving es[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------] 86% archived es[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--------] 86% archiving uk[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------] 89% archived uk[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-------] 89% archiving cs[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----] 92% archived cs[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢-----] 92% archiving el[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----] 94% archived el[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢----] 94% archiving fr-CA[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--] 97% archived fr-CA[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢--] 97% archiving da[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢] 100% archived da[🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢🁢] 100% archived 38 locales/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/id.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/id.lproj/nlu.appintents/3271dce30a3e8ec920a7b331fbeb1001.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hu.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hu.lproj/nlu.appintents/47f4778eae515c7250942e83783a15d4.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/it.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/it.lproj/nlu.appintents/e12807367aeaf50e7914ff4482d47e28.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/en.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/en.lproj/nlu.appintents/3f1d059c608276301be88061eff32d1f.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fr.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fr.lproj/nlu.appintents/a7a819ef51bdad0c600b6a8202f7d410.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/tr.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/tr.lproj/nlu.appintents/25b9c9d2e56cf1b3281f6b0ba1cdc109.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/nb.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/nb.lproj/nlu.appintents/7d48149f69b4595884afd2f96fa64774.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-HK.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-HK.lproj/nlu.appintents/e3149ca7a40dea606dadc8539cff69a4.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/es.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/es.lproj/nlu.appintents/c88916273e0c0209ae751f2ea456a953.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hr.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hr.lproj/nlu.appintents/ae142f43e89abfbc40a4a7911965fc4d.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fi.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fi.lproj/nlu.appintents/51ffb50c3fd07c7921bedae7ca909cf3.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/pt-PT.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/pt-PT.lproj/nlu.appintents/f6ad4fd5fac03fc19b9932360ce71f79.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/he.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/he.lproj/nlu.appintents/16642b1c65721e2d6abe7352b634c2ca.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/de.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/de.lproj/nlu.appintents/02029642c6cd1d01b85376eb57cdfc54.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/sv.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/sv.lproj/nlu.appintents/a69b06638902e2390106dd94bf2f457e.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/sk.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/sk.lproj/nlu.appintents/c9d8090776f9a24793b925407b81f949.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/pl.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/pl.lproj/nlu.appintents/019574674372446cce36a8d24d37faef.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-Hant.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-Hant.lproj/nlu.appintents/e6d86ff0c2ca309366c6eef8d1c57b96.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/nl.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/nl.lproj/nlu.appintents/9070b442133beb0bbfb1bef53c88f51f.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hi.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hi.lproj/nlu.appintents/4794386ee2230ca921c6d76387dc5062.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ar.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ar.lproj/nlu.appintents/c08b295cec73fc21a602066919cd2980.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ko.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ko.lproj/nlu.appintents/c75924d1a42dbed611254fcc97cd0e11.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ro.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ro.lproj/nlu.appintents/3652f2a6f3db115b23e1fb54fb0323e9.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ru.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ru.lproj/nlu.appintents/4e1917d282cdc71bc60c4588fff40357.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-HK.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-HK.lproj/nlu.appintents/e3149ca7a40dea606dadc8539cff69a4.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fr.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fr.lproj/nlu.appintents/a7a819ef51bdad0c600b6a8202f7d410.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-Hans.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-Hans.lproj/nlu.appintents/8c018c62dd3ef05d65d4ba8522abeb03.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ja.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ja.lproj/nlu.appintents/431371e867c51e06b5772f734e5f7a70.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/en.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/en.lproj/nlu.appintents/3f1d059c608276301be88061eff32d1f.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/pt-BR.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/pt-BR.lproj/nlu.appintents/944f7fa86c9bd19f95420da5d6e91c02.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/es-419.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/es-419.lproj/nlu.appintents/8b88c7b9c50a6c4e9339da9cae9cb00f.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/th.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/th.lproj/nlu.appintents/87e7906511aeed6c6d2e2130f648a188.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ms.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ms.lproj/nlu.appintents/3d4eeb93b06a99833878dc3c1c97a4bb.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/el.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/el.lproj/nlu.appintents/9954ebb079c910e4c7fc6c1de837fbc2.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/sk.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/sk.lproj/nlu.appintents/c9d8090776f9a24793b925407b81f949.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ru.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ru.lproj/nlu.appintents/4e1917d282cdc71bc60c4588fff40357.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/de.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/de.lproj/nlu.appintents/02029642c6cd1d01b85376eb57cdfc54.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/vi.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/vi.lproj/nlu.appintents/a5766758119622abe136456182d28df2.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Base.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Base.lproj/nlu.appintents/68cf21f658490d04de4838bede8c81d1.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/it.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/it.lproj/nlu.appintents/e12807367aeaf50e7914ff4482d47e28.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ja.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ja.lproj/nlu.appintents/431371e867c51e06b5772f734e5f7a70.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ca.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ca.lproj/nlu.appintents/e31b53dafbfb61a735923053e5775154.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fr-CA.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fr-CA.lproj/nlu.appintents/9948c67b2d2073340534fb85686ab07d.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fi.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fi.lproj/nlu.appintents/51ffb50c3fd07c7921bedae7ca909cf3.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ro.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ro.lproj/nlu.appintents/3652f2a6f3db115b23e1fb54fb0323e9.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ko.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ko.lproj/nlu.appintents/c75924d1a42dbed611254fcc97cd0e11.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/pt-BR.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/pt-BR.lproj/nlu.appintents/944f7fa86c9bd19f95420da5d6e91c02.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ar.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/ar.lproj/nlu.appintents/c08b295cec73fc21a602066919cd2980.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/sv.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/sv.lproj/nlu.appintents/a69b06638902e2390106dd94bf2f457e.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hi.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hi.lproj/nlu.appintents/4794386ee2230ca921c6d76387dc5062.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/es-419.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/es-419.lproj/nlu.appintents/8b88c7b9c50a6c4e9339da9cae9cb00f.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/id.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/id.lproj/nlu.appintents/3271dce30a3e8ec920a7b331fbeb1001.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/da.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/da.lproj/nlu.appintents/2cd70765c3b4a38ffd2373ebc772c0f4.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/nb.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/nb.lproj/nlu.appintents/7d48149f69b4595884afd2f96fa64774.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/vi.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/vi.lproj/nlu.appintents/a5766758119622abe136456182d28df2.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hr.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/hr.lproj/nlu.appintents/ae142f43e89abfbc40a4a7911965fc4d.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/tr.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/tr.lproj/nlu.appintents/25b9c9d2e56cf1b3281f6b0ba1cdc109.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Base.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/Base.lproj/nlu.appintents/68cf21f658490d04de4838bede8c81d1.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/es.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/es.lproj/nlu.appintents/c88916273e0c0209ae751f2ea456a953.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/uk.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/uk.lproj/nlu.appintents/bbbdf5a0adf0193b2d51c60f94ceb2ed.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-Hant.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/zh-Hant.lproj/nlu.appintents/e6d86ff0c2ca309366c6eef8d1c57b96.version
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/he.lproj/nlu.appintents
-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/he.lproj/nlu.appintents/16642b1c65721e2d6abe7352b634c2ca.version
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/cs.lproj/nlu.appintents
 /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/cs.lproj/nlu.appintents/e69c457458d03158c38324bccdb42b1f.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/el.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/el.lproj/nlu.appintents/9954ebb079c910e4c7fc6c1de837fbc2.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fr-CA.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/fr-CA.lproj/nlu.appintents/9948c67b2d2073340534fb85686ab07d.version
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/da.lproj/nlu.appintents
+/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app/da.lproj/nlu.appintents/2cd70765c3b4a38ffd2373ebc772c0f4.version
 
 
 RegisterExecutionPolicyException /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app (in target 'ManicEmuSideload' from project 'ManicEmu')
@@ -281,11 +281,11 @@ Touch /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build
     cd /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu
     /usr/bin/touch -c /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Products/Release-iphoneos/ManicEmuSideload.app
 
-PruneExplicitPrecompiledModules /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+PruneExplicitPrecompiledModules /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
 
 PruneExplicitPrecompiledModules /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/SDKExplicitPrecompiledModules
 
-PruneExplicitPrecompiledModules /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+PruneExplicitPrecompiledModules /Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
 
 warning: no rule to process file '/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/SourcePackages/checkouts/UniversalDetector/universalchardet/src/base/Big5Freq.tab' of type 'file' for architecture 'arm64' (in target 'UniversalDetector' from project 'UniversalDetector')
 warning: no rule to process file '/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/build/SourcePackages/checkouts/UniversalDetector/universalchardet/src/base/EUCKRFreq.tab' of type 'file' for architecture 'arm64' (in target 'UniversalDetector' from project 'UniversalDetector')
