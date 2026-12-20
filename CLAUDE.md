@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-257's branch** (`claude/quicksave-stats`, Dec 20 2026: build-248 + Quick Save button and play stats (build-253) + Settings in foldable groups (build-257)); before that build-248's (`claude/ui-pass`, Dec 20 2026: build-243 + the UI pass); before that build-243's (`claude/slim-shortcuts`, Dec 19 2026: build-235 + stripped binaries, English only, Auto Backup, Siri & Shortcuts, built-in cheat list); before that build-235's (`claude/widget-launch`, Dec 19 2026: build-231 + widget taps start the game); before that build-231's (`claude/ds-shared-frames`, Dec 19 2026: build-224 + DS 2x-4x shared frames); before that build-224's (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
+- **main = build-262's branch** (`claude/widget-resume`, Dec 20 2026: build-257 + resume saved on leaving a game, game links continue without asking, CI caches); before that build-257's (`claude/quicksave-stats`, Dec 20 2026: build-248 + Quick Save button and play stats (build-253) + Settings in foldable groups (build-257)); before that build-248's (`claude/ui-pass`, Dec 20 2026: build-243 + the UI pass); before that build-243's (`claude/slim-shortcuts`, Dec 19 2026: build-235 + stripped binaries, English only, Auto Backup, Siri & Shortcuts, built-in cheat list); before that build-235's (`claude/widget-launch`, Dec 19 2026: build-231 + widget taps start the game); before that build-231's (`claude/ds-shared-frames`, Dec 19 2026: build-224 + DS 2x-4x shared frames); before that build-224's (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -567,6 +567,19 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   row 0 is its own row (icon, name, one-line list of what's inside, chevron down/up); tapping it opens the group and closes
   any other (`expandedSection`, nil at start). Item rows are `items[section][row - 1]`; `reloadCell` only touches an open group.
   The game menu's 120 Hz / Sharper Motion texts name Settings > Display & Performance.
+- **Resume on leaving + game links (build-262, branch `claude/widget-resume`; owner Dec 20: a widget tap after a long time
+  in the background showed "Continue?" with a 2-day-old spot):** iOS had closed the suspended app, and the only resume state
+  was the last quit's. Now `saveResumeStateOnLeaving` (scene `willDeactivate`, before the pause; at most every 30 s; a
+  `UIBackgroundTask`) saves the auto state while the game is still on screen (the snapshot reads the GPU, which iOS doesn't
+  allow in the background). `PlayViewController.continueWithoutAskingOnce`, set by `launchPendingGameWhenReady` around
+  `handleTapAction` (synchronous) and read once at `startGame`, makes widget taps / game links / Siri start from the resume
+  state without the alert; library taps still ask.
+- **CI caches (owner Dec 20, "safest options"):** `build-ipa.yml` keeps the R.swift 7.8.0 binary (`/tmp/rswift-bin`, rebuilt if
+  it doesn't run) and `build/SourcePackages` (key: hash of Package.resolved) with actions/cache; the app is still compiled from
+  scratch (DerivedData caching was offered and left out as not risk-free). Separate compile checks are skipped from now on:
+  a failed real build publishes nothing. Builds take ~20 min (15.7 compile, 3.5 R.swift before the cache).
+- **Phone notifications:** the session's PushNotification reported "requested" 4 times (Dec 20) and the owner got none, with
+  every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -960,6 +973,9 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   language files gone, + `Metadata.appintents`), only `en`/`Base` lproj left, installed 190 -> 140 MB, IPA 79 -> 71 MB;
   cores export their `retro_*` functions (26/25/32) and the DS core `retro_manic_game_frame_count`; Azahar's LC_UUID unchanged
   (c6c274c5...); System.core only + `Cheats/`; app and widget keep the App Group. ipa-signer was run by hand.
+- Resume on leaving + game links, **build-262** (published Dec 20 2026; compile check 260 passed, no warnings in the changed
+  files). IPA checked against build-257: same 310 files; the app (has the new What's New text), widget, app-intents metadata,
+  Info.plist (only CFBundleVersion 1262), RealmSwift (as before) and CodeResources; System.core same content. SideStore 2.0.262.
 - Quick Save + play stats, **build-253**, and Settings groups, **build-257** (published Dec 20 2026; compile checks 251 and
   255 passed, only the old `default will never be executed` warning). IPAs checked (253 vs 248, 257 vs 253): same 310 files;
   the app, widget, app-intents metadata, Info.plist (only CFBundleVersion) and CodeResources changed; System.core same content.
