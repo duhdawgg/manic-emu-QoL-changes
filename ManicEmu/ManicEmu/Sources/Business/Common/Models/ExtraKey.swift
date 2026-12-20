@@ -128,4 +128,6 @@ enum ExtraKey: String {
     case autoCoolDown
     /// Settings > Library > Auto Backup: a backup into Files > Manic EMU > Backups when a game closes (on by default).
     case autoBackup
+    /// Settings > Play > Quick Save Button: a Save pill at the top of the game screen; tap saves, long press loads (on by default).
+    case quickSaveButton
 }

@@ -46,7 +46,8 @@ struct SettingItem {
              autoCoolDown,
              restoreBackup,
              autoBackup,
-             oledBlack
+             oledBlack,
+             quickSaveButton
     }
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
@@ -133,6 +134,8 @@ struct SettingItem {
             return .switch(.init(state: QoLAutoBackup.isEnabled ? .on : .off))
         case .oledBlack:
             return .switch(.init(state: QoLAppearance.oledBlack ? .on : .off))
+        case .quickSaveButton:
+            return .switch(.init(state: PlayViewController.quickSaveButtonEnabled ? .on : .off))
         case .resumeGames:
             return .switch(.init(state: PlayViewController.resumeGamesEnabled ? .on : .off))
         default:
@@ -156,6 +159,7 @@ struct SettingItem {
                 .autoCoolDown,
                 .autoBackup,
                 .oledBlack,
+                .quickSaveButton,
                 .resumeGames,
                 .hdr,
                 .appearance:
@@ -184,7 +188,7 @@ struct SettingItem {
             [R.Color.Purple]
         case .theme, .onlinePlay, .whatsNew:
             [R.Color.Orange]
-        case .autoSaveState, .rumble, .resetTips, .resumeGames:
+        case .autoSaveState, .rumble, .resetTips, .resumeGames, .quickSaveButton:
             [R.Color.Green]
         case .skin, .skinSound, .about:
             [R.Color.Pink]
@@ -279,6 +283,8 @@ struct SettingItem {
             ASIcon.symbol(.clockArrowCirclepath, colors: iconColors)
         case .oledBlack:
             ASIcon.symbol(.moonFill, colors: iconColors)
+        case .quickSaveButton:
+            ASIcon.symbol(.bookmarkFill, colors: iconColors)
         }
     }
     
@@ -358,6 +364,8 @@ struct SettingItem {
             "Auto Backup"
         case .oledBlack:
             "OLED Black"
+        case .quickSaveButton:
+            "Quick Save Button"
         }
     }
     
@@ -416,6 +424,8 @@ struct SettingItem {
             return "While you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back."
         } else if type == .autoCoolDown {
             return "When the phone gets hot, DS and 3DS games drop to 1x and 120 Hz turns off until it cools down, then your settings come back. Nothing is saved."
+        } else if type == .quickSaveButton {
+            return "A small Save button at the top of the game screen. Tap it to save a state, hold it to load your newest one. Your skin isn't changed."
         } else if type == .resumeGames {
             return "When you close a game, its spot is saved. The next time you open it, you can continue from there or start fresh."
         } else if type == .hdr {

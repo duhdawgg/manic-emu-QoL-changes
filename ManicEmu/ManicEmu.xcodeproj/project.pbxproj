@@ -1999,6 +1999,7 @@
 		5A1D6E700000000000000030 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
 		5A1D6E700000000000000031 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
 		5A1D6E700000000000000141 /* QoLSavesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000140 /* QoLSavesViewController.swift */; };
+		5A1D6E700000000000000151 /* QoLPlayStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000150 /* QoLPlayStats.swift */; };
 		5A1D6E700000000000000131 /* QoLCheatList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000130 /* QoLCheatList.swift */; };
 		5A1D6E700000000000000126 /* QoLShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000125 /* QoLShortcuts.swift */; };
 		5A1D6E700000000000000121 /* QoLAutoBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000120 /* QoLAutoBackup.swift */; };
@@ -2008,6 +2009,7 @@
 		5A1D6E700000000000000032 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
 		5A1D6E700000000000000033 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
 		5A1D6E700000000000000142 /* QoLSavesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000140 /* QoLSavesViewController.swift */; };
+		5A1D6E700000000000000152 /* QoLPlayStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000150 /* QoLPlayStats.swift */; };
 		5A1D6E700000000000000132 /* QoLCheatList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000130 /* QoLCheatList.swift */; };
 		5A1D6E700000000000000127 /* QoLShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000125 /* QoLShortcuts.swift */; };
 		5A1D6E700000000000000122 /* QoLAutoBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000120 /* QoLAutoBackup.swift */; };
@@ -2017,6 +2019,7 @@
 		5A1D6E700000000000000034 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
 		5A1D6E700000000000000035 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
 		5A1D6E700000000000000143 /* QoLSavesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000140 /* QoLSavesViewController.swift */; };
+		5A1D6E700000000000000153 /* QoLPlayStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000150 /* QoLPlayStats.swift */; };
 		5A1D6E700000000000000133 /* QoLCheatList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000130 /* QoLCheatList.swift */; };
 		5A1D6E700000000000000128 /* QoLShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000125 /* QoLShortcuts.swift */; };
 		5A1D6E700000000000000123 /* QoLAutoBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000120 /* QoLAutoBackup.swift */; };
@@ -2026,6 +2029,7 @@
 		5A1D6E700000000000000036 /* QoLWidgetShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000003 /* QoLWidgetShared.swift */; };
 		5A1D6E700000000000000037 /* QoLWidgetWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000004 /* QoLWidgetWriter.swift */; };
 		5A1D6E700000000000000144 /* QoLSavesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000140 /* QoLSavesViewController.swift */; };
+		5A1D6E700000000000000154 /* QoLPlayStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000150 /* QoLPlayStats.swift */; };
 		5A1D6E700000000000000134 /* QoLCheatList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000130 /* QoLCheatList.swift */; };
 		5A1D6E700000000000000129 /* QoLShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000125 /* QoLShortcuts.swift */; };
 		5A1D6E700000000000000124 /* QoLAutoBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1D6E700000000000000120 /* QoLAutoBackup.swift */; };
@@ -7080,6 +7084,7 @@
 		5A1D6E700000000000000003 /* QoLWidgetShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLWidgetShared.swift; sourceTree = "<group>"; };
 		5A1D6E700000000000000004 /* QoLWidgetWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLWidgetWriter.swift; sourceTree = "<group>"; };
 		5A1D6E700000000000000140 /* QoLSavesViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLSavesViewController.swift; sourceTree = "<group>"; };
+		5A1D6E700000000000000150 /* QoLPlayStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLPlayStats.swift; sourceTree = "<group>"; };
 		5A1D6E700000000000000130 /* QoLCheatList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLCheatList.swift; sourceTree = "<group>"; };
 		5A1D6E700000000000000125 /* QoLShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLShortcuts.swift; sourceTree = "<group>"; };
 		5A1D6E700000000000000120 /* QoLAutoBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QoLAutoBackup.swift; sourceTree = "<group>"; };
@@ -13723,6 +13728,7 @@
 				5A1D6E700000000000000003 /* QoLWidgetShared.swift */,
 				5A1D6E700000000000000004 /* QoLWidgetWriter.swift */,
 				5A1D6E700000000000000140 /* QoLSavesViewController.swift */,
+				5A1D6E700000000000000150 /* QoLPlayStats.swift */,
 				5A1D6E700000000000000130 /* QoLCheatList.swift */,
 				5A1D6E700000000000000125 /* QoLShortcuts.swift */,
 				5A1D6E700000000000000120 /* QoLAutoBackup.swift */,
@@ -14221,6 +14227,7 @@
 				5A1D6E700000000000000030 /* QoLWidgetShared.swift in Sources */,
 				5A1D6E700000000000000031 /* QoLWidgetWriter.swift in Sources */,
 				5A1D6E700000000000000141 /* QoLSavesViewController.swift in Sources */,
+				5A1D6E700000000000000151 /* QoLPlayStats.swift in Sources */,
 				5A1D6E700000000000000131 /* QoLCheatList.swift in Sources */,
 				5A1D6E700000000000000126 /* QoLShortcuts.swift in Sources */,
 				5A1D6E700000000000000121 /* QoLAutoBackup.swift in Sources */,
@@ -14646,6 +14653,7 @@
 				5A1D6E700000000000000032 /* QoLWidgetShared.swift in Sources */,
 				5A1D6E700000000000000033 /* QoLWidgetWriter.swift in Sources */,
 				5A1D6E700000000000000142 /* QoLSavesViewController.swift in Sources */,
+				5A1D6E700000000000000152 /* QoLPlayStats.swift in Sources */,
 				5A1D6E700000000000000132 /* QoLCheatList.swift in Sources */,
 				5A1D6E700000000000000127 /* QoLShortcuts.swift in Sources */,
 				5A1D6E700000000000000122 /* QoLAutoBackup.swift in Sources */,
@@ -15109,6 +15117,7 @@
 				5A1D6E700000000000000034 /* QoLWidgetShared.swift in Sources */,
 				5A1D6E700000000000000035 /* QoLWidgetWriter.swift in Sources */,
 				5A1D6E700000000000000143 /* QoLSavesViewController.swift in Sources */,
+				5A1D6E700000000000000153 /* QoLPlayStats.swift in Sources */,
 				5A1D6E700000000000000133 /* QoLCheatList.swift in Sources */,
 				5A1D6E700000000000000128 /* QoLShortcuts.swift in Sources */,
 				5A1D6E700000000000000123 /* QoLAutoBackup.swift in Sources */,
@@ -15554,6 +15563,7 @@
 				5A1D6E700000000000000036 /* QoLWidgetShared.swift in Sources */,
 				5A1D6E700000000000000037 /* QoLWidgetWriter.swift in Sources */,
 				5A1D6E700000000000000144 /* QoLSavesViewController.swift in Sources */,
+				5A1D6E700000000000000154 /* QoLPlayStats.swift in Sources */,
 				5A1D6E700000000000000134 /* QoLCheatList.swift in Sources */,
 				5A1D6E700000000000000129 /* QoLShortcuts.swift in Sources */,
 				5A1D6E700000000000000124 /* QoLAutoBackup.swift in Sources */,

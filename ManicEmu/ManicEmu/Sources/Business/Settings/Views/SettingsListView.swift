@@ -64,6 +64,7 @@ class SettingsListView: BaseView {
                 datas[section] = [.init(type: .quickGame),
                                   .init(type: .resumeGames),
                                   .init(type: .autoSaveState),
+                                  .init(type: .quickSaveButton),
                                   .init(type: .fpsCounter)]
                 //120 Hz: only on screens that can (ProMotion)
                 if UIScreen.main.maximumFramesPerSecond > 60 {
@@ -454,6 +455,12 @@ class SettingsListView: BaseView {
                         case .resumeGames:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.resumeGames.rawValue, value: value)
+                            
+                        case .quickSaveButton:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.quickSaveButton.rawValue, value: value)
+                            //an open game shows or hides it at once (PlayViewController listens to this)
+                            NotificationCenter.default.post(name: R.NotificationName.FPSCounterChange, object: self)
                             
                         case .dynamicIsland:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)

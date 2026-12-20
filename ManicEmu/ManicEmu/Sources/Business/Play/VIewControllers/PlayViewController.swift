@@ -138,6 +138,8 @@ class PlayViewController: GameViewController {
     private var dsRenderMode: String? = nil
     ///FPS counter (Settings > Play > FPS Counter): label in the top corner, refreshed twice a second.
     private var fpsLabel: UILabel? = nil
+    ///Settings > Play > Quick Save Button: tap saves, long press loads the newest manual state
+    private var quickSaveButton: UIButton? = nil
     private var fpsTimer: Timer? = nil
     ///Whether the game was paused at the counter's previous tick (its next reading is partly paused time).
     private var fpsPausedAtLastTick = true
@@ -456,6 +458,7 @@ class PlayViewController: GameViewController {
         let center = NotificationCenter.default
         notificationTokens.append(center.addObserver(forName: R.NotificationName.FPSCounterChange, object: nil, queue: .main) { [weak self] _ in
             self?.updateFPSCounter()
+            self?.updateQuickSaveButton() //Settings > Play > Quick Save Button posts this too
         })
         notificationTokens.append(center.addObserver(forName: R.NotificationName.HDRChange, object: nil, queue: .main) { [weak self] _ in
             //Settings > Look & Sound > HDR changed while this game is open: shows at the next frame
@@ -1125,6 +1128,8 @@ extension PlayViewController {
                     self.manicGame.latestPlayDuration = Date().timeIntervalSince1970ms - latestPlayDate.timeIntervalSince1970ms
                     self.manicGame.totalPlayDuration += Double(R.Numbers.AutoSaveGameDuration*1000)
                 }
+                //QoL: the same time per day, for the info page's week / 30 days line
+                QoLPlayStats.add(seconds: R.Numbers.AutoSaveGameDuration, gameId: self.manicGame.id)
                 Log.debug("记录游戏时间")
             }
         }
@@ -2641,6 +2646,7 @@ extension PlayViewController {
         }
         //FPS counter: on top of the (possibly new) skin
         updateFPSCounter()
+        updateQuickSaveButton()
     }
     
     /// Settings > Play > Resume Games (on by default).
@@ -2749,6 +2755,81 @@ extension PlayViewController {
                 }
             }
         }
+    }
+    
+    ///Settings > Play > Quick Save Button (on by default).
+    static var quickSaveButtonEnabled: Bool {
+        Settings.defalut.getExtraBool(key: ExtraKey.quickSaveButton.rawValue) ?? true
+    }
+    
+    ///Shows or hides the Quick Save button: a small pill at the top middle of the game screen
+    ///(skins keep their buttons away from there; the FPS counter is in the top-left corner).
+    ///Tap: a manual save state, as the game menu's Save State. Long press: loads the newest
+    ///manual save state. Not in RetroAchievements hardcore mode (no save states there).
+    private func updateQuickSaveButton() {
+        let enabled = Self.quickSaveButtonEnabled
+            && manicGame.isLibretroType
+            && manicGame.supportSaveState
+            && !(manicGame.enableAchievements && manicGame.enableHarcore)
+        guard enabled else {
+            quickSaveButton?.removeFromSuperview()
+            quickSaveButton = nil
+            return
+        }
+        if quickSaveButton == nil {
+            var config = UIButton.Configuration.filled()
+            config.image = UIImage(systemName: "bookmark.fill",
+                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
+            config.imagePadding = 4
+            config.title = "Save"
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                var attributes = attributes
+                attributes.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
+                return attributes
+            }
+            config.baseForegroundColor = .white
+            config.baseBackgroundColor = UIColor.black.withAlphaComponent(0.45)
+            config.cornerStyle = .capsule
+            config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 12)
+            let button = UIButton(configuration: config)
+            button.accessibilityLabel = "Quick save"
+            button.accessibilityHint = "Long press to load your newest save state"
+            button.addTarget(self, action: #selector(quickSaveTapped), for: .touchUpInside)
+            let longPress = UILongPressGestureRecognizer(target: self, action: #selector(quickLoadPressed(_:)))
+            longPress.minimumPressDuration = 0.6
+            button.addGestureRecognizer(longPress)
+            view.addSubview(button)
+            button.snp.makeConstraints { make in
+                make.top.equalTo(view.safeAreaLayoutGuide).offset(4)
+                make.centerX.equalTo(view.safeAreaLayoutGuide)
+                make.height.equalTo(26)
+            }
+            quickSaveButton = button
+        }
+        if let quickSaveButton {
+            view.bringSubviewToFront(quickSaveButton)
+        }
+    }
+    
+    @objc private func quickSaveTapped() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        saveState(type: .manualSaveState)
+    }
+    
+    @objc private func quickLoadPressed(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        //the long press shouldn't also save when the finger lifts
+        quickSaveButton?.cancelTracking(with: nil)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let newest = manicGame.gameSaveStates
+            .where({ $0.type == .manualSaveState && !$0.isDeleted })
+            .sorted(by: \GameSaveState.date, ascending: false)
+            .first
+        guard let newest else {
+            UIView.makeToast(message: "No save state yet: tap Save first")
+            return
+        }
+        loadState(newest)
     }
     
     /// Azahar / Citra / Wii motion rotation: 0 portrait, 1 landscapeLeft, 2 upside down, 3 landscapeRight.

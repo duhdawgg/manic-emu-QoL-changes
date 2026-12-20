@@ -44,6 +44,14 @@ class GameInfoDetailView: BaseView {
         return view
     }()
     
+    private let playStatsLabel: UILabel = {
+        let view = UILabel()
+        view.textColor = R.Color.LabelSecondary
+        view.font = R.Font.Footnote()
+        view.textAlignment = .center
+        return view
+    }()
+    
     lazy var startGameButton: ASButtonView = {
         let view = ASButtonView(.extraLarge(icon: .symbol(.playFill, colors: [R.Color.LabelPrimary.forceStyle(.dark)]),
                                             title: R.string.localizable.play(),
@@ -138,10 +146,19 @@ class GameInfoDetailView: BaseView {
             subtitleLabel.text = R.string.localizable.readyGameInfoNeverPlayed()
         }
         
+        //QoL: this week / last 30 days (QoLPlayStats); empty, and so no height, until the game is played in this build
+        addSubview(playStatsLabel)
+        playStatsLabel.snp.makeConstraints { make in
+            make.centerX.equalToSuperview()
+            make.top.equalTo(subtitleContainer.snp.bottom).offset(R.Size.ContentSpaceTiny)
+            make.width.lessThanOrEqualToSuperview().inset(R.Size.ContentSpaceMedium)
+        }
+        playStatsLabel.text = QoLPlayStats.summary(gameId: game.id)
+        
         addSubview(startGameButton)
         startGameButton.snp.makeConstraints { make in
             make.centerX.equalToSuperview()
-            make.top.equalTo(subtitleContainer.snp.bottom).offset(R.Size.ContentSpaceLarge)
+            make.top.equalTo(playStatsLabel.snp.bottom).offset(R.Size.ContentSpaceLarge)
         }
         
         addSubview(safeModeButton)
