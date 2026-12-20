@@ -54,6 +54,22 @@ jobs:
           ls -d /Applications/Xcode*.app
           xcodebuild -version
 
+      # Kept between builds (owner, Dec 20: faster builds, safest options only). Both are pinned,
+      # so a kept copy is the same as a fresh one: the R.swift tool is version 7.8.0, and the Swift
+      # packages are exactly the versions in Package.resolved (a change there makes a new key, so
+      # they're downloaded again). The app itself is still compiled from scratch every time.
+      - name: Keep the R.swift tool between builds
+        uses: actions/cache@v4
+        with:
+          path: /tmp/rswift-bin
+          key: rswift-7.8.0-${{ runner.os }}-${{ runner.arch }}-v1
+
+      - name: Keep the Swift packages between builds
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('ManicEmu/ManicEmu.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-v1
+
       # Xcode 26 builds R.swift's RswiftResources module only for the Mac when the same
       # package is used both by the R.swift build plugin and by the iOS app, so the app
       # can't import it. The sideload target therefore doesn't run the plugin; this step
@@ -61,9 +77,19 @@ jobs:
       - name: Generate R.swift resources
         run: |
           set -eo pipefail
-          git clone -q --depth 1 --branch 7.8.0 https://github.com/mac-cain13/R.swift /tmp/rswift
-          swift build -c release --package-path /tmp/rswift --product rswift 2>&1 | tail -3
-          RSWIFT=/tmp/rswift/.build/release/rswift
+          RSWIFT=/tmp/rswift-bin/rswift
+          if [ -x "$RSWIFT" ] && "$RSWIFT" --help > /dev/null 2>&1; then
+            echo "R.swift 7.8.0: kept from an earlier build"
+          else
+            echo "R.swift 7.8.0: building it"
+            rm -rf /tmp/rswift /tmp/rswift-bin
+            git clone -q --depth 1 --branch 7.8.0 https://github.com/mac-cain13/R.swift /tmp/rswift
+            swift build -c release --package-path /tmp/rswift --product rswift 2>&1 | tail -3
+            mkdir -p /tmp/rswift-bin
+            cp /tmp/rswift/.build/release/rswift "$RSWIFT"
+            #resource bundles next to the tool, if it has any
+            find /tmp/rswift/.build/release -maxdepth 1 -name '*.bundle' -exec cp -R {} /tmp/rswift-bin/ \;
+          fi
           xcodebuild -showBuildSettings -json \
             -project ManicEmu/ManicEmu.xcodeproj -scheme ManicEmuSideload \
             -configuration Release -sdk iphoneos -derivedDataPath build \
