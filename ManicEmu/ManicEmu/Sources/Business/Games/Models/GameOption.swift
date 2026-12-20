@@ -467,9 +467,9 @@ enum GameOption: Int, CaseIterable {
         case .azaharEmulationAccuracy:
             return R.string.localizable.emulationAccuracyDesc()
         case .highRefreshToggle:
-            return "Same as Settings > Play > 120 Hz, for all games."
+            return "Same as Settings > Display & Performance > 120 Hz, for all games."
         case .sharperMotionToggle:
-            return "Same as Settings > Play > Sharper Motion, for all games: less motion blur at 120 Hz, a darker picture."
+            return "Same as Settings > Display & Performance > Sharper Motion, for all games: less motion blur at 120 Hz, a darker picture."
         case .textureFilterToggle:
             return "Texture Filter on or off in one tap: on uses the game's last filter (ScaleForce at first). Works at Resolution 2x to 4x."
         case .highResToggle:
