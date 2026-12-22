@@ -122,6 +122,8 @@ class PlayViewController: GameViewController {
     private var lastSaveDate: Date? = nil
     /// Resume Games: the game's spot is being saved before it closes.
     private var isSavingResumeState = false
+    /// Runs once the game screen is gone (a widget or game link switching to another game).
+    private var onClosed: (() -> Void)? = nil
     private var lastLoadDate: Date? = nil
     
     private var isFullScreen = false
@@ -973,6 +975,11 @@ class PlayViewController: GameViewController {
         //If it's an operation on AzaharArticBase, note that manicGame has been deleted above 👆. Any further operations involving manicGame could cause serious issues.
         
         LibretroNetplaySession.shared.clear()
+        
+        if let onClosed {
+            self.onClosed = nil
+            DispatchQueue.main.asyncAfter(delay: 0.5) { onClosed() }
+        }
     }
     
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
@@ -4669,6 +4676,29 @@ extension PlayViewController: GameViewControllerDelegate {
 //MARK: 静态公开方法
 extension PlayViewController {
     static var isGaming: Bool { currentPlayViewController != nil }
+    
+    /// QoL build: a widget tap or game link while a game runs. The same game: nothing (the app
+    /// just comes back to it). Another game: the running one is closed like the menu's Quit
+    /// (Resume Games saves its spot first), then the tapped one starts.
+    static func switchToGame(id: String) {
+        guard let current = currentPlayViewController else { return }
+        guard !current.manicGame.isInvalidated, current.manicGame.id != id else { return }
+        guard !current.isSavingResumeState, current.onClosed == nil else { return }
+        guard Database.realm.object(ofType: Game.self, forPrimaryKey: id) != nil else { return }
+        current.onClosed = {
+            if let game = Database.realm.object(ofType: Game.self, forPrimaryKey: id) {
+                game.handleTapAction(forceQuick: true, in: nil)
+            }
+        }
+        let close = { [weak current] in current?.quit() }
+        if let presented = current.presentedViewController, !presented.isBeingDismissed {
+            //the game menu (or another screen) is open over the game: close it first,
+            //or the game's dismiss would only close that screen
+            presented.dismiss(animated: false) { close() }
+        } else {
+            close()
+        }
+    }
     
     /// Playing and the core is not paused. Pause (GameOptions, etc.) yields FocusKit instead of cores.
     static var isEmulationActive: Bool {

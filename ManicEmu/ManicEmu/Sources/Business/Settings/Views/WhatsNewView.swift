@@ -19,7 +19,10 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 18, 2026", changes: [
+        Entry(build: nil, date: "Dec 22, 2026", changes: [
+            "Widgets: tapping a game now starts that game when another one is still open in the background (it went back to the open game before). The open game is closed first, and Resume Games saves its spot as usual.",
+        ]),
+        Entry(build: 206, date: "Dec 18, 2026", changes: [
             "Widgets: long-press the Home Screen, tap Edit > Add Widget and pick Manic EMU. Continue Playing shows your last game (small or medium; also on the Lock Screen), Recent Games your last 4 or 8. Tap a game to start it. They fill in after you play a game.",
             "Opening a game link (or a widget) while a game is running now leaves that game alone instead of starting the other one over it.",
         ]),

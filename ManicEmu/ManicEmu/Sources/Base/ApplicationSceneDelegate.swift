@@ -221,9 +221,9 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
                     } else if url.host == "widget" {
                         //QoL build: a widget with no game to show only opens the app
                     } else if PlayViewController.isGaming {
-                        //QoL build: a game link or widget tap while a game is running leaves that game alone
-                        //(starting another one from here would dismiss the running game without closing it)
-                        Log.debug("Game link ignored, a game is running: \(url)")
+                        //QoL build: a game link or widget tap while a game is running closes that game
+                        //properly first (starting the other one over it would dismiss it without closing it)
+                        PlayViewController.switchToGame(id: url.lastPathComponent)
                     } else {
                         Self.launchGameID = url.lastPathComponent
                     }

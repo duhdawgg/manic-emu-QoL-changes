@@ -386,8 +386,10 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   the app's, iOS 17+), embedded in `ManicEmuSideload` only. Continue Playing (`QoLContinuePlaying`: small,
   medium, Lock Screen circular/rectangular/inline) and Recent Games (`QoLRecentGames`: medium 4, large 8).
   Taps open `manicemu://launch/<id>` (the "Copy game link" URL; `manicemu://widget` only opens the app);
-  `ApplicationSceneDelegate` now ignores a game link while a game runs (it presented the other game over the
-  running one). Data: `QoLWidgetWriter` (app) writes `QoLWidget/games.json` + covers (`cover-<sha>.jpg|png`,
+  While a game runs, a game link goes to `PlayViewController.switchToGame(id:)`: the same game does nothing (the
+  app comes back to it); another game closes the running one like the menu's Quit (closing a screen open over
+  it first; Resume Games saves its spot), then starts the tapped one from `viewDidDisappear` (`onClosed`). Build-206
+  ignored such links, so a tap with a game still open in the background went back to that game (owner, Dec 22). Data: `QoLWidgetWriter` (app) writes `QoLWidget/games.json` + covers (`cover-<sha>.jpg|png`,
   480 px, named by content so a new cover changes the JSON) into the App Group container at game start
   (`updateLatestPlayDate`), `sceneDidBecomeActive` and `sceneDidEnterBackground`, and calls
   `reloadAllTimelines` only when the JSON changed. `QoLWidgetShared.swift` (both targets) finds the group in
