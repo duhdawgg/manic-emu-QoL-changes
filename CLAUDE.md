@@ -389,7 +389,11 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   While a game runs, a game link goes to `PlayViewController.switchToGame(id:)`: the same game does nothing (the
   app comes back to it); another game closes the running one like the menu's Quit (closing a screen open over
   it first; Resume Games saves its spot), then starts the tapped one from `viewDidDisappear` (`onClosed`). Build-206
-  ignored such links, so a tap with a game still open in the background went back to that game (owner, Dec 22). Data: `QoLWidgetWriter` (app) writes `QoLWidget/games.json` + covers (`cover-<sha>.jpg|png`,
+  ignored such links, so a tap with a game still open in the background went back to that game (owner, Dec 22).
+  App icon quick actions (owner, Dec 22, same build as that fix): `QoLWidgetWriter.updateQuickActions` sets
+  `UIApplication.shared.shortcutItems` to the last 4 games (type `QoLPlayGame`, userInfo `id`) at every refresh,
+  App Group or not; `ApplicationSceneDelegate` handles them (`windowScene(_:performActionFor:)`, and
+  `connectionOptions.shortcutItem` at a cold start) through `openGameLink`, the same path as game links. Data: `QoLWidgetWriter` (app) writes `QoLWidget/games.json` + covers (`cover-<sha>.jpg|png`,
   480 px, named by content so a new cover changes the JSON) into the App Group container at game start
   (`updateLatestPlayDate`), `sceneDidBecomeActive` and `sceneDidEnterBackground`, and calls
   `reloadAllTimelines` only when the JSON changed. `QoLWidgetShared.swift` (both targets) finds the group in
