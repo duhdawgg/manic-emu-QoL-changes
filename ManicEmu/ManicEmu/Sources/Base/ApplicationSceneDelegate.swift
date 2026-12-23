@@ -93,14 +93,34 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
                 }
             }
             
-            // Same unzip conditions as ResourcesKit; keep this read-only so the original extract path is unchanged.
-            if Self.needsResourceExtract() {
+            // QoL build: nothing starts until the phone has been unlocked since it booted (owner, Dec 23:
+            // a launch before that couldn't read the settings, so the built-in files were deleted and
+            // couldn't be unpacked again (no button layouts: RES/FF crashed, default skins gone), and the
+            // library was deleted). The first unlock (protectedDataDidBecomeAvailable) starts it.
+            let startLaunch = {
+                // Same unzip conditions as ResourcesKit; keep this read-only so the original extract path is unchanged.
+                if Self.needsResourceExtract() {
+                    self.window?.rootViewController = LaunchPlaceholderViewController()
+                    self.window?.makeKeyAndVisible()
+                    // Return from scene-create first; unzip still runs on main on the next turn.
+                    DispatchQueue.main.async(execute: loadThenPresentHome)
+                } else {
+                    loadThenPresentHome()
+                }
+            }
+            if UIApplication.shared.isProtectedDataAvailable {
+                startLaunch()
+            } else {
+                QoLDatabaseSafety.log("Started before the phone was unlocked: waiting for the unlock")
                 window?.rootViewController = LaunchPlaceholderViewController()
                 window?.makeKeyAndVisible()
-                // Return from scene-create first; unzip still runs on main on the next turn.
-                DispatchQueue.main.async(execute: loadThenPresentHome)
-            } else {
-                loadThenPresentHome()
+                var token: NSObjectProtocol? = nil
+                token = NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+                                                               object: nil, queue: .main) { _ in
+                    if let token { NotificationCenter.default.removeObserver(token) }
+                    token = nil
+                    startLaunch()
+                }
             }
             
             let dropInteraction = UIDropInteraction(delegate: self)
@@ -180,7 +200,8 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
             return true
         }
         //QoL build: Extras.db is no longer bundled (it is locked with Manic's private key)
-        return !FileManager.default.fileExists(atPath: R.Path.Resource)
+        //QoL build: an unpack that didn't finish (no completion marker) is done again
+        return !FileManager.default.fileExists(atPath: R.Path.Resource) || !ResourcesKit.unpackIsComplete
     }
     
     func sceneWillResignActive(_ scene: UIScene) {

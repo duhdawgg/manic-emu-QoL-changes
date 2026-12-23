@@ -20,6 +20,7 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 23, 2026", changes: [
+            "Fixed: RES and fast-forward crashing, default skins missing and skins not loading. After a restart, Manic could start before the phone was unlocked, delete its built-in files (button layouts, default skins) and fail to unpack them again. Now it waits for the unlock, and a half-finished unpack is redone at the next start, so this build puts them all back.",
             "Backups can now also be copied to a folder outside the app (Saves tab > Copy Backups Outside the App): iCloud Drive or On My iPhone. Those copies survive even if Manic is ever deleted.",
             "Backups now include your game list. If your library is ever empty, Restore Backup brings every game back, with its save states.",
             "In-game saves are written safely: a crash or a dead battery while the game saves can no longer leave a broken save file.",

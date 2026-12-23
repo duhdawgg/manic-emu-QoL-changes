@@ -7,11 +7,23 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import UIKit
 import ZipArchive
 import ZIPFoundation
 
 struct ResourcesKit {
+    /// QoL build: written into System.bundle once an unpack has finished. Without it (an unpack cut off,
+    /// files deleted while the phone was locked) the built-in files are unpacked again at the next start.
+    private static var completeMarker: String { R.Path.Resource.appendingPathComponent(".qol-unpack-complete") }
+    static var unpackIsComplete: Bool { FileManager.default.fileExists(atPath: completeMarker) }
+    
     static func loadResources(completion: ((Bool)->Void)? = nil) {
+        //QoL build: never delete or unpack anything before the phone's first unlock (see ApplicationSceneDelegate)
+        guard UIApplication.shared.isProtectedDataAvailable else {
+            QoLDatabaseSafety.log("Built-in files left alone: the phone hasn't been unlocked yet")
+            completion?(false)
+            return
+        }
         //将bunle的加密文件解压到Library中
         
         //新版本更新需要强制刷新资源
@@ -44,6 +56,12 @@ struct ResourcesKit {
 //#endif
         
         //QoL build: Extras.db is no longer bundled (it is locked with Manic's private key)
+        if !forceRefresh, FileManager.default.fileExists(atPath: R.Path.Resource), !unpackIsComplete {
+            //unpacked before, but not to the end (or before this marker existed): do it again
+            QoLDatabaseSafety.log("Built-in files incomplete: unpacking them again")
+            try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: R.Path.Resource))
+            forceRefresh = true
+        }
         if forceRefresh || !FileManager.default.fileExists(atPath: R.Path.Resource) {
             //将3DS的文件从Library移到Document 暴露给用户使用
             if FileManager.default.fileExists(atPath: R.Path.Library.appendingPathComponent("3DS")),
@@ -208,6 +226,7 @@ struct ResourcesKit {
                     }
                     
                     Log.info("资源解压成功!")
+                    FileManager.default.createFile(atPath: completeMarker, contents: Data("\(R.Config.AppBuildVersion)\n".utf8))
                     UserDefaults.standard.set(R.Config.AppVersion, forKey: R.DefaultKey.SystemCoreVersion)
                     UserDefaults.standard.set(R.Config.AppBuildVersion, forKey: R.DefaultKey.SystemCoreBuildVersion)
                 } else {
