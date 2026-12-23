@@ -20,6 +20,13 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 23, 2026", changes: [
+            "Backups can now also be copied to a folder outside the app (Saves tab > Copy Backups Outside the App): iCloud Drive or On My iPhone. Those copies survive even if Manic is ever deleted.",
+            "Backups now include your game list. If your library is ever empty, Restore Backup brings every game back, with its save states.",
+            "In-game saves are written safely: a crash or a dead battery while the game saves can no longer leave a broken save file.",
+            "Holding the Save button keeps where you were as an auto save before it loads, so a press by mistake can be undone.",
+            "Siri no longer touches your library before the phone is unlocked after a restart.",
+        ]),
+        Entry(build: 273, date: "Dec 23, 2026", changes: [
             "Fixed: your whole library could disappear after the phone restarted. If Manic was started before the phone was unlocked (Siri asking for your games, a background refresh), it couldn't read the game list and the original Manic code deleted it. Now it's never deleted.",
             "Manic keeps a copy of your game list (two, in fact) and uses it if the list is ever damaged. Anything that goes wrong is written to Files > Manic EMU > Logs > library-log.txt.",
         ]),

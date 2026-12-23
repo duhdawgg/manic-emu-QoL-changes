@@ -222,6 +222,7 @@ extension ShareManager {
                                   qos: .userInitiated) { zipUrl in
             UIView.hideLoading()
             if let zipUrl {
+                QoLBackupFolder.copy(zipUrl) //the copy outside the app, if a folder is chosen
                 shareFiles(fileUrls: [zipUrl], in: scene)
             } else {
                 UIView.makeToast(message: "The backup couldn't be made.")
@@ -288,7 +289,12 @@ extension ShareManager {
                                                                   states: stateInfos)))
         }
         guard !entries.isEmpty else { return false }
+        //QoL: the game list itself too (library.realm), so Restore Backup can bring the whole library back
+        let libraryCopy = URL(fileURLWithPath: R.Path.Temp).appendingPathComponent("QoLBackupLibrary-\(UUID().uuidString).realm")
+        let realm = Database.realm
+        let hasLibraryCopy = realm.configuration.fileURL != nil && (try? realm.writeCopy(toFile: libraryCopy)) != nil
         DispatchQueue.global(qos: qos).async {
+            defer { try? FileManager.default.removeItem(at: libraryCopy) }
             let fileManager = FileManager.default
             // Hard links where possible (same volume: no extra space, instant), else copies
             func place(_ source: URL, at target: URL) -> Bool {
@@ -322,6 +328,9 @@ extension ShareManager {
                     }
                 }
                 if copied > 0 {
+                    if hasLibraryCopy {
+                        try? fileManager.moveItem(at: libraryCopy, to: staging.appendingPathComponent(QoLRestoreBackup.libraryFileName))
+                    }
                     let manifest = QoLBackupManifest(version: 1, games: entries.map { $0.manifest })
                     if let data = try? JSONEncoder().encode(manifest) {
                         try? data.write(to: staging.appendingPathComponent(QoLBackupManifest.fileName))

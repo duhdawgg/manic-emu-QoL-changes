@@ -125,9 +125,34 @@ final class QoLSavesViewController: BaseViewController {
             ShareManager.backupSavesAndStates(in: hostingWindowScene)
         case 1:
             QoLRestoreBackup.pickAndRestore(in: hostingWindowScene)
+        case 3:
+            tappedBackupFolder()
         default:
             break
         }
+    }
+    
+    /// The folder outside the app that backups are also copied to (QoLBackupFolder).
+    private func tappedBackupFolder() {
+        guard let name = QoLBackupFolder.displayName else {
+            QoLBackupFolder.pick(from: self) { [weak self] in self?.tableView.reloadData() }
+            return
+        }
+        let sheet = UIAlertController(title: "Backups are also copied to \(name)", message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Pick Another Folder", style: .default) { [weak self] _ in
+            guard let self else { return }
+            QoLBackupFolder.pick(from: self) { [weak self] in self?.tableView.reloadData() }
+        })
+        sheet.addAction(UIAlertAction(title: "Stop Copying There", style: .destructive) { [weak self] _ in
+            QoLBackupFolder.clear()
+            self?.tableView.reloadData()
+        })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = tableView
+            popover.sourceRect = tableView.rectForRow(at: IndexPath(row: 3, section: Section.actions.rawValue))
+        }
+        present(sheet, animated: true)
     }
 
     private func tappedBackup(_ backup: BackupFile, sourceView: UIView?) {
@@ -164,7 +189,7 @@ extension QoLSavesViewController: UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section)! {
-        case .actions: return 3
+        case .actions: return 4
         case .backups: return max(backups.count, 1)
         case .states: return max(stateRows.count, 1)
         }
@@ -180,7 +205,7 @@ extension QoLSavesViewController: UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         Section(rawValue: section) == .actions
-            ? "Auto Backup saves your saves and each game's newest save states when you close a game (at most every 30 minutes, the last 5 kept)."
+            ? "Auto Backup saves your saves, each game's newest save states and your game list when you close a game (at most every 30 minutes, the last 5 kept)."
             : nil
     }
 
@@ -213,6 +238,14 @@ extension QoLSavesViewController: UITableViewDataSource, UITableViewDelegate {
                 content.text = "Restore Backup"
                 content.secondaryText = "From a zip in Files"
                 content.image = UIImage(systemName: "arrow.uturn.backward.circle.fill")
+            case 3:
+                content.text = "Copy Backups Outside the App"
+                if let name = QoLBackupFolder.displayName {
+                    content.secondaryText = "To \(name). These survive even if Manic is deleted."
+                } else {
+                    content.secondaryText = "Off. Pick a folder in iCloud Drive or On My iPhone so a copy survives if Manic is ever deleted."
+                }
+                content.image = UIImage(systemName: "externaldrive.fill.badge.checkmark")
             default:
                 content.text = "Auto Backup"
                 content.image = UIImage(systemName: "clock.arrow.circlepath")

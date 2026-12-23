@@ -59,9 +59,10 @@ enum QoLAutoBackup {
                                                options: ShareManager.BackupOptions(newestStatesOnly: true, compress: true),
                                                qos: .utility) { zipUrl in
             isRunning = false
-            if zipUrl != nil {
+            if let zipUrl {
                 UserDefaults.standard.set(Date(), forKey: lastKey)
                 pruneOld()
+                QoLBackupFolder.copy(zipUrl) //the copy outside the app, if a folder is chosen
                 NotificationCenter.default.post(name: .QoLBackupsChanged, object: nil)
                 Log.debug("Auto Backup written: \(name)")
             }

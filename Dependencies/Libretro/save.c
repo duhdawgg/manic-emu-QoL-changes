@@ -109,13 +109,14 @@ static void autosave_thread(void *data)
       {
          intfstream_t *file = NULL;
 
+         /* Manic EMU QoL: uncompressed saves go through filestream_write_file, which swaps
+          * the new file in whole (never a half-written save after a crash or power loss). */
+         if (!(save->flags & AUTOSAVE_FLAG_COMPRESS_FILES))
+            filestream_write_file(save->path, save->buffer, save->bufsize);
          /* Should probably deal with this more elegantly. */
-         if (save->flags & AUTOSAVE_FLAG_COMPRESS_FILES)
+         else
             file = intfstream_open_rzip_file(save->path,
                   RETRO_VFS_FILE_ACCESS_WRITE);
-         else
-            file = intfstream_open_file(save->path,
-                  RETRO_VFS_FILE_ACCESS_WRITE, RETRO_VFS_FILE_ACCESS_HINT_NONE);
 
          if (file)
          {

@@ -2852,7 +2852,16 @@ extension PlayViewController {
             UIView.makeToast(message: "No save state yet: tap Save first")
             return
         }
-        loadState(newest)
+        //Keep the spot being left as an auto save first, so a long press by mistake can be undone
+        //(game menu > Save States, the newest auto save)
+        saveState(type: .autoSaveState) { [weak self] in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.loadState(newest)
+                UIView.makeToast(message: "Loaded your newest save. Where you were is kept as the newest auto save.",
+                                 identifier: "qolQuickLoadUndo")
+            }
+        }
     }
     
     /// Azahar / Citra / Wii motion rotation: 0 portrait, 1 landscapeLeft, 2 upside down, 3 landscapeRight.

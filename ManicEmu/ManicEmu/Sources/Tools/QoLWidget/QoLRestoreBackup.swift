@@ -50,10 +50,17 @@ struct QoLBackupManifest: Codable {
 }
 
 enum QoLRestoreBackup {
+    /// The game list (a copy of the library database) in backups from the safety build on.
+    static let libraryFileName = "library.realm"
+    
     /// What was found in the zip, before anything is changed.
     private struct Found {
         var root: URL
         var manifest: QoLBackupManifest?
+        var library: URL? {
+            let url = root.appendingPathComponent(QoLRestoreBackup.libraryFileName)
+            return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        }
         /// "<system>/<game>" folders under Saves and States.
         var saveFolders: [String]
         var stateFolders: [String]
@@ -193,6 +200,26 @@ enum QoLRestoreBackup {
     // MARK: Confirm and restore
 
     private static func confirm(_ found: Found) {
+        //An empty library and a backup with the game list in it: bring the list back first (on the next start)
+        if let library = found.library,
+           Database.realm.objects(Game.self).where({ !$0.isDeleted }).isEmpty {
+            UIView.makeAlert(title: "Restore Your Games",
+                             detail: "Your library is empty, and this backup has your game list in it. Restore the list, with every game's save states? Your game files have to still be in Files > Manic EMU > Datas.\n\nManic then has to be closed and opened again.",
+                             confirmTitle: "Restore",
+                             cancelAction: { cleanUp() },
+                             confirmAction: {
+                let staged = QoLDatabaseSafety.stagePendingRestore(from: library)
+                cleanUp()
+                if staged {
+                    UIView.makeAlert(title: "Almost Done",
+                                     detail: "Close Manic (swipe it away in the app switcher) and open it again. Your games come back when it starts. Then use Restore Backup once more for the newest saves.",
+                                     cancelTitle: "OK")
+                } else {
+                    UIView.makeToast(message: "Couldn't prepare the game list. Nothing was changed.")
+                }
+            })
+            return
+        }
         let matched = match(found)
         let saveCount = found.saveFolders.filter { matched[$0] != nil }.count
         let stateCount = found.stateFolders.filter { matched[$0] != nil }.reduce(0) { count, folder in

@@ -75,6 +75,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         //日志系统初始化
         LogSetup()
+        //QoL build: a game list restored from a backup goes in before anything opens the database
+        QoLDatabaseSafety.applyPendingRestoreIfAny()
         
         //禁用UIScrollView的iOS26的边缘效果
         UIScrollView.disableEdgeEffect()

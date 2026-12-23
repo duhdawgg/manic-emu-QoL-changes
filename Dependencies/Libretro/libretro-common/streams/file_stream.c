@@ -36,6 +36,7 @@
 
 #include <string/stdstring.h>
 #include <streams/file_stream.h>
+#include <retro_miscellaneous.h>
 #define VFS_FRONTEND
 #include <vfs/vfs_implementation.h>
 
@@ -569,10 +570,63 @@ error:
    return 0;
 }
 
+#if defined(__APPLE__) || defined(__linux__)
+#include <fcntl.h>
+#include <unistd.h>
+/* Manic EMU QoL: push a written file to storage before it's renamed into place. */
+static void manic_sync_file(const char *path)
+{
+   int fd = open(path, O_RDONLY);
+   if (fd >= 0)
+   {
+      fsync(fd);
+      close(fd);
+   }
+}
+#else
+static void manic_sync_file(const char *path) { (void)path; }
+#endif
+
+/* Manic EMU QoL: the old contents stay until the new ones are complete. The data goes to
+ * "<path>.manic-new" first and that file is renamed over the old one (an atomic swap), so a
+ * crash or power loss while writing leaves the old file or the new one, never half of one.
+ * In-game saves (SRAM, up to every 10 s by the autosave thread) are written this way. If the
+ * new file can't be made or renamed, it falls back to writing in place, as before. */
+static bool manic_write_file_replacing(const char *path, const void *data, int64_t size)
+{
+   char tmp_path[PATH_MAX_LENGTH];
+   int64_t ret = 0;
+   int flushed = -1;
+   RFILE *file = NULL;
+   if (!path || strlen(path) + sizeof(".manic-new") > sizeof(tmp_path))
+      return false;
+   snprintf(tmp_path, sizeof(tmp_path), "%s.manic-new", path);
+   file = filestream_open(tmp_path,
+         RETRO_VFS_FILE_ACCESS_WRITE,
+         RETRO_VFS_FILE_ACCESS_HINT_NONE);
+   if (!file)
+      return false;
+   ret     = filestream_write(file, data, size);
+   flushed = filestream_flush(file);
+   if (filestream_close(file) != 0)
+      free(file);
+   if (ret == size && flushed == 0)
+   {
+      manic_sync_file(tmp_path);
+      if (filestream_rename(tmp_path, path) == 0)
+         return true;
+   }
+   filestream_delete(tmp_path);
+   return false;
+}
+
 bool filestream_write_file(const char *path, const void *data, int64_t size)
 {
    int64_t ret   = 0;
-   RFILE *file   = filestream_open(path,
+   RFILE *file   = NULL;
+   if (manic_write_file_replacing(path, data, size))
+      return true;
+   file = filestream_open(path,
          RETRO_VFS_FILE_ACCESS_WRITE,
          RETRO_VFS_FILE_ACCESS_HINT_NONE);
    if (!file)

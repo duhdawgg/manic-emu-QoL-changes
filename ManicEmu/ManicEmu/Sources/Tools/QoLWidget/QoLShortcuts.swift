@@ -29,6 +29,8 @@ struct QoLGameEntity: AppEntity {
     /// Main thread (Realm). Games of the systems this build ships, most recently played first.
     @MainActor
     static func library() -> [QoLGameEntity] {
+        //Before the phone's first unlock the library can't be read: no games, and nothing else is touched
+        guard QoLDatabaseSafety.databaseFileReadable else { return [] }
         let shipped = Set(System.allCases.map { $0.gameType })
         let games = Database.realm.objects(Game.self)
             .filter("isDeleted == false")

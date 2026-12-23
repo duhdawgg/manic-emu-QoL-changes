@@ -93,6 +93,59 @@ enum QoLDatabaseSafety {
         return true
     }
 
+    // MARK: Game list from a backup (Restore Backup, with an empty library)
+    
+    private static var pendingRestoreURL: URL { folder.appendingPathComponent("restore-pending.realm") }
+    
+    /// Keeps the backup's game list to be put in place at the next start (the open database can't be swapped while running).
+    static func stagePendingRestore(from library: URL) -> Bool {
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? fm.removeItem(at: pendingRestoreURL)
+            try fm.copyItem(at: library, to: pendingRestoreURL)
+            log("A game list from a backup is ready; it goes in at the next start")
+            return true
+        } catch {
+            log("Couldn't keep the backup's game list: \(error.localizedDescription)")
+            return false
+        }
+    }
+    
+    /// First thing at launch, before anything opens the database. The list it replaces is kept in Documents/Library Problems.
+    static func applyPendingRestoreIfAny() {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: pendingRestoreURL.path), databaseFileReadable else { return }
+        let live = URL(fileURLWithPath: R.Path.RealmFilePath)
+        let stamp = Int(Date().timeIntervalSince1970)
+        let aside = URL(fileURLWithPath: R.Path.Document).appendingPathComponent("Library Problems/\(stamp) before restore")
+        let keptOld = aside.appendingPathComponent(live.lastPathComponent)
+        var movedOld = false
+        do {
+            try fm.createDirectory(at: live.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if fm.fileExists(atPath: live.path) {
+                try fm.createDirectory(at: aside, withIntermediateDirectories: true)
+                try fm.moveItem(at: live, to: keptOld)
+                movedOld = true
+                //the old list's helper files belong to it, not to the restored one
+                for suffix in [".lock", ".note", ".management"] {
+                    let url = URL(fileURLWithPath: live.path + suffix)
+                    if fm.fileExists(atPath: url.path) {
+                        try? fm.moveItem(at: url, to: aside.appendingPathComponent(url.lastPathComponent))
+                    }
+                }
+            }
+            try fm.moveItem(at: pendingRestoreURL, to: live)
+            log("Put the game list from a backup in place (the one it replaced is in Library Problems/\(stamp) before restore)")
+        } catch {
+            //put the old list back rather than start with none
+            if movedOld, !fm.fileExists(atPath: live.path) {
+                try? fm.moveItem(at: keptOld, to: live)
+            }
+            log("Couldn't put the backup's game list in place: \(error.localizedDescription)")
+        }
+    }
+    
     static func log(_ text: String) {
         Log.error("[Library] \(text)")
         let folder = URL(fileURLWithPath: R.Path.Document).appendingPathComponent("Logs")
