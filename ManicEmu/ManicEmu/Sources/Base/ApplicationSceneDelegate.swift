@@ -63,6 +63,10 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
                         if connectionOptions.urlContexts.count > 0 {
                             self.scene(scene, openURLContexts: connectionOptions.urlContexts)
                         }
+                        //QoL build: the app was started from one of its icon's quick actions
+                        if let shortcutItem = connectionOptions.shortcutItem {
+                            _ = self.handleQuickAction(shortcutItem)
+                        }
                         
                         CheevosBridge.setup(with: R.Config.AppVersion, requireCredentials: {
                             if let user = AchievementsUser.getUser() {
@@ -196,6 +200,31 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         QoLShortcuts.refreshGameNames()
     }
     
+    /// QoL build: a game link (widget, "Copy game link") or an icon quick action.
+    private func openGameLink(gameID: String) {
+        if PlayViewController.isGaming {
+            //a game is running: close it properly first (starting the other one over it
+            //would dismiss it without closing it); the same game is left as it is
+            PlayViewController.switchToGame(id: gameID)
+            return
+        }
+        Self.launchGameID = gameID
+        //starts it once the app can show it
+        Self.launchPendingGameWhenReady()
+    }
+    
+    /// QoL build: long-press the app icon > one of the last games (`QoLWidgetWriter.updateQuickActions`).
+    private func handleQuickAction(_ shortcutItem: UIApplicationShortcutItem) -> Bool {
+        guard shortcutItem.type == QoLWidgetWriter.quickActionType,
+              let gameID = shortcutItem.userInfo?["id"] as? String else { return false }
+        openGameLink(gameID: gameID)
+        return true
+    }
+    
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(handleQuickAction(shortcutItem))
+    }
+    
     func sceneDidEnterBackground(_ scene: UIScene) {
         //QoL build: widgets' data, before the app is suspended
         QoLWidgetWriter.refresh(after: 0)
@@ -267,19 +296,12 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
                         EmulatorInteractionKit.processGames(type: .melocafe, callbackUrl: url)
                     } else if url.host == "widget" {
                         //QoL build: a widget with no game to show only opens the app
-                    } else if PlayViewController.isGaming {
-                        //QoL build: a game link or widget tap while a game is running leaves that game alone
-                        //(starting another one from here would dismiss the running game without closing it)
-                        Log.debug("Game link ignored, a game is running: \(url)")
                     } else {
-                        Self.launchGameID = url.lastPathComponent
+                        openGameLink(gameID: url.lastPathComponent)
                     }
                 }
             }
         }
-        
-        //QoL build: start the linked game once the app can show it (see launchPendingGameWhenReady)
-        Self.launchPendingGameWhenReady()
         
         DispatchQueue.global().async {
             let allSupportExtentions = FileType.allSupportFileExtension()

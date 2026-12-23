@@ -29,6 +29,8 @@ enum QoLChangelog {
         Entry(build: 273, date: "Dec 23, 2026", changes: [
             "Fixed: your whole library could disappear after the phone restarted. If Manic was started before the phone was unlocked (Siri asking for your games, a background refresh), it couldn't read the game list and the original Manic code deleted it. Now it's never deleted.",
             "Manic keeps a copy of your game list (two, in fact) and uses it if the list is ever damaged. Anything that goes wrong is written to Files > Manic EMU > Logs > library-log.txt.",
+            "Widgets and the app icon: tapping a different game while another one is still open (in the background) now closes the open one, its spot saved, and starts the one you tapped. Before, it went back to the open game.",
+            "Long-press the Manic EMU icon on the Home Screen: your last 4 games are listed there. Tap one to start it.",
         ]),
         Entry(build: 266, date: "Dec 20, 2026", changes: [
             "Keep Game Open (Settings > Gameplay, on): while you use other apps, the game stays open and paused for up to an hour, so going back or tapping the widget is instant. Your music keeps playing.",

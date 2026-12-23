@@ -35,11 +35,43 @@ enum QoLWidgetWriter {
 
     /// Main thread. Requests coming within `delay` of each other are written once.
     static func refresh(after delay: TimeInterval = 1) {
-        guard QoLWidgetStore.directory != nil, !isScheduled else { return }
+        guard !isScheduled else { return }
         isScheduled = true
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             isScheduled = false
-            write()
+            updateQuickActions()
+            if QoLWidgetStore.directory != nil {
+                write()
+            }
+        }
+    }
+
+    /// Long-press the app icon: the last games played, newest first (iOS shows 4 at most).
+    /// Needs no App Group, so it works even when the widgets can't get their data.
+    static let quickActionType = "QoLPlayGame"
+    private static let quickActionCount = 4
+
+    private static func updateQuickActions() {
+        //before the first unlock the library is a throwaway empty list (QoLDatabaseSafety): keep the old ones
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
+        let shipped = Set(System.allCases.map { $0.gameType })
+        let games = Database.realm.objects(Game.self)
+            .filter("isDeleted == false AND latestPlayDate != nil")
+            .sorted(byKeyPath: "latestPlayDate", ascending: false)
+        var items = [UIApplicationShortcutItem]()
+        for game in games {
+            guard items.count < quickActionCount else { break }
+            guard shipped.contains(game.gameType) else { continue }
+            items.append(UIApplicationShortcutItem(type: quickActionType,
+                                                   localizedTitle: game.displayName,
+                                                   localizedSubtitle: game.gameType.localizedShortName,
+                                                   icon: UIApplicationShortcutIcon(systemImageName: "play.fill"),
+                                                   userInfo: ["id": game.id as NSString]))
+        }
+        let current = UIApplication.shared.shortcutItems ?? []
+        if current.map({ [$0.type, $0.localizedTitle, $0.localizedSubtitle ?? "", ($0.userInfo?["id"] as? String) ?? ""] })
+            != items.map({ [$0.type, $0.localizedTitle, $0.localizedSubtitle ?? "", ($0.userInfo?["id"] as? String) ?? ""] }) {
+            UIApplication.shared.shortcutItems = items
         }
     }
 
