@@ -19,13 +19,70 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 22, 2026", changes: [
-            "Widgets: tapping a game now starts that game when another one is still open in the background (it went back to the open game before). The open game is closed first, and Resume Games saves its spot as usual.",
+        Entry(build: nil, date: "Dec 23, 2026", changes: [
+            "Fixed: your whole library could disappear after the phone restarted. If Manic was started before the phone was unlocked (Siri asking for your games, a background refresh), it couldn't read the game list and the original Manic code deleted it. Now it's never deleted.",
+            "Manic keeps a copy of your game list (two, in fact) and uses it if the list is ever damaged. Anything that goes wrong is written to Files > Manic EMU > Logs > library-log.txt.",
+            "Widgets and the app icon: tapping a different game while another one is still open (in the background) now closes the open one, its spot saved, and starts the one you tapped. Before, it went back to the open game.",
             "Long-press the Manic EMU icon on the Home Screen: your last 4 games are listed there. Tap one to start it.",
+        ]),
+        Entry(build: 266, date: "Dec 20, 2026", changes: [
+            "Keep Game Open (Settings > Gameplay, on): while you use other apps, the game stays open and paused for up to an hour, so going back or tapping the widget is instant. Your music keeps playing.",
+            "While you're away, Manic lets go of memory it doesn't need (picture caches), so iOS is less likely to close it when another app needs room.",
+        ]),
+        Entry(build: 262, date: "Dec 20, 2026", changes: [
+            "Your spot is saved the moment you leave a game (home, app switcher), so when iOS closes Manic in the background you don't go back to an old spot.",
+            "A widget tap, game link or Siri goes straight back into the game from where you left off, without the Continue? question. Tapping a game in the library still asks.",
+        ]),
+        Entry(build: 257, date: "Dec 20, 2026", changes: [
+            "Settings is shorter: everything is in 7 groups (Gameplay, Display & Performance, Appearance, Controls & Sound, Saves & Library, System, App), each one row that opens when you tap it. Opening one closes the others. Nothing was removed.",
+            "Older notes below name the old places: Play is now Gameplay or Display & Performance, Look & Sound is Appearance or Controls & Sound, Library is Saves & Library.",
+        ]),
+        Entry(build: 253, date: "Dec 20, 2026", changes: [
+            "Quick Save button: a small Save button at the top middle of the game screen. Tap it to save a state, hold it to load your newest one, without opening the menu. Your skins aren't changed. Turn it off in Settings > Play > Quick Save Button.",
+            "Play stats: a game's info page now shows how long you played it this week and in the last 30 days, under the total. Counting starts with this build.",
+        ]),
+        Entry(build: 248, date: "Dec 20, 2026", changes: [
+            "New Saves tab (the middle one): Back Up Now, Restore Backup, the Auto Backup switch, your backups (tap one to restore, share or delete it) and every game's save states (pick one to play from it).",
+            "Import moved to the + button at the top of Games. It's the same screen as before.",
+            "Dark mode is easier to read: grey text and the faint hints, placeholders and arrows are brighter.",
+            "Pop-ups and menus dim what's behind them more, so they stand out from the library.",
+            "The game menu while playing has taller rows and bigger icons, easier to hit with a thumb. Your skins and controls aren't changed.",
+            "OLED Black (Settings > Look & Sound): true black backgrounds in dark mode. Reopen the app after switching it.",
+        ]),
+        Entry(build: 243, date: "Dec 19, 2026", changes: [
+            "Smaller app: about 50 MB less on the phone (debugging names taken out of the app and cores) and English only.",
+            "Auto Backup (Settings > Library, on): when you close a game, your saves and each game's newest save states are backed up to Files > Manic EMU > Backups, at most every 30 minutes, the last 5 kept. Restore Backup reads them.",
+            "Siri and Shortcuts: \"Continue playing in Manic EMU\" starts your last game, and the Play Game action starts any game. For JIT, make a shortcut that turns on LocalDevVPN (Set VPN) and then plays a game.",
+            "Built-in cheat list: in a game's Cheat Codes, tap search, then Built-in Cheat List. It finds your game's cheats (DS, GBA, GBC, GB) so you just tick the ones you want. They're added switched off.",
+        ]),
+        Entry(build: 235, date: "Dec 19, 2026", changes: [
+            "Tapping a game on a widget starts that game again. It only opened the app: the game was started before the app was ready. Now it waits until the app is up, then starts it (also for game links).",
+        ]),
+        Entry(build: 231, date: "Dec 19, 2026", changes: [
+            "DS at Resolution 2x to 4x should run at full speed now. Each frame waited 20 to 35 ms for the graphics chip to hand the picture back (your game log showed it). Now the picture is drawn straight into memory the app can read, with no hand-back. If that can't be set up on a phone, it falls back to the old way, and the game log says which one it uses.",
+        ]),
+        Entry(build: 224, date: "Dec 19, 2026", changes: [
+            "Dynamic Island: while you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back to your game. Turn it off in Settings > Play > Dynamic Island.",
+            "Restore Backup (Settings > Library): puts a Back Up Saves zip back into your games. Save states are added (ones you already have are skipped); saves replace the ones on the phone, which are kept in Files > Manic EMU > Before Restore first. New backups also note each state's date and kind, so they come back exactly.",
+            "Auto Cool-Down (Settings > Play, on by default): when the phone gets hot, DS and 3DS games drop to 1x and 120 Hz turns off. Once it has cooled down for 2 minutes, your settings come back. Nothing is saved, and a resolution you pick meanwhile stays.",
+        ]),
+        Entry(build: 215, date: "Dec 19, 2026", changes: [
+            "Sharper Motion (Settings > Play, and a switch in the game menu): less blur when things move, like an old CRT. At 120 Hz each frame is shown once and the next refresh is black. The picture gets darker (HDR helps) and some people see flicker, so it's off by default. It turns 120 Hz on for games, and pauses itself in fast-forward and Low Power Mode.",
+            "Pokemon hacks that changed their ROM's ID (like Polished Crystal) now get a cover too: the version in the name or ROM title (Crystal, FireRed, Platinum...) picks the base box. Tap Free Covers in Cover Scraping to fill them in.",
+            "Fast-forward keeps the sound buffer half full while it runs. It could end low, and then the sound broke up for a while after going back to 1x.",
+            "When the sound runs out for a moment, it's now silence instead of a bit of old sound played again.",
+            "The game log (Files > Manic EMU > Logs) now also notes every 5 seconds how long each frame takes, how full the sound buffer is, any gaps in the sound, and how hot the phone is. DS games add a line saying where each frame's time goes (emulation, graphics, hand-over) and whether JIT is on.",
         ]),
         Entry(build: 206, date: "Dec 18, 2026", changes: [
             "Widgets: long-press the Home Screen, tap Edit > Add Widget and pick Manic EMU. Continue Playing shows your last game (small or medium; also on the Lock Screen), Recent Games your last 4 or 8. Tap a game to start it. They fill in after you play a game.",
             "Opening a game link (or a widget) while a game is running now leaves that game alone instead of starting the other one over it.",
+        ]),
+        Entry(build: 202, date: "Dec 18, 2026", changes: [
+            "ROM hacks get covers: when a game's name matches no box, the app looks inside the ROM. A ROM hack keeps its base game's ID, so it gets that game's box with a gold frame and a black banner with the hack's name (Pokemon Unbound shows FireRed's box with POKEMON / UNBOUND). Renaming the game redraws the banner. A normal game saved under an odd file name is recognised too and gets its plain box. Tap Free Covers in Cover Scraping to fill in games you already have.",
+        ]),
+        Entry(build: 195, date: "Dec 18, 2026", changes: [
+            "Covers work again: the site covers came from was emptied, so no game could find one. Cover names for 3DS, DS, GBA, GBC and GB now come with the app and the pictures load from GitHub. Matching is smarter too: \"Pokemon Platinum\", \"PokemonFireRed\" or a number in front of the name still find the right box, and USA boxes come first. Use Free Covers (in Cover Scraping) to fill in games that have none.",
+            "Skins: a skin with a layout type this version doesn't know no longer loses its other layouts on import.",
         ]),
         Entry(build: 191, date: "Dec 18, 2026", changes: [
             "DS at Resolution 2x to 4x now shows through the same display as every other system: your look applies as chosen, HDR works there too, and the 120 Hz option measures the screen properly, so fast-forward no longer leaves the picture flickering at half speed. The picture is the same as before, handed over one frame later.",

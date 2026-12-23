@@ -105,6 +105,8 @@ static OSStatus audio_write_cb(void *userdata,
 
       /* Seems to be needed. */
       memset(outbuf, 0, write_avail);
+      /* Manic QoL build: the game log (all of it is silence) */
+      manic_timing_audio_underrun((unsigned)number_frames);
 
       slock_unlock(dev->lock);
 

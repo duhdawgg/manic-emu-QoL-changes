@@ -194,6 +194,10 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         //QoL build: widgets' data (renamed, deleted or new covers since the last time)
         QoLWidgetWriter.refresh(after: 3)
+        //QoL build: a Dynamic Island left from a game that's no longer open
+        QoLLiveActivity.endLeftovers()
+        //QoL build: Siri's game names (Play Game) follow the library
+        QoLShortcuts.refreshGameNames()
     }
     
     /// QoL build: a game link (widget, "Copy game link") or an icon quick action.
@@ -205,13 +209,8 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
             return
         }
         Self.launchGameID = gameID
-        if let window, let _ = window.rootViewController {
-            //页面已经初始化好了，在这里处理, 如果没有初始化好，则交给GamesViewController处理
-            Self.launchGameID = nil
-            if let game = Database.realm.object(ofType: Game.self, forPrimaryKey: gameID) {
-                game.handleTapAction(forceQuick: true, in: nil)
-            }
-        }
+        //starts it once the app can show it
+        Self.launchPendingGameWhenReady()
     }
     
     /// QoL build: long-press the app icon > one of the last games (`QoLWidgetWriter.updateQuickActions`).
@@ -229,6 +228,49 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidEnterBackground(_ scene: UIScene) {
         //QoL build: widgets' data, before the app is suspended
         QoLWidgetWriter.refresh(after: 0)
+        //QoL build: a fresh copy of the library to fall back on (at most every 10 minutes)
+        QoLDatabaseSafety.backUp(realm: Database.realm, minimumInterval: 600)
+        //QoL build: no game open, so nothing should keep the app running (QoLKeepAlive)
+        if !PlayViewController.isGaming {
+            QoLKeepAlive.appEnteredBackgroundWithoutGame()
+        }
+    }
+    
+    /// QoL build: a game link (widget tap, "Copy game link", Shortcuts) starts its game only once
+    /// the app is in front with its home screen showing. Started earlier (a cold start, right after
+    /// the root view is set, or while the app is still coming back from the background) the game
+    /// screen can't be presented and nothing happens: widget taps only opened the app (owner, Dec 19).
+    /// Checks every 0.25 s for up to 30 s (first launch after an update unpacks resources); the first caller that finds it ready starts the game.
+    static func launchPendingGameWhenReady(attempt: Int = 0) {
+        guard let gameID = launchGameID else { return }
+        let window = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.delegate as? ApplicationSceneDelegate }
+            .first?.window
+        let ready = UIApplication.shared.applicationState == .active
+            && window?.rootViewController is HomeViewController
+            && window?.rootViewController?.viewIfLoaded?.window != nil
+            && !PlayViewController.isGaming
+        guard ready else {
+            if attempt < 120 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    launchPendingGameWhenReady(attempt: attempt + 1)
+                }
+            } else {
+                Log.debug("Game link dropped, the app wasn't ready in 30 s: \(gameID)")
+                launchGameID = nil
+            }
+            return
+        }
+        launchGameID = nil
+        if let game = Database.realm.object(ofType: Game.self, forPrimaryKey: gameID), !game.isDeleted {
+            //a game link goes on from where the game was left, without the Continue? question
+            PlayViewController.continueWithoutAskingOnce = true
+            game.handleTapAction(forceQuick: true, in: window?.windowScene)
+            //if the tap didn't reach startGame, a later library tap must still ask
+            PlayViewController.continueWithoutAskingOnce = false
+        } else {
+            UIView.makeToast(message: "That game isn't in your library any more.")
+        }
     }
     
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {

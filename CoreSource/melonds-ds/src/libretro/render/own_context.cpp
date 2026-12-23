@@ -50,6 +50,10 @@ void MelonDsDs::OwnGl::Destroy() noexcept {
     s_context = nullptr;
 }
 
+void* MelonDsDs::OwnGl::NativeContext() noexcept {
+    return s_context;
+}
+
 void* MelonDsDs::OwnGl::GetProcAddress(const char* name) noexcept {
     // Every OpenGL ES function is an exported symbol of OpenGLES.framework, which the core links.
     return dlsym(RTLD_DEFAULT, name);
@@ -119,5 +123,9 @@ void MelonDsDs::OwnGl::Destroy() noexcept {
 
 void* MelonDsDs::OwnGl::GetProcAddress(const char* name) noexcept {
     return reinterpret_cast<void*>(eglGetProcAddress(name));
+}
+
+void* MelonDsDs::OwnGl::NativeContext() noexcept {
+    return nullptr;
 }
 #endif

@@ -119,4 +119,17 @@ enum ExtraKey: String {
     case hdr
     /// Settings > Look & Sound > HDR Brightness: how bright normal white is in HDR, in nits.
     case hdrBrightness
+    /// Settings > Play > Sharper Motion: at 120 Hz, a black refresh between frames (black frame insertion).
+    case sharperMotion
+    /// Settings > Play > Dynamic Island: the game's cover and play time in the Dynamic Island and on
+    /// the Lock Screen while Manic is in the background (on by default).
+    case dynamicIsland
+    /// Settings > Play > Auto Cool-Down: when the phone gets hot, 1x and 60 Hz until it cools (on by default).
+    case autoCoolDown
+    /// Settings > Library > Auto Backup: a backup into Files > Manic EMU > Backups when a game closes (on by default).
+    case autoBackup
+    /// Settings > Play > Quick Save Button: a Save pill at the top of the game screen; tap saves, long press loads (on by default).
+    case quickSaveButton
+    /// Settings > Gameplay > Keep Game Open: keep the app running for up to an hour while a game is open in the background (on by default).
+    case keepGameOpen
 }

@@ -28,6 +28,9 @@ namespace MelonDsDs::OwnGl {
 
     // OpenGL function lookup, for glsm (as the frontend's get_proc_address would be).
     void* GetProcAddress(const char* name) noexcept;
+
+    // iOS: the EAGLContext (for CoreVideo's texture cache); nullptr elsewhere.
+    void* NativeContext() noexcept;
 }
 
 #endif // MELONDSDS_RENDER_OWN_CONTEXT_HPP

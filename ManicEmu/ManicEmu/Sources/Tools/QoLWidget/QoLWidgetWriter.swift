@@ -52,6 +52,8 @@ enum QoLWidgetWriter {
     private static let quickActionCount = 4
 
     private static func updateQuickActions() {
+        //before the first unlock the library is a throwaway empty list (QoLDatabaseSafety): keep the old ones
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
         let shipped = Set(System.allCases.map { $0.gameType })
         let games = Database.realm.objects(Game.self)
             .filter("isDeleted == false AND latestPlayDate != nil")
@@ -166,7 +168,9 @@ enum QoLWidgetWriter {
                 try? data.write(to: url, options: .atomic)
             }
             // Pictures no longer listed.
-            for name in (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [] where !keep.contains(name) {
+            // (The Dynamic Island's cover, island-*, is QoLLiveActivity's.)
+            for name in (try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? []
+            where !keep.contains(name) && !name.hasPrefix(QoLLiveActivity.islandPrefix) {
                 try? fileManager.removeItem(at: directory.appendingPathComponent(name))
             }
             if changed {

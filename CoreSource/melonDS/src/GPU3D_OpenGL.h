@@ -45,6 +45,11 @@ public:
     void Stop(const GPU& gpu) override;
     u32* GetLine(int line) override;
 
+    // Manic QoL build: time GetLine spent waiting for the 3D frame (its buffer map), in
+    // nanoseconds, and how often; melonDS DS logs and clears them (game log timing line)
+    static inline long long ManicCaptureWaitNs = 0;
+    static inline unsigned ManicCaptureWaits = 0;
+
     void SetupAccelFrame() override;
     void PrepareCaptureFrame() override;
     void Blit(const GPU& gpu) override;

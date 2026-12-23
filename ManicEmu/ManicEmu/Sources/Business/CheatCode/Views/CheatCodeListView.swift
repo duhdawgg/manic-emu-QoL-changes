@@ -182,14 +182,29 @@ class CheatCodeListView: BaseView {
                         self.updateContents()
                     })
                 } else if (datas.count == 0 && index == 0) || index == 2 {
-                    //search
-                    UIView.makeAlert(title: R.string.localizable.searchCheatCodes(),
-                                     detail: R.string.localizable.jumpThirdPartAlert(),
-                                     cancelTitle: R.string.localizable.gotIt(),
-                                     cancelAction: { [weak self] in
-                        guard let self else { return }
-                        GamehackingView.show(game: self.game)
-                    })
+                    //search (QoL build: the built-in cheat list first, for DS/GBA/GBC/GB)
+                    let searchWeb = {
+                        UIView.makeAlert(title: R.string.localizable.searchCheatCodes(),
+                                         detail: R.string.localizable.jumpThirdPartAlert(),
+                                         cancelTitle: R.string.localizable.gotIt(),
+                                         cancelAction: { [weak self] in
+                            guard let self else { return }
+                            GamehackingView.show(game: self.game)
+                        })
+                    }
+                    if QoLCheatList.isSupported(game.gameType) {
+                        ChevronSheetView.show(stringOptions: ["Built-in Cheat List", R.string.localizable.searchCheatCodes()],
+                                              completion: { [weak self] optionIndex in
+                            guard let self, let optionIndex else { return }
+                            if optionIndex == 0 {
+                                QoLCheatList.show(for: self.game, in: self.hostingWindowScene)
+                            } else {
+                                searchWeb()
+                            }
+                        })
+                    } else {
+                        searchWeb()
+                    }
                     
                 } else if (datas.count == 0 && index == 2) || index == 3 {
                     //more...

@@ -55,8 +55,9 @@ done
 [ "$(grep -c 'setHDREnabled(Self.hdrEnabled, paperWhiteNits: Float(SettingItem.hdrBrightnessNits))' "$P")" -eq 2 ] \
     || fail "PlayViewController doesn't set HDR before each game and on changes"
 grep -q 'return UIScreen.main.potentialEDRHeadroom > 1.0' "$APP/Business/Settings/Models/SettingItem.swift" || fail "HDR isn't limited to HDR screens"
-awk '/^enum ExtraKey: String \{$/ {p=1} p && /case hdr$/ {h=NR} p && /case hdrBrightness$/ {b=NR} p && /^}$/ {e=NR; exit}
-     END {exit !(h && b == h + 2 && e == b + 1)}' "$APP/Business/Common/Models/ExtraKey.swift" || fail "ExtraKey's HDR cases aren't the last ones"
+# appended at the end (only cases added after them, Sharper Motion, may follow)
+awk '/^enum ExtraKey: String \{$/ {p=1} p && /case hdr$/ {h=NR} p && /case hdrBrightness$/ {b=NR} p && /^    case / && b && NR > b {later++} p && /^}$/ {e=NR; exit}
+     END {exit !(h && b == h + 2 && later <= 1)}' "$APP/Business/Common/Models/ExtraKey.swift" || fail "ExtraKey's HDR cases aren't at the end"
 # The first frame with HDR on at the game's start doesn't use the HDR buffer before it exists
 # (build-176 crashed there: it's only made in the resize block at the end of a frame)
 grep -qF 'if (use_main_buffer && vk->main_buffer.image == VK_NULL_HANDLE)' "$LR/gfx/drivers/vulkan.c" \

@@ -124,6 +124,7 @@ class PlayViewController: GameViewController {
     private var isSavingResumeState = false
     /// Runs once the game screen is gone (a widget or game link switching to another game).
     private var onClosed: (() -> Void)? = nil
+    private var lastBackgroundResumeSave: Date? = nil
     private var lastLoadDate: Date? = nil
     
     private var isFullScreen = false
@@ -140,6 +141,8 @@ class PlayViewController: GameViewController {
     private var dsRenderMode: String? = nil
     ///FPS counter (Settings > Play > FPS Counter): label in the top corner, refreshed twice a second.
     private var fpsLabel: UILabel? = nil
+    ///Settings > Play > Quick Save Button: tap saves, long press loads the newest manual state
+    private var quickSaveButton: UIButton? = nil
     private var fpsTimer: Timer? = nil
     ///Whether the game was paused at the counter's previous tick (its next reading is partly paused time).
     private var fpsPausedAtLastTick = true
@@ -153,7 +156,15 @@ class PlayViewController: GameViewController {
     //皮肤中的Switch绑定数据
     private var skinSwitchBindDatas = [String: Bool]()
     
+    /// QoL build: set by a game link (widget tap, "Copy game link", Siri / Shortcuts) right before it starts
+    /// its game, so the game goes straight on from where it was left (Resume Games) without asking: after
+    /// iOS closed the app in the background, a widget tap still stopped at "Continue?" (owner, Dec 20).
+    /// Read once, at the next startGame.
+    static var continueWithoutAskingOnce = false
+    
     static func startGame(game: Game, saveState: GameSaveState? = nil, in scene: UIWindowScene?) {
+        let continueWithoutAsking = continueWithoutAskingOnce
+        continueWithoutAskingOnce = false
         var tabletopPaused = false
         var holdTabletopPause = false
         if #available(iOS 27.1, *) {
@@ -250,7 +261,10 @@ class PlayViewController: GameViewController {
                 }
                 func launchGameByDismissOtherVC() {
                     //Resume Games: offer the spot saved when the game last closed
-                    if saveState == nil, let resumeState = resumeState(for: game) {
+                    if saveState == nil, continueWithoutAsking, let resumeState = resumeState(for: game) {
+                        //game link: straight on, no question
+                        launchGame(saveState: resumeState)
+                    } else if saveState == nil, let resumeState = resumeState(for: game) {
                         let formatter = DateFormatter()
                         formatter.dateStyle = .medium
                         formatter.timeStyle = .short
@@ -357,6 +371,9 @@ class PlayViewController: GameViewController {
     }
     
     //MARK: 生命周期
+    ///Auto Cool-Down's resolution while the phone is hot (not saved on the game); nil otherwise.
+    private var coolDownResolution: GameOption.Resolution? = nil
+    
     deinit {
         Log.debug("✅ \(objectInfo(self)) deinit")
         gameUpdateToken = nil
@@ -455,6 +472,7 @@ class PlayViewController: GameViewController {
         let center = NotificationCenter.default
         notificationTokens.append(center.addObserver(forName: R.NotificationName.FPSCounterChange, object: nil, queue: .main) { [weak self] _ in
             self?.updateFPSCounter()
+            self?.updateQuickSaveButton() //Settings > Play > Quick Save Button posts this too
         })
         notificationTokens.append(center.addObserver(forName: R.NotificationName.HDRChange, object: nil, queue: .main) { [weak self] _ in
             //Settings > Look & Sound > HDR changed while this game is open: shows at the next frame
@@ -465,6 +483,7 @@ class PlayViewController: GameViewController {
             //Settings > Play > 120 Hz switched while this game is open
             guard let self, self.manicGame.isLibretroType else { return }
             LibretroCore.sharedInstance().setHighRefreshRate(Self.highRefreshRateEnabled)
+            LibretroCore.sharedInstance().setSharperMotion(Self.sharperMotionEnabled)
         })
         notificationTokens.append(center.addObserver(forName: .externalGameControllerDidConnect, object: nil, queue: .main) { [weak self] notification in
             //手柄连接
@@ -503,7 +522,17 @@ class PlayViewController: GameViewController {
         notificationTokens.append(center.addObserver(forName: UIScene.willDeactivateNotification, object: nil, queue: .main) { [weak self] notification in
             //进入后台
             guard let self = self else { return }
+            //QoL: iOS may close the app later while it's in the background, so keep the spot now,
+            //while the game is still on screen (its picture is read from the GPU, not allowed in the background)
+            self.saveResumeStateOnLeaving()
             self.pauseEmulationIfNeed()
+        })
+        notificationTokens.append(center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            //QoL: Settings > Gameplay > Keep Game Open (QoLKeepAlive)
+            QoLKeepAlive.appEnteredBackground()
+        })
+        notificationTokens.append(center.addObserver(forName: UIScene.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+            QoLKeepAlive.appWillEnterForeground()
         })
         notificationTokens.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] notification in
             //从后台回到前台
@@ -843,6 +872,9 @@ class PlayViewController: GameViewController {
         
         //发送开始游戏通知
         NotificationCenter.default.post(name: R.NotificationName.StartPlayGame, object: nil)
+        //QoL build: Dynamic Island and Auto Cool-Down follow this game until it closes
+        QoLLiveActivity.gameStarted(manicGame)
+        QoLCoolDown.gameStarted(manicGame)
         
         //添加功能按钮容器按钮
         shortcutsButtonContainer.isHidden = true
@@ -900,6 +932,7 @@ class PlayViewController: GameViewController {
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         repeatTimer.suspend()
+        QoLKeepAlive.gameClosed()
         //清理AirPlay画面
         if let airPlayViewController = ExternalSceneDelegate.airPlayViewController, let airPlayGameView = airPlayViewController.libretroView {
             if manicGame.isLibretroType || manicGame.isJGenesisCore || manicGame.isJ2MECore || manicGame.isRuffleCore {
@@ -927,6 +960,11 @@ class PlayViewController: GameViewController {
         }
         
         removeExternalGameControllerReceivers()
+        if PlayViewController.currentPlayViewController === self {
+            QoLLiveActivity.gameEnded()
+            QoLCoolDown.gameEnded()
+            QoLAutoBackup.gameClosed()
+        }
         PlayViewController.currentPlayViewController = nil
         PlayViewController.refreshExternalInputSink()
         if isBeingDismissed || isMovingFromParent {
@@ -1120,6 +1158,8 @@ extension PlayViewController {
                     self.manicGame.latestPlayDuration = Date().timeIntervalSince1970ms - latestPlayDate.timeIntervalSince1970ms
                     self.manicGame.totalPlayDuration += Double(R.Numbers.AutoSaveGameDuration*1000)
                 }
+                //QoL: the same time per day, for the info page's week / 30 days line
+                QoLPlayStats.add(seconds: R.Numbers.AutoSaveGameDuration, gameId: self.manicGame.id)
                 Log.debug("记录游戏时间")
             }
         }
@@ -2636,6 +2676,7 @@ extension PlayViewController {
         }
         //FPS counter: on top of the (possibly new) skin
         updateFPSCounter()
+        updateQuickSaveButton()
     }
     
     /// Settings > Play > Resume Games (on by default).
@@ -2660,9 +2701,24 @@ extension PlayViewController {
         SettingItem.screenSupportsHDR && (Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false)
     }
     
-    ///Settings > Play > 120 Hz (offered on ProMotion screens only).
-    private static var highRefreshRateEnabled: Bool {
-        UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false)
+    ///Settings > Play > 120 Hz (offered on ProMotion screens only). Sharper Motion needs 120 Hz, so it asks for it too.
+    ///Auto Cool-Down keeps it off while the phone is hot (QoLCoolDown).
+    static var highRefreshRateEnabled: Bool {
+        !QoLCoolDown.isCooling && highRefreshRateWanted
+    }
+    
+    ///What the settings ask for, heat aside.
+    static var highRefreshRateWanted: Bool {
+        UIScreen.main.maximumFramesPerSecond > 60 && ((Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) || sharperMotionWanted)
+    }
+    
+    ///Settings > Play > Sharper Motion: black frame insertion while the screen runs at 120 Hz (RetroArch fork, ui_cocoatouch.m).
+    private static var sharperMotionEnabled: Bool {
+        !QoLCoolDown.isCooling && sharperMotionWanted
+    }
+    
+    private static var sharperMotionWanted: Bool {
+        UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false)
     }
     
     ///Shows or hides the FPS counter (Settings > Play > FPS Counter): the game's frames per
@@ -2729,6 +2785,81 @@ extension PlayViewController {
                 }
             }
         }
+    }
+    
+    ///Settings > Play > Quick Save Button (on by default).
+    static var quickSaveButtonEnabled: Bool {
+        Settings.defalut.getExtraBool(key: ExtraKey.quickSaveButton.rawValue) ?? true
+    }
+    
+    ///Shows or hides the Quick Save button: a small pill at the top middle of the game screen
+    ///(skins keep their buttons away from there; the FPS counter is in the top-left corner).
+    ///Tap: a manual save state, as the game menu's Save State. Long press: loads the newest
+    ///manual save state. Not in RetroAchievements hardcore mode (no save states there).
+    private func updateQuickSaveButton() {
+        let enabled = Self.quickSaveButtonEnabled
+            && manicGame.isLibretroType
+            && manicGame.supportSaveState
+            && !(manicGame.enableAchievements && manicGame.enableHarcore)
+        guard enabled else {
+            quickSaveButton?.removeFromSuperview()
+            quickSaveButton = nil
+            return
+        }
+        if quickSaveButton == nil {
+            var config = UIButton.Configuration.filled()
+            config.image = UIImage(systemName: "bookmark.fill",
+                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
+            config.imagePadding = 4
+            config.title = "Save"
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                var attributes = attributes
+                attributes.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
+                return attributes
+            }
+            config.baseForegroundColor = .white
+            config.baseBackgroundColor = UIColor.black.withAlphaComponent(0.45)
+            config.cornerStyle = .capsule
+            config.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 12)
+            let button = UIButton(configuration: config)
+            button.accessibilityLabel = "Quick save"
+            button.accessibilityHint = "Long press to load your newest save state"
+            button.addTarget(self, action: #selector(quickSaveTapped), for: .touchUpInside)
+            let longPress = UILongPressGestureRecognizer(target: self, action: #selector(quickLoadPressed(_:)))
+            longPress.minimumPressDuration = 0.6
+            button.addGestureRecognizer(longPress)
+            view.addSubview(button)
+            button.snp.makeConstraints { make in
+                make.top.equalTo(view.safeAreaLayoutGuide).offset(4)
+                make.centerX.equalTo(view.safeAreaLayoutGuide)
+                make.height.equalTo(26)
+            }
+            quickSaveButton = button
+        }
+        if let quickSaveButton {
+            view.bringSubviewToFront(quickSaveButton)
+        }
+    }
+    
+    @objc private func quickSaveTapped() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        saveState(type: .manualSaveState)
+    }
+    
+    @objc private func quickLoadPressed(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began else { return }
+        //the long press shouldn't also save when the finger lifts
+        quickSaveButton?.cancelTracking(with: nil)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let newest = manicGame.gameSaveStates
+            .where({ $0.type == .manualSaveState && !$0.isDeleted })
+            .sorted(by: \GameSaveState.date, ascending: false)
+            .first
+        guard let newest else {
+            UIView.makeToast(message: "No save state yet: tap Save first")
+            return
+        }
+        loadState(newest)
     }
     
     /// Azahar / Citra / Wii motion rotation: 0 portrait, 1 landscapeLeft, 2 upside down, 3 landscapeRight.
@@ -3125,6 +3256,7 @@ extension PlayViewController {
                     self.updateDualScreenViews()
                     //Settings > Play > 120 Hz, for this game (RetroArch measures the screen either way)
                     LibretroCore.sharedInstance().setHighRefreshRate(Self.highRefreshRateEnabled)
+                    LibretroCore.sharedInstance().setSharperMotion(Self.sharperMotionEnabled)
                     LibretroCore.sharedInstance().setHDREnabled(Self.hdrEnabled, paperWhiteNits: Float(SettingItem.hdrBrightnessNits))
                     LibretroCore.sharedInstance().setCustomSaveExtension(customSaveExtension)
                     if self.manicGame.isNDSHomeMenuGame || self.manicGame.isDSiHomeMenuGame || self.manicGame.isDOSHomeMenuGame {
@@ -3530,10 +3662,10 @@ extension PlayViewController {
         let factor: Int
         if manicGame.gameType == .ds {
             nativeHeight = 192
-            factor = manicGame.resolution.melonDSResolutionFactor
+            factor = (coolDownResolution ?? manicGame.resolution).melonDSResolutionFactor
         } else if manicGame.isAzahar3DS {
             nativeHeight = 240
-            factor = manicGame.resolution.azaharResolutionFactor
+            factor = (coolDownResolution ?? manicGame.resolution).azaharResolutionFactor
         } else {
             return nil
         }
@@ -3649,6 +3781,29 @@ extension PlayViewController {
         }
         saveState(type: .autoSaveState, completion: { DispatchQueue.main.async { done() } })
         DispatchQueue.main.asyncAfter(delay: 4) { done() }
+    }
+    
+    /// Resume Games when the app is left with a game open (scene willDeactivate: app switcher, home,
+    /// Control Center): iOS can close a suspended app at any time, and then only the state saved at the
+    /// last quit was there to continue from (owner, Dec 20: a widget tap after a while in the background
+    /// went back two days). At most every 30 s; a background task lets the file write finish.
+    private func saveResumeStateOnLeaving() {
+        guard !isSavingResumeState, Self.resumeGamesEnabled, manicGame.isLibretroType, manicGame.supportSaveState,
+              !manicGame.safeMode, !isHardcoreMode else { return }
+        if let last = lastBackgroundResumeSave, Date().timeIntervalSince(last) < 30 { return }
+        lastBackgroundResumeSave = Date()
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask(withName: "QoLResumeState") {
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+        saveResumeStateIfNeeded {
+            //the Realm write is done on the main thread before this runs
+            if task != .invalid {
+                UIApplication.shared.endBackgroundTask(task)
+                task = .invalid
+            }
+        }
     }
     
     private func quit() {
@@ -4686,9 +4841,9 @@ extension PlayViewController {
         guard !current.isSavingResumeState, current.onClosed == nil else { return }
         guard Database.realm.object(ofType: Game.self, forPrimaryKey: id) != nil else { return }
         current.onClosed = {
-            if let game = Database.realm.object(ofType: Game.self, forPrimaryKey: id) {
-                game.handleTapAction(forceQuick: true, in: nil)
-            }
+            //started like any game link: once the home screen is back, without the Continue? question
+            ApplicationSceneDelegate.launchGameID = id
+            ApplicationSceneDelegate.launchPendingGameWhenReady()
         }
         let close = { [weak current] in current?.quit() }
         if let presented = current.presentedViewController, !presented.isBeingDismissed {
@@ -4870,9 +5025,26 @@ extension PlayViewController {
     
     static func updateResolution(_ resolution: GameOption.Resolution) {
         if let currentPlayViewController {
+            //The player picked a resolution (menu, High Resolution, Battery Saver): it's saved on
+            //the game, and Auto Cool-Down no longer puts its own back.
+            QoLCoolDown.resolutionChangedByPlayer()
+            currentPlayViewController.coolDownResolution = nil
             currentPlayViewController.updateResolution(resolution)
         }
     }
+    
+    /// Auto Cool-Down: runs the game at `resolution` without saving it on the game (nil: back to the
+    /// game's own, `restore`). Returns false when no game is running.
+    @discardableResult
+    static func applyCoolDownResolution(_ resolution: GameOption.Resolution?, restore: GameOption.Resolution? = nil) -> Bool {
+        guard let currentPlayViewController else { return false }
+        currentPlayViewController.coolDownResolution = resolution
+        if let target = resolution ?? restore {
+            currentPlayViewController.updateResolution(target)
+        }
+        return true
+    }
+
     
     static func consoleHome() {
         if let currentPlayViewController {

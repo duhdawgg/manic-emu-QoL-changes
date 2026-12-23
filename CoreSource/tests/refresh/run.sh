@@ -37,6 +37,14 @@ for f in manic_refresh_restart_window manic_refresh_tick manic_refresh_set_runni
     cat "$W/f.inc" >> "$W/funcs.inc"
 done
 grep -q "manic_refresh_decide(&manic_hz_st, measured)" "$W/funcs.inc" || fail "manic_refresh_tick doesn't decide"
+# ui_cocoatouch.m: manic_refresh_apply and _reset_for_load for sharper_test.c (Sharper Motion)
+: > "$W/apply.inc"
+for f in manic_refresh_apply manic_refresh_reset_for_load; do
+    awk -v sig="^static void $f\\\\((void|unsigned swap)\\\\)\$" '$0 ~ sig {p=1} p {print} p && /^}$/ {exit}' "$UI" > "$W/f.inc"
+    [ -s "$W/f.inc" ] || fail "couldn't find $f in ui_cocoatouch.m"
+    cat "$W/f.inc" >> "$W/apply.inc"
+done
+grep -q "bfi = manic_bfi_wanted && swap > 1 && manic_refresh_is_vulkan();" "$W/apply.inc" || fail "Sharper Motion's condition changed"
 # gl2.c: the block that shows a frame more than once
 awk '/^   \/\* Manic QoL \(120 Hz option, gfx\/manic_refresh.h\): show the frame manic_swap_interval$/ {p=1; print "#if defined(IOS)"}
      p {print}
@@ -94,6 +102,12 @@ awk '/^static void gl2_set_nonblock_state\($/ {p=1} p && /gl->manic_swap_interva
     || fail "gl2_set_nonblock_state doesn't keep the swap interval"
 awk '/^static void \*gl2_init\(const video_info_t \*video,$/ {p=1} p && /gl->manic_swap_interval = interval;/ {f=1; exit} END {exit !f}' "$LR/gfx/drivers/gl2.c" \
     || fail "gl2_init doesn't keep the swap interval"
+# OpenGL games (DS 2x-4x) stay at 60 Hz: the real manic_refresh_update_link (UIKit, so the test
+# has its own copy) asks for 120 Hz only for Vulkan, as the copy does
+awk '/^static void manic_refresh_update_link\(void\)$/ {p=1} p && /bool want = /{w=1} w && /manic_refresh_is_vulkan\(\)/ {f=1} p && /;$/ && w {exit} END {exit !f}' "$UI" \
+    || fail "manic_refresh_update_link asks for 120 Hz for OpenGL games"
+grep -qF 'if (!manic_refresh_is_vulkan() || (!have_presents && !manic_hz_link))' "$UI" \
+    || fail "manic_refresh_tick doesn't keep OpenGL games at 60 Hz"
 # the app
 python3 - "$APP/Resources/Info.plist" <<'PY' || fail "the Info.plist key"
 import plistlib, sys
@@ -106,6 +120,12 @@ awk '/setHighRefreshRate\(Self.highRefreshRateEnabled\)/ && !s {s=NR} /LibretroC
 [ "$(grep -c "setHighRefreshRate(Self.highRefreshRateEnabled)" "$PVC")" -eq 2 ] || fail "PlayViewController: expected 2 calls (start, live change)"
 grep -q "case highRefreshRate$" "$APP/Sources/Business/Common/Models/ExtraKey.swift" || fail "ExtraKey.highRefreshRate"
 grep -q "HighRefreshRateChange" "$APP/Sources/Business/Settings/Views/SettingsListView.swift" || fail "Settings doesn't post the change"
+[ "$(grep -c "setSharperMotion(Self.sharperMotionEnabled)" "$PVC")" -eq 2 ] || fail "PlayViewController: Sharper Motion not set at start and on changes"
+grep -q "|| sharperMotionEnabled)" "$PVC" || fail "Sharper Motion doesn't ask for 120 Hz"
+grep -q -- "- (void)setSharperMotion:(BOOL)enabled;" "$LR/ui/drivers/cocoa/LibretroCore.h" || fail "LibretroCore.h lacks setSharperMotion:"
+grep -q -- "- (void)setSharperMotion:(BOOL)enabled;" "$LR/ui/drivers/cocoa/apple_platform.h" || fail "apple_platform.h lacks setSharperMotion:"
+grep -q "case sharperMotion$" "$APP/Sources/Business/Common/Models/ExtraKey.swift" || fail "ExtraKey.sharperMotion"
+grep -q "^         sharperMotionToggle " "$APP/Sources/Business/Games/Models/GameOption.swift" || fail "GameOption.sharperMotionToggle isn't the enum's last case"
 
 CFLAGS=(-std=c99 -Wall -Wextra -Werror -Wshadow -Werror=implicit-function-declaration -D_GNU_SOURCE)
 INC=(-I"$W" -I"$LR/gfx" -I"$LR/libretro-common/include" -I"$LR/gfx/include")
@@ -121,6 +141,8 @@ for cc in gcc clang; do
     echo "== $cc"
     $cc "${CFLAGS[@]}" -O2 "${INC[@]}" "$HERE/refresh_test.c" -lm -o "$W/refresh_test_$cc"
     "$W/refresh_test_$cc"
+    $cc "${CFLAGS[@]}" -O2 "${INC[@]}" "$HERE/sharper_test.c" -o "$W/sharper_test_$cc"
+    "$W/sharper_test_$cc"
     $cc "${CFLAGS[@]}" -O2 -DMANIC_VK_PRESENT_TIMES "${INC[@]}" "$HERE/vk_present_test.c" "$RTH" -lpthread -o "$W/vk_present_test_$cc"
     "$W/vk_present_test_$cc"
 done
@@ -128,6 +150,8 @@ done
 echo "== ASan + UBSan"
 SAN=(-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all)
 gcc "${CFLAGS[@]}" "${SAN[@]}" "${INC[@]}" "$HERE/refresh_test.c" -lm -o "$W/refresh_test_san"
+gcc "${CFLAGS[@]}" "${SAN[@]}" "${INC[@]}" "$HERE/sharper_test.c" -o "$W/sharper_test_san"
+"$W/sharper_test_san"
 "$W/refresh_test_san"
 gcc "${CFLAGS[@]}" "${SAN[@]}" -DMANIC_VK_PRESENT_TIMES "${INC[@]}" "$HERE/vk_present_test.c" "$RTH" -lpthread -o "$W/vk_present_test_san"
 "$W/vk_present_test_san"

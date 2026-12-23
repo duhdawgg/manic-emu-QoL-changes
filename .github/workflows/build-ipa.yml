@@ -54,6 +54,22 @@ jobs:
           ls -d /Applications/Xcode*.app
           xcodebuild -version
 
+      # Kept between builds (owner, Dec 20: faster builds, safest options only). Both are pinned,
+      # so a kept copy is the same as a fresh one: the R.swift tool is version 7.8.0, and the Swift
+      # packages are exactly the versions in Package.resolved (a change there makes a new key, so
+      # they're downloaded again). The app itself is still compiled from scratch every time.
+      - name: Keep the R.swift tool between builds
+        uses: actions/cache@v4
+        with:
+          path: /tmp/rswift-bin
+          key: rswift-7.8.0-${{ runner.os }}-${{ runner.arch }}-v1
+
+      - name: Keep the Swift packages between builds
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('ManicEmu/ManicEmu.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-v1
+
       # Xcode 26 builds R.swift's RswiftResources module only for the Mac when the same
       # package is used both by the R.swift build plugin and by the iOS app, so the app
       # can't import it. The sideload target therefore doesn't run the plugin; this step
@@ -61,9 +77,19 @@ jobs:
       - name: Generate R.swift resources
         run: |
           set -eo pipefail
-          git clone -q --depth 1 --branch 7.8.0 https://github.com/mac-cain13/R.swift /tmp/rswift
-          swift build -c release --package-path /tmp/rswift --product rswift 2>&1 | tail -3
-          RSWIFT=/tmp/rswift/.build/release/rswift
+          RSWIFT=/tmp/rswift-bin/rswift
+          if [ -x "$RSWIFT" ] && "$RSWIFT" --help > /dev/null 2>&1; then
+            echo "R.swift 7.8.0: kept from an earlier build"
+          else
+            echo "R.swift 7.8.0: building it"
+            rm -rf /tmp/rswift /tmp/rswift-bin
+            git clone -q --depth 1 --branch 7.8.0 https://github.com/mac-cain13/R.swift /tmp/rswift
+            swift build -c release --package-path /tmp/rswift --product rswift 2>&1 | tail -3
+            mkdir -p /tmp/rswift-bin
+            cp /tmp/rswift/.build/release/rswift "$RSWIFT"
+            #resource bundles next to the tool, if it has any
+            find /tmp/rswift/.build/release -maxdepth 1 -name '*.bundle' -exec cp -R {} /tmp/rswift-bin/ \;
+          fi
           xcodebuild -showBuildSettings -json \
             -project ManicEmu/ManicEmu.xcodeproj -scheme ManicEmuSideload \
             -configuration Release -sdk iphoneos -derivedDataPath build \
@@ -135,6 +161,35 @@ jobs:
           # else changes). Signed inside out: nested code first (no entitlements), then the
           # widget, then the app.
           set -o pipefail
+
+          # Smaller app (QoL build, Dec 19): local symbols out of every binary (about 51 MB of
+          # 190; exported names stay, so cores still load and dlsym/dladdr still work), and only
+          # English (the development region; a language folder goes only where en.lproj sits
+          # next to it). The full binaries are kept as the "symbols" artifact for crash reports.
+          mkdir -p symbols
+          BINS=$(find "$APP" -type f -perm -u+x ! -name "*.sh" -exec sh -c 'file -b "$1" | grep -q "Mach-O"' _ {} \; -print)
+          for B in $BINS; do
+            REL="${B#$APP/}"
+            mkdir -p "symbols/$(dirname "$REL")"
+            cp "$B" "symbols/$REL"
+            BEFORE=$(stat -f %z "$B")
+            xcrun strip -x "$B"
+            echo "stripped $REL: $BEFORE -> $(stat -f %z "$B") bytes"
+          done
+          for CORE in "$APP"/Frameworks/*.libretro.framework/*.libretro; do
+            nm -gU "$CORE" | grep -q " _retro_run$" || { echo "error: $CORE lost retro_run"; exit 1; }
+          done
+          nm -gU "$APP/Frameworks/melondsds.libretro.framework/melondsds.libretro" | grep -q " _retro_manic_game_frame_count$" ||
+            { echo "error: the DS core lost retro_manic_game_frame_count"; exit 1; }
+          find "$APP" -type d -name "en.lproj" | while IFS= read -r EN; do
+            DIR=$(dirname "$EN")
+            for L in "$DIR"/*.lproj; do
+              case "$(basename "$L")" in en.lproj|Base.lproj) ;; *) rm -rf "$L" ;; esac
+            done
+          done
+          echo "language folders left: $(find "$APP" -type d -name "*.lproj" | sed 's|.*/||' | sort | uniq -c | tr '\n' ' ')"
+          du -sh "$APP"
+
           WIDGET="$APP/PlugIns/ManicWidget.appex"
           [ -f "$WIDGET/ManicWidget" ] || { echo "error: widget extension missing"; exit 1; }
           ENTS=ManicEmu/ManicEmu/Sources/Tools/QoLWidget
@@ -168,6 +223,14 @@ jobs:
         with:
           name: ManicEmu-QoL-unsigned-ipa
           path: ManicEmu-QoL-unsigned.ipa
+
+      - name: Upload symbols (the binaries before stripping, for crash reports)
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ManicEmu-QoL-symbols
+          path: symbols
+          if-no-files-found: ignore
 
       # Every build-N release is picked up, signed and served by ipa-signer. A manual run with
       # "publish" off only checks that the app builds.

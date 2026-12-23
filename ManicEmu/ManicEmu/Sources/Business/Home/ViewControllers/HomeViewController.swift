@@ -18,15 +18,16 @@ class HomeViewController: BaseViewController {
     
     private let gamesViewController = GamesViewController()
     
-    private let importViewController = ImportViewController()
+    /// QoL build: the middle tab is Saves; Import is a sheet from the + button on Games (QoLImport).
+    private let savesViewController = QoLSavesViewController()
     
     private let settingsViewController = SettingsViewController()
     
     private lazy var childControllers: [BaseViewController] = {
         if Locale.isRTLLanguage {
-            [settingsViewController, importViewController, gamesViewController]
+            [settingsViewController, savesViewController, gamesViewController]
         } else {
-            [gamesViewController, importViewController, settingsViewController]
+            [gamesViewController, savesViewController, settingsViewController]
         }
         
     }()
@@ -120,7 +121,7 @@ class HomeViewController: BaseViewController {
         case .games:
             return gamesViewController
         case .imports:
-            return importViewController
+            return savesViewController
         case .settings:
             return settingsViewController
         }
@@ -154,6 +155,15 @@ class HomeViewController: BaseViewController {
         homeSelectionChangeNotification = NotificationCenter.default.addObserver(forName: R.NotificationName.HomeSelectionChange, object: nil, queue: .main) { [weak self] notification in
             guard let self = self else { return }
             if let selection = notification.object as? HomeTabBar.BarSelection {
+                //QoL build: "go to Import" (landscape library button, the empty library's card) opens the
+                //Import sheet; the middle tab is Saves now. Going to Games closes that sheet.
+                if selection == .imports {
+                    QoLImport.show(in: self.hostingWindowScene)
+                    return
+                }
+                if selection == .games {
+                    QoLImport.dismissIfShown()
+                }
                 if self.presentedViewController == nil {
                     if self.homeTabBar.currentSelection != selection {
                         self.homeTabBar.currentSelection = selection

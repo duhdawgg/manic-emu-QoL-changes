@@ -16,6 +16,7 @@
 
 
 #include "opengl.hpp"
+#include "manic_timing.hpp"
 
 #include <array>
 
@@ -37,6 +38,25 @@
 #include "format.hpp"
 #include "screenlayout.hpp"
 #include "tracy.hpp"
+
+#ifdef MANIC_OWN_GL_CONTEXT
+#include <cstdlib>
+#include <utility>
+#if defined(__APPLE__)
+// Shared frames: textures over IOSurfaces, read by the CPU without glReadPixels
+#define COREVIDEO_SILENCE_GL_DEPRECATION 1
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreVideo/CVPixelBuffer.h>
+#include <CoreVideo/CVOpenGLESTextureCache.h>
+#ifndef GL_BGRA_EXT
+#define GL_BGRA_EXT 0x80E1
+#endif
+namespace {
+    CVOpenGLESTextureCacheRef s_textureCache = nullptr;
+    bool s_ioSurfaceFailed = false; // then plain textures, read back
+}
+#endif
+#endif
 
 using glm::ivec2;
 using glm::vec2;
@@ -288,6 +308,12 @@ void MelonDsDs::OpenGLRenderState::ContextReset(melonDS::NDS& nds, const CoreCon
     // first frame sizes it to the layout).
     if (!s_ownFbo)
         glGenFramebuffers(1, &s_ownFbo);
+    // Shared frames on iOS (see opengl.hpp); the Linux tests can ask for them too
+#if defined(__APPLE__)
+    _ownShared = true;
+#else
+    _ownShared = std::getenv("MELONDSDS_TEST_SHARED_FRAMES") != nullptr;
+#endif
     EnsureOwnTarget(1, 1);
 #endif
 
@@ -352,14 +378,16 @@ void MelonDsDs::OpenGLRenderState::ContextReset(melonDS::NDS& nds, const CoreCon
 }
 
 #ifdef MANIC_OWN_GL_CONTEXT
-// The frame is read back as a software frame in XRGB8888's byte order (B, G, R, X: melonDS's
-// pixels are already in it). The picture itself is drawn exactly as for the frontend (bottom
-// up); ReadBackAndPresent flips it with a 1:1 copy, which picks the same pixels. (Flipping in
-// the vertex shader changed which of two source pixels a 2x-4x picture's nearest sampling
-// picks on the edges between them: ~1% of pixels differed in the Linux test.)
-static const char* const OWN_CONTEXT_SHADER_DEFINES = "#define MANIC_READBACK 1\n";
+// Pixel buffers: the frame is read back with glReadPixels(GL_RGBA) as a software frame in
+// XRGB8888's byte order (B, G, R, X: melonDS's pixels are already in it), so the shader keeps
+// them as they are (MANIC_READBACK). Shared frames store B, G, R, A themselves (BGRA, like an
+// IOSurface), so the shader writes what it writes for the frontend. The picture itself is drawn
+// exactly as for the frontend (bottom up); it's flipped with a 1:1 copy, which picks the same
+// pixels. (Flipping in the vertex shader changed which of two source pixels a 2x-4x picture's
+// nearest sampling picks on the edges between them: ~1% of pixels differed in the Linux test.)
+#define OWN_CONTEXT_SHADER_DEFINES (_ownShared ? "" : "#define MANIC_READBACK 1\n")
 #else
-static const char* const OWN_CONTEXT_SHADER_DEFINES = "";
+#define OWN_CONTEXT_SHADER_DEFINES ""
 #endif
 
 // Sets up OpenGL resources specific to melonDS
@@ -534,8 +562,11 @@ void MelonDsDs::OpenGLRenderState::Render(
     }
 
 #ifdef MANIC_OWN_GL_CONTEXT
-    // Read this frame back and hand the frontend the one before (see opengl.hpp)
-    ReadBackAndPresent(screenLayout.BufferWidth(), screenLayout.BufferHeight());
+    // Hand the frontend the frame before this one (see opengl.hpp)
+    if (_ownShared)
+        PresentSharedFrame(screenLayout.BufferWidth(), screenLayout.BufferHeight());
+    else
+        ReadBackAndPresent(screenLayout.BufferWidth(), screenLayout.BufferHeight());
 #else
     glFlush();
 #endif
@@ -585,6 +616,33 @@ void MelonDsDs::OpenGLRenderState::EnsureOwnTarget(unsigned width, unsigned heig
         return;
     if (!_ownRenderbuffer)
         glGenRenderbuffers(1, &_ownRenderbuffer);
+    if (_ownShared) {
+        if (width == _ownTargetWidth && height == _ownTargetHeight)
+            return;
+        glBindRenderbuffer(GL_RENDERBUFFER, _ownRenderbuffer);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, s_ownFbo);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, _ownRenderbuffer);
+        GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        if (status != GL_FRAMEBUFFER_COMPLETE)
+            retro::error("The core's own framebuffer ({}x{}) is incomplete: {}", width, height, static_cast<FormattedGLEnum>(status));
+        bool ioSurface = false;
+        for (OwnFrame& frame : _ownFrames) {
+            DeleteOwnFrame(frame);
+            CreateOwnFrame(frame, width, height);
+            ioSurface = frame.pixelBuffer != nullptr;
+        }
+        _ownFrameNext = 0;
+        _ownCheckBlit = ioSurface;
+        if (width > 1 || height > 1)
+            retro::info("Frames for the frontend: {}x{}, {}", width, height,
+                ioSurface ? "shared with the CPU (IOSurface), no read-back" : "textures read back when handed over");
+        glBindFramebuffer(GL_FRAMEBUFFER, s_ownFbo);
+        _ownTargetWidth = width;
+        _ownTargetHeight = height;
+        return;
+    }
     if (!_ownFlipRenderbuffer)
         glGenRenderbuffers(1, &_ownFlipRenderbuffer);
     if (!_ownFlipFbo)
@@ -622,6 +680,7 @@ void MelonDsDs::OpenGLRenderState::EnsureOwnTarget(unsigned width, unsigned heig
 
 void MelonDsDs::OpenGLRenderState::ReadBackAndPresent(unsigned width, unsigned height) noexcept {
     const unsigned cur = _ownPboNext, prev = cur ^ 1u;
+    const auto issueStart = ManicTiming::Clock::now();
     // Flip it top-down (row 0 = the picture's top, as a software frame), 1:1, then read that
     glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, s_ownFbo);
@@ -634,15 +693,23 @@ void MelonDsDs::OpenGLRenderState::ReadBackAndPresent(unsigned width, unsigned h
     _ownPboWidth[cur] = width;
     _ownPboHeight[cur] = height;
     glFlush(); // start the copy now; it's mapped at the next frame
+    ManicTiming::Current.readIssue += ManicTiming::Since(issueStart);
 
     // Last frame's copy is done by now (a whole frame later), so mapping it doesn't wait.
     // Right after a size change there is none yet: hand over this frame's (that one waits).
     const unsigned show = (_ownPboWidth[prev] == width && _ownPboHeight[prev] == height) ? prev : cur;
     glBindBuffer(GL_PIXEL_PACK_BUFFER, _ownPbo[show]);
+    const auto mapStart = ManicTiming::Clock::now();
     const void* pixels = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)width * height * 4, GL_MAP_READ_BIT);
+    const long long mapNs = ManicTiming::Since(mapStart);
+    ManicTiming::Current.readMap += mapNs;
+    if (mapNs > ManicTiming::Current.readMapMax)
+        ManicTiming::Current.readMapMax = mapNs;
     if (pixels) {
         // The frontend copies the frame during this call (it's a software frame)
+        const auto handStart = ManicTiming::Clock::now();
         retro::video_refresh(pixels, width, height, (size_t)width * 4);
+        ManicTiming::Current.handOver += ManicTiming::Since(handStart);
         glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
     } else {
         retro::video_refresh(nullptr, width, height, (size_t)width * 4); // show the last one again
@@ -651,7 +718,212 @@ void MelonDsDs::OpenGLRenderState::ReadBackAndPresent(unsigned width, unsigned h
     _ownPboNext = prev;
 }
 
+bool MelonDsDs::OpenGLRenderState::CreateOwnFrame(OwnFrame& frame, unsigned width, unsigned height) noexcept {
+    frame.width = width;
+    frame.height = height;
+    frame.drawn = false;
+    glGenFramebuffers(1, &frame.fbo);
+#if defined(__APPLE__)
+    if (!s_ioSurfaceFailed && !s_textureCache) {
+        CVReturn made = CVOpenGLESTextureCacheCreate(kCFAllocatorDefault, nullptr,
+            static_cast<CVEAGLContext>(OwnGl::NativeContext()), nullptr, &s_textureCache);
+        if (made != kCVReturnSuccess || !s_textureCache) {
+            retro::error("CoreVideo texture cache failed ({}); reading frames back instead", static_cast<int>(made));
+            s_textureCache = nullptr;
+            s_ioSurfaceFailed = true;
+        }
+    }
+    if (!s_ioSurfaceFailed) {
+        CFDictionaryRef none = CFDictionaryCreate(kCFAllocatorDefault, nullptr, nullptr, 0,
+            &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        const void* keys[] = {kCVPixelBufferIOSurfacePropertiesKey, kCVPixelBufferOpenGLESCompatibilityKey};
+        const void* values[] = {none, kCFBooleanTrue};
+        CFDictionaryRef attributes = CFDictionaryCreate(kCFAllocatorDefault, keys, values, 2,
+            &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        CVPixelBufferRef pixelBuffer = nullptr;
+        CVReturn made = CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA,
+            attributes, &pixelBuffer);
+        CFRelease(attributes);
+        CFRelease(none);
+        CVOpenGLESTextureRef texture = nullptr;
+        if (made == kCVReturnSuccess) {
+            made = CVOpenGLESTextureCacheCreateTextureFromImage(kCFAllocatorDefault, s_textureCache, pixelBuffer,
+                nullptr, GL_TEXTURE_2D, GL_RGBA, (GLsizei)width, (GLsizei)height, GL_BGRA_EXT, GL_UNSIGNED_BYTE, 0, &texture);
+        }
+        if (made == kCVReturnSuccess && texture) {
+            frame.pixelBuffer = pixelBuffer;
+            frame.cvTexture = texture;
+            frame.texture = CVOpenGLESTextureGetName(texture);
+            glBindTexture(CVOpenGLESTextureGetTarget(texture), frame.texture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, frame.fbo);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, frame.texture, 0);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+                frame.pitch = CVPixelBufferGetBytesPerRow(pixelBuffer);
+                return true;
+            }
+            retro::error("An IOSurface frame can't be drawn into; reading frames back instead");
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            CFRelease(texture);
+            frame.cvTexture = nullptr;
+            frame.texture = 0;
+            frame.pixelBuffer = nullptr;
+        } else {
+            retro::error("Couldn't make an IOSurface frame ({}); reading frames back instead", static_cast<int>(made));
+            if (texture)
+                CFRelease(texture);
+        }
+        if (pixelBuffer)
+            CVPixelBufferRelease(pixelBuffer);
+        s_ioSurfaceFailed = true;
+    }
+#endif
+    // A plain texture, read back when handed over. Rows padded to 64 bytes, as an IOSurface's
+    // can be, so the tests cover a pitch other than width x 4.
+    glGenTextures(1, &frame.texture);
+    glBindTexture(GL_TEXTURE_2D, frame.texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)width, (GLsizei)height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, frame.fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, frame.texture, 0);
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (status != GL_FRAMEBUFFER_COMPLETE)
+        retro::error("A frame for the frontend ({}x{}) is incomplete: {}", width, height, static_cast<FormattedGLEnum>(status));
+    frame.pitch = ((size_t)width * 4 + 63) & ~(size_t)63;
+    frame.copy.assign(frame.pitch * height, 0);
+    return status == GL_FRAMEBUFFER_COMPLETE;
+}
+
+void MelonDsDs::OpenGLRenderState::DeleteOwnFrame(OwnFrame& frame) noexcept {
+    if (frame.fence)
+        glDeleteSync(frame.fence);
+    if (frame.fbo)
+        glDeleteFramebuffers(1, &frame.fbo);
+#if defined(__APPLE__)
+    if (frame.cvTexture) {
+        CFRelease(static_cast<CVOpenGLESTextureRef>(frame.cvTexture));
+        frame.texture = 0; // CoreVideo's
+    }
+    if (frame.pixelBuffer)
+        CVPixelBufferRelease(static_cast<CVPixelBufferRef>(frame.pixelBuffer));
+#endif
+    if (frame.texture)
+        glDeleteTextures(1, &frame.texture);
+    frame = OwnFrame {};
+}
+
+const void* MelonDsDs::OpenGLRenderState::LockOwnFrame(OwnFrame& frame, size_t& pitch) noexcept {
+#if defined(__APPLE__)
+    if (frame.pixelBuffer) {
+        CVPixelBufferRef pixelBuffer = static_cast<CVPixelBufferRef>(frame.pixelBuffer);
+        if (CVPixelBufferLockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess)
+            return nullptr;
+        pitch = CVPixelBufferGetBytesPerRow(pixelBuffer);
+        return CVPixelBufferGetBaseAddress(pixelBuffer);
+    }
+#endif
+    if (frame.copy.empty())
+        return nullptr;
+    // Read it back, then put it in a BGRA texture's byte order (what an IOSurface frame holds)
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, frame.fbo);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glPixelStorei(GL_PACK_ROW_LENGTH, (GLint)(frame.pitch / 4));
+    glReadPixels(0, 0, (GLsizei)frame.width, (GLsizei)frame.height, GL_RGBA, GL_UNSIGNED_BYTE, frame.copy.data());
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    for (unsigned y = 0; y < frame.height; y++) {
+        uint8_t* row = frame.copy.data() + y * frame.pitch;
+        for (unsigned x = 0; x < frame.width; x++)
+            std::swap(row[x * 4], row[x * 4 + 2]);
+    }
+    pitch = frame.pitch;
+    return frame.copy.data();
+}
+
+void MelonDsDs::OpenGLRenderState::UnlockOwnFrame(OwnFrame& frame) noexcept {
+#if defined(__APPLE__)
+    if (frame.pixelBuffer)
+        CVPixelBufferUnlockBaseAddress(static_cast<CVPixelBufferRef>(frame.pixelBuffer), kCVPixelBufferLock_ReadOnly);
+#endif
+    (void)frame;
+}
+
+void MelonDsDs::OpenGLRenderState::PresentSharedFrame(unsigned width, unsigned height) noexcept {
+    const unsigned cur = _ownFrameNext, prev = cur ^ 1u;
+    OwnFrame& now = _ownFrames[cur];
+    const auto issueStart = ManicTiming::Clock::now();
+#if defined(__APPLE__)
+    if (_ownCheckBlit)
+        while (glGetError() != GL_NO_ERROR) {} // so the check below only sees the copy's
+#endif
+    // Flip it top-down (row 0 = the picture's top, as a software frame), 1:1, into this frame
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, s_ownFbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, now.fbo);
+    glBlitFramebuffer(0, 0, width, height, 0, height, width, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+#if defined(__APPLE__)
+    if (_ownCheckBlit) {
+        _ownCheckBlit = false;
+        GLenum error = glGetError();
+        if (error != GL_NO_ERROR) {
+            // Can't copy into an IOSurface texture here: plain textures from the next frame on
+            retro::error("Copying into an IOSurface frame failed ({}); reading frames back instead", static_cast<FormattedGLEnum>(error));
+            s_ioSurfaceFailed = true;
+            _ownTargetWidth = _ownTargetHeight = 0; // EnsureOwnTarget makes new frames
+        }
+    }
+#endif
+    if (now.fence)
+        glDeleteSync(now.fence);
+    now.fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    now.drawn = true;
+    glFlush(); // the copy starts now; it's handed over at the next frame
+    ManicTiming::Current.readIssue += ManicTiming::Since(issueStart);
+
+    // Last frame's is done by now (a whole frame later), so its fence has passed. Right after
+    // a size change there is none yet: hand over this frame's (that one waits for the GPU).
+    OwnFrame& show = _ownFrames[prev].drawn ? _ownFrames[prev] : now;
+    const auto mapStart = ManicTiming::Clock::now();
+    if (show.fence) {
+        glClientWaitSync(show.fence, GL_SYNC_FLUSH_COMMANDS_BIT, 100'000'000); // at most 100 ms
+        glDeleteSync(show.fence);
+        show.fence = nullptr;
+    }
+    size_t pitch = 0;
+    const void* pixels = LockOwnFrame(show, pitch);
+    const long long mapNs = ManicTiming::Since(mapStart);
+    ManicTiming::Current.readMap += mapNs;
+    if (mapNs > ManicTiming::Current.readMapMax)
+        ManicTiming::Current.readMapMax = mapNs;
+    if (pixels) {
+        // The frontend copies the frame during this call (it's a software frame)
+        const auto handStart = ManicTiming::Clock::now();
+        retro::video_refresh(pixels, width, height, pitch);
+        ManicTiming::Current.handOver += ManicTiming::Since(handStart);
+        UnlockOwnFrame(show);
+    } else {
+        retro::video_refresh(nullptr, width, height, pitch); // show the last one again
+    }
+    _ownFrameNext = prev;
+}
+
 void MelonDsDs::OpenGLRenderState::DeleteOwnTarget() noexcept {
+    for (OwnFrame& frame : _ownFrames)
+        DeleteOwnFrame(frame);
+#if defined(__APPLE__)
+    if (s_textureCache) {
+        CFRelease(s_textureCache);
+        s_textureCache = nullptr;
+    }
+#endif
     if (_ownPbo[0])
         glDeleteBuffers(2, _ownPbo);
     if (_ownRenderbuffer)

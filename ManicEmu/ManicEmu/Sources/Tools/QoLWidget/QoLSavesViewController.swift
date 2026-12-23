@@ -1,0 +1,297 @@
+//
+//  QoLSavesViewController.swift
+//  ManicEmu
+//
+//  QoL build: the home screen's middle tab (it was Import, which moved to the + button on Games).
+//  Backups (Back Up Now, Restore Backup, the Auto Backup switch, the zips in Files > Manic EMU >
+//  Backups: tap one to restore, share or delete it) and the games that have save states (tap one
+//  for its states; picking a state starts the game from it).
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import UIKit
+import RealmSwift
+
+/// Settings that are read once at launch (colors are made once, when first used).
+enum QoLAppearance {
+    static let oledBlackKey = "QoLOLEDBlack"
+    /// Settings > Look & Sound > OLED Black: true black page backgrounds in dark mode (next launch).
+    static let oledBlackAtLaunch = UserDefaults.standard.bool(forKey: oledBlackKey)
+    static var oledBlack: Bool {
+        get { UserDefaults.standard.bool(forKey: oledBlackKey) }
+        set { UserDefaults.standard.set(newValue, forKey: oledBlackKey) }
+    }
+}
+
+extension Notification.Name {
+    /// A backup zip was made, restored from or deleted (the Saves tab reloads).
+    static let QoLBackupsChanged = Notification.Name("QoLBackupsChanged")
+}
+
+final class QoLSavesViewController: BaseViewController {
+    private enum Section: Int, CaseIterable { case actions, backups, states }
+
+    private struct BackupFile { let url: URL; let date: Date; let size: Int64 }
+    private struct StatesRow { let gameID: String; let name: String; let system: String; let count: Int; let newest: Date }
+
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    private var backups = [BackupFile]()
+    private var stateRows = [StatesRow]()
+    private var statesToken: NotificationToken?
+    private var observers = [NSObjectProtocol]()
+
+    deinit {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        if !UIDevice.isPhone {
+            view.backgroundColor = UIColor(.dm, light: .white, dark: .black)
+        }
+        tableView.backgroundColor = UIDevice.isPhone ? .clear : R.Color.BackgroundPrimary
+        tableView.dataSource = self
+        tableView.delegate = self
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "cell")
+        tableView.contentInset.bottom = R.Size.HomeTabBarSize.height + R.Size.ContentSpaceHuge
+        view.addSubview(tableView)
+        tableView.snp.makeConstraints { make in
+            make.top.equalTo(view.safeAreaLayoutGuide)
+            make.bottom.equalToSuperview()
+            make.leading.trailing.equalTo(view.safeAreaLayoutGuide)
+        }
+        let header = UILabel()
+        header.text = "Saves"
+        header.font = .systemFont(ofSize: 30, weight: .bold)
+        header.textColor = R.Color.LabelPrimary
+        header.frame = CGRect(x: 0, y: 0, width: 0, height: 56)
+        let headerContainer = UIView(frame: CGRect(x: 0, y: 0, width: 0, height: 56))
+        headerContainer.addSubview(header)
+        header.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(R.Size.ContentSpaceHuge)
+            make.centerY.equalToSuperview()
+        }
+        tableView.tableHeaderView = headerContainer
+
+        statesToken = Database.realm.objects(GameSaveState.self).observe { [weak self] _ in
+            self?.reload()
+        }
+        observers.append(NotificationCenter.default.addObserver(forName: .QoLBackupsChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.reload()
+        })
+        observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.reload()
+        })
+        reload()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        reload()
+    }
+
+    private func reload() {
+        let fileManager = FileManager.default
+        let directory = QoLAutoBackup.directory
+        backups = ((try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? [])
+            .filter { $0.pathExtension.lowercased() == "zip" }
+            .map { url in
+                let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+                return BackupFile(url: url, date: values?.contentModificationDate ?? .distantPast, size: Int64(values?.fileSize ?? 0))
+            }
+            .sorted { $0.date > $1.date }
+        var rows = [StatesRow]()
+        for game in Database.realm.objects(Game.self).where({ !$0.isDeleted }) {
+            let states = game.gameSaveStates.where({ !$0.isDeleted })
+            guard let newest: Date = states.max(ofProperty: "date") else { continue }
+            rows.append(StatesRow(gameID: game.id, name: game.displayName, system: game.gameType.localizedShortName,
+                                  count: states.count, newest: newest))
+        }
+        stateRows = rows.sorted { $0.newest > $1.newest }
+        tableView.reloadData()
+    }
+
+    private static let relative: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        return formatter
+    }()
+
+    // MARK: Actions
+
+    private func tappedAction(row: Int) {
+        switch row {
+        case 0:
+            ShareManager.backupSavesAndStates(in: hostingWindowScene)
+        case 1:
+            QoLRestoreBackup.pickAndRestore(in: hostingWindowScene)
+        default:
+            break
+        }
+    }
+
+    private func tappedBackup(_ backup: BackupFile, sourceView: UIView?) {
+        let sheet = UIAlertController(title: backup.url.deletingPathExtension().lastPathComponent, message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Restore", style: .default) { _ in
+            QoLRestoreBackup.restore(zipAt: backup.url)
+        })
+        sheet.addAction(UIAlertAction(title: "Share", style: .default) { [weak self] _ in
+            ShareManager.shareFiles(fileUrls: [backup.url], in: self?.hostingWindowScene)
+        })
+        sheet.addAction(UIAlertAction(title: "Delete", style: .destructive) { _ in
+            try? FileManager.default.removeItem(at: backup.url)
+            NotificationCenter.default.post(name: .QoLBackupsChanged, object: nil)
+        })
+        sheet.addAction(UIAlertAction(title: R.string.localizable.cancelTitle(), style: .cancel))
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = sourceView ?? view
+            popover.sourceRect = (sourceView ?? view).bounds
+        }
+        present(sheet, animated: true)
+    }
+
+    private func tappedStates(_ row: StatesRow) {
+        guard let game = Database.realm.object(ofType: Game.self, forPrimaryKey: row.gameID) else { return }
+        SaveStateListView.show(game: game) { [weak self] state in
+            guard let state, let game = Database.realm.object(ofType: Game.self, forPrimaryKey: row.gameID) else { return }
+            PlayViewController.startGame(game: game, saveState: state, in: self?.hostingWindowScene)
+        }
+    }
+}
+
+extension QoLSavesViewController: UITableViewDataSource, UITableViewDelegate {
+    func numberOfSections(in tableView: UITableView) -> Int { Section.allCases.count }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        switch Section(rawValue: section)! {
+        case .actions: return 3
+        case .backups: return max(backups.count, 1)
+        case .states: return max(stateRows.count, 1)
+        }
+    }
+
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        switch Section(rawValue: section)! {
+        case .actions: return nil
+        case .backups: return "Backups in Files > Manic EMU > Backups"
+        case .states: return "Save States"
+        }
+    }
+
+    func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        Section(rawValue: section) == .actions
+            ? "Auto Backup saves your saves and each game's newest save states when you close a game (at most every 30 minutes, the last 5 kept)."
+            : nil
+    }
+
+    func tableView(_ tableView: UITableView, willDisplayHeaderView view: UIView, forSection section: Int) {
+        (view as? UITableViewHeaderFooterView)?.textLabel?.textColor = R.Color.LabelSecondary
+    }
+
+    func tableView(_ tableView: UITableView, willDisplayFooterView view: UIView, forSection section: Int) {
+        (view as? UITableViewHeaderFooterView)?.textLabel?.textColor = R.Color.LabelSecondary
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "cell", for: indexPath)
+        cell.backgroundColor = R.Color.BackgroundSecondary
+        cell.accessoryView = nil
+        cell.accessoryType = .none
+        cell.selectionStyle = .default
+        var content = cell.defaultContentConfiguration()
+        content.textProperties.color = R.Color.LabelPrimary
+        content.secondaryTextProperties.color = R.Color.LabelSecondary
+        content.imageProperties.tintColor = R.Color.Main
+        switch Section(rawValue: indexPath.section)! {
+        case .actions:
+            switch indexPath.row {
+            case 0:
+                content.text = "Back Up Now"
+                content.secondaryText = "Every save and save state, in one zip to share"
+                content.image = UIImage(systemName: "archivebox.fill")
+            case 1:
+                content.text = "Restore Backup"
+                content.secondaryText = "From a zip in Files"
+                content.image = UIImage(systemName: "arrow.uturn.backward.circle.fill")
+            default:
+                content.text = "Auto Backup"
+                content.image = UIImage(systemName: "clock.arrow.circlepath")
+                let toggle = UISwitch()
+                toggle.isOn = QoLAutoBackup.isEnabled
+                toggle.onTintColor = R.Color.Main
+                toggle.addTarget(self, action: #selector(autoBackupSwitched(_:)), for: .valueChanged)
+                cell.accessoryView = toggle
+                cell.selectionStyle = .none
+            }
+        case .backups:
+            if backups.isEmpty {
+                content.text = "No backups yet"
+                content.textProperties.color = R.Color.LabelSecondary
+                cell.selectionStyle = .none
+            } else {
+                let backup = backups[indexPath.row]
+                content.text = backup.url.deletingPathExtension().lastPathComponent
+                content.secondaryText = "\(Self.relative.localizedString(for: backup.date, relativeTo: Date())) · \(ByteCountFormatter.string(fromByteCount: backup.size, countStyle: .file))"
+                content.image = UIImage(systemName: "doc.zipper")
+                cell.accessoryType = .disclosureIndicator
+            }
+        case .states:
+            if stateRows.isEmpty {
+                content.text = "No save states yet"
+                content.textProperties.color = R.Color.LabelSecondary
+                cell.selectionStyle = .none
+            } else {
+                let row = stateRows[indexPath.row]
+                content.text = row.name
+                content.secondaryText = "\(row.system) · \(row.count) state\(row.count == 1 ? "" : "s") · \(Self.relative.localizedString(for: row.newest, relativeTo: Date()))"
+                content.image = UIImage(systemName: "bookmark.fill")
+                cell.accessoryType = .disclosureIndicator
+            }
+        }
+        cell.contentConfiguration = content
+        return cell
+    }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        switch Section(rawValue: indexPath.section)! {
+        case .actions:
+            tappedAction(row: indexPath.row)
+        case .backups:
+            guard !backups.isEmpty else { return }
+            tappedBackup(backups[indexPath.row], sourceView: tableView.cellForRow(at: indexPath))
+        case .states:
+            guard !stateRows.isEmpty else { return }
+            tappedStates(stateRows[indexPath.row])
+        }
+    }
+
+    @objc private func autoBackupSwitched(_ sender: UISwitch) {
+        Settings.defalut.updateExtra(key: ExtraKey.autoBackup.rawValue, value: sender.isOn)
+    }
+}
+
+/// QoL build: Import as a sheet (from the + button on Games, and wherever the app used to switch to
+/// the Import tab). The screen itself is upstream's ImportViewController, unchanged.
+enum QoLImport {
+    private static weak var shown: UIViewController?
+
+    static func show(in scene: UIWindowScene?) {
+        guard shown == nil else { return }
+        let controller = ImportViewController()
+        controller.view.backgroundColor = R.Color.BackgroundPrimary
+        controller.modalPresentationStyle = .pageSheet
+        if let sheet = controller.sheetPresentationController {
+            sheet.detents = [.large()]
+            sheet.prefersGrabberVisible = true
+        }
+        topViewController(in: scene)?.present(controller, animated: true)
+        shown = controller
+    }
+
+    /// After an import finishes the app goes back to the games: the sheet closes.
+    static func dismissIfShown() {
+        guard let shown, shown.presentingViewController != nil else { return }
+        shown.dismiss(animated: true)
+    }
+}

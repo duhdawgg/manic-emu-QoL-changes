@@ -693,6 +693,10 @@ static void startGameLog(void) {
     [[self getRetroArch] setHighRefreshRate:enabled];
 }
 
+- (void)setSharperMotion:(BOOL)enabled {
+    [[self getRetroArch] setSharperMotion:enabled];
+}
+
 - (double)displayRefreshRate {
     return [[self getRetroArch] displayRefreshRate];
 }

@@ -151,6 +151,10 @@ class GameOptionsView: BaseView {
         })
     }
     
+    /// QoL build: the game menu while playing (scene .gaming): 68 pt rows (others 60) and 30 pt icons (24).
+    static let gamingRowHeight: CGFloat = 68
+    private var cellIconSize: CGFloat { scene == .gaming ? R.Size.ButtonExtraSmall : R.Size.ButtonExtraExtraSmall }
+    
     private func getCell(option: GameOption) -> ASListPage.Cell {
         let accessory = option.accessory(for: games)
         let detail: String?
@@ -162,6 +166,7 @@ class GameOptionsView: BaseView {
         
         if let chevronValue = accessory.chevronValue {
             return ASListPage.Cell.iconTitleDetailChevronCell(icon: option.icon,
+                                                              iconSize: cellIconSize,
                                                               title: option.title,
                                                               titleColor: (option == .delete || option == .quit) ? R.Color.Red : R.Color.LabelPrimary,
                                                               detail: detail,
@@ -169,6 +174,7 @@ class GameOptionsView: BaseView {
             
         } else if let switchValue = accessory.switchValue {
             return ASListPage.Cell.iconTitleDetailSwitchCell(icon: option.icon,
+                                                             iconSize: .fixSize(CGSize(cellIconSize)),
                                                              title: option.title,
                                                              detail: detail,
                                                              state: switchValue,
@@ -182,6 +188,7 @@ class GameOptionsView: BaseView {
         }
         
         return ASListPage.Cell.iconTitleDetailChevronCell(icon: option.icon,
+                                                          iconSize: cellIconSize,
                                                           title: option.title,
                                                           detail: detail)
     }
@@ -230,8 +237,9 @@ class GameOptionsView: BaseView {
                               backgroundColor: .clear)
             
         case .gaming:
+            //QoL build: taller rows and bigger icons while playing (easier to hit with a thumb)
             return ASListPage(navigation: getNavigation(),
-                              sections: getCells().map({ ASListPage.Section(cells: $0)}),
+                              sections: getCells().map({ ASListPage.Section(cells: $0, itemLayout: .fixedHeight(Self.gamingRowHeight)) }),
                               backgroundColor: .clear,
                               pageInsets: .insets(top: R.Size.SheetGrabberTopInset))
         }

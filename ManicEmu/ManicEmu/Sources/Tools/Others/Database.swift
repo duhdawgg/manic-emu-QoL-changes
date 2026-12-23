@@ -377,8 +377,12 @@ struct Database {
                 }
             }
             
+            // QoL build: a copy of the library to fall back on (never deleted, see `realm`).
+            QoLDatabaseSafety.backUp(realm: realm)
             // QoL build: move games set to a removed core onto one that ships.
             Game.repairAllCoreSlots()
+            // QoL build: covers matched on thumbnails.libretro.com (empty now) load from GitHub.
+            QoLBoxArts.migrateStoredCoverURLs()
 
         } catch {
             Log.error("初始化数据错误 \(error)")
@@ -396,32 +400,24 @@ struct Database {
         if let realm = try? Realm(configuration: config) {
             return realm
         }
-        // Unreadable file (corruption / schema mismatch). Wipe so launch can continue; game data in this file is already inaccessible.
-        Log.error("Retry opening Realm failed; resetting on-disk file so the app can launch")
-        removeRealmFiles(config)
-        if let realm = try? Realm(configuration: config) {
+        // QoL build: never delete the library (owner, Dec 23: after a restart every game was gone). Upstream
+        // wiped the file whenever it couldn't be opened, and right after a restart iOS keeps an app's files
+        // locked until the phone is first unlocked, so a launch then (Siri asking for the game list, a
+        // background refresh) threw the whole library away.
+        QoLDatabaseSafety.log("Couldn't open the library database")
+        if !QoLDatabaseSafety.databaseFileReadable {
+            // Locked (before the first unlock): leave the file alone; a throwaway empty list until it's readable.
+            QoLDatabaseSafety.log("The database file is locked (phone not unlocked since it started): left alone")
+        } else if QoLDatabaseSafety.setAsideAndRestoreBackup(config: config),
+                  let realm = try? Realm(configuration: config) {
+            // Really unreadable: the broken file is kept in Documents/Library Problems and the newest backup copy is used.
             return realm
         }
-        Log.error("Reset Realm still failed; using in-memory fallback")
+        Log.error("Opening Realm failed; using in-memory fallback, the file is left as it is")
         var memoryConfig = config
         memoryConfig.fileURL = nil
         memoryConfig.inMemoryIdentifier = "ManicEmu.LaunchFallback"
         return try! Realm(configuration: memoryConfig)
-    }
-    
-    private static func removeRealmFiles(_ config: Realm.Configuration) {
-        guard let fileURL = config.fileURL else { return }
-        let folder = fileURL.deletingLastPathComponent()
-        let name = fileURL.lastPathComponent
-        let extras = [
-            fileURL,
-            URL(fileURLWithPath: fileURL.path + ".lock"),
-            URL(fileURLWithPath: fileURL.path + ".note"),
-            folder.appendingPathComponent("\(name).management")
-        ]
-        for url in extras {
-            try? FileManager.default.removeItem(at: url)
-        }
     }
     
     private static var defaultConfig: Realm.Configuration {

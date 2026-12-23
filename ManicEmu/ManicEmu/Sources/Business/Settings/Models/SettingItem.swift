@@ -40,7 +40,15 @@ struct SettingItem {
              resumeGames,
              backupSaves,
              hdr,
-             hdrBrightness
+             hdrBrightness,
+             sharperMotion,
+             dynamicIsland,
+             autoCoolDown,
+             restoreBackup,
+             autoBackup,
+             oledBlack,
+             quickSaveButton,
+             keepGameOpen
     }
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
@@ -115,8 +123,22 @@ struct SettingItem {
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.fpsCounter.rawValue) ?? false) ? .on : .off))
         case .highRefreshRate:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) ? .on : .off))
+        case .sharperMotion:
+            return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false) ? .on : .off))
         case .hdr:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false) ? .on : .off))
+        case .dynamicIsland:
+            return .switch(.init(state: QoLLiveActivity.isEnabled ? .on : .off))
+        case .autoCoolDown:
+            return .switch(.init(state: QoLCoolDown.isEnabled ? .on : .off))
+        case .autoBackup:
+            return .switch(.init(state: QoLAutoBackup.isEnabled ? .on : .off))
+        case .oledBlack:
+            return .switch(.init(state: QoLAppearance.oledBlack ? .on : .off))
+        case .quickSaveButton:
+            return .switch(.init(state: PlayViewController.quickSaveButtonEnabled ? .on : .off))
+        case .keepGameOpen:
+            return .switch(.init(state: QoLKeepAlive.isEnabled ? .on : .off))
         case .resumeGames:
             return .switch(.init(state: PlayViewController.resumeGamesEnabled ? .on : .off))
         default:
@@ -135,6 +157,13 @@ struct SettingItem {
                 .skinSound,
                 .fpsCounter,
                 .highRefreshRate,
+                .sharperMotion,
+                .dynamicIsland,
+                .autoCoolDown,
+                .autoBackup,
+                .oledBlack,
+                .quickSaveButton,
+                .keepGameOpen,
                 .resumeGames,
                 .hdr,
                 .appearance:
@@ -159,19 +188,19 @@ struct SettingItem {
     
     var iconColors: [UIColor] {
         switch type {
-        case .appearance, .respectSilentMode, .globalCoreSwitch, .privacyPolicy:
+        case .appearance, .respectSilentMode, .globalCoreSwitch, .privacyPolicy, .oledBlack:
             [R.Color.Purple]
         case .theme, .onlinePlay, .whatsNew:
             [R.Color.Orange]
-        case .autoSaveState, .rumble, .resetTips, .resumeGames:
+        case .autoSaveState, .rumble, .resetTips, .resumeGames, .quickSaveButton, .keepGameOpen:
             [R.Color.Green]
         case .skin, .skinSound, .about:
             [R.Color.Pink]
         case .airPlay, .coverScraping:
             [R.Color.Indigo]
-        case .quickGame, .iCloud, .clearCache, .backupSaves:
+        case .quickGame, .iCloud, .clearCache, .backupSaves, .restoreBackup, .autoBackup:
             [R.Color.Yellow]
-        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate:
+        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate, .sharperMotion, .dynamicIsland, .autoCoolDown:
             [R.Color.Cyan]
         case .hdr, .hdrBrightness:
             [R.Color.Yellow]
@@ -236,6 +265,8 @@ struct SettingItem {
             ASIcon.symbolImage(R.image.show_iconSymbols(), colors: iconColors)
         case .highRefreshRate:
             ASIcon.symbol(.speedometer, colors: iconColors)
+        case .sharperMotion:
+            ASIcon.symbol(.eye, colors: iconColors)
         case .whatsNew:
             ASIcon.symbol(.sparkles, colors: iconColors)
         case .resumeGames:
@@ -246,6 +277,20 @@ struct SettingItem {
             ASIcon.symbol(.sunMaxFill, colors: iconColors)
         case .hdrBrightness:
             ASIcon.symbol(.sunMin, colors: iconColors)
+        case .dynamicIsland:
+            ASIcon.symbol(.capsuleFill, colors: iconColors)
+        case .autoCoolDown:
+            ASIcon.symbol(.thermometer, colors: iconColors)
+        case .restoreBackup:
+            ASIcon.symbol(.arrowUturnBackwardCircleFill, colors: iconColors)
+        case .autoBackup:
+            ASIcon.symbol(.clockArrowCirclepath, colors: iconColors)
+        case .oledBlack:
+            ASIcon.symbol(.moonFill, colors: iconColors)
+        case .quickSaveButton:
+            ASIcon.symbol(.bookmarkFill, colors: iconColors)
+        case .keepGameOpen:
+            ASIcon.symbol(.pauseCircleFill, colors: iconColors)
         }
     }
     
@@ -303,6 +348,8 @@ struct SettingItem {
             "FPS Counter"
         case .highRefreshRate:
             "120 Hz"
+        case .sharperMotion:
+            "Sharper Motion"
         case .whatsNew:
             "What's New"
         case .resumeGames:
@@ -313,6 +360,20 @@ struct SettingItem {
             "HDR"
         case .hdrBrightness:
             "HDR Brightness"
+        case .dynamicIsland:
+            "Dynamic Island"
+        case .autoCoolDown:
+            "Auto Cool-Down"
+        case .restoreBackup:
+            "Restore Backup"
+        case .autoBackup:
+            "Auto Backup"
+        case .oledBlack:
+            "OLED Black"
+        case .quickSaveButton:
+            "Quick Save Button"
+        case .keepGameOpen:
+            "Keep Game Open"
         }
     }
     
@@ -361,12 +422,28 @@ struct SettingItem {
             return "Shows how many frames per second the game runs at, in the top corner while playing."
         } else if type == .backupSaves {
             return "Puts every game's save file and save states into one zip, to keep in Files or elsewhere."
+        } else if type == .restoreBackup {
+            return "Puts saves and save states from a Back Up Saves zip back into your games. Saves it replaces are kept in Files > Manic EMU > Before Restore."
+        } else if type == .oledBlack {
+            return "True black backgrounds in dark mode: crisper on this screen and a little easier on the battery. Takes effect the next time you open the app."
+        } else if type == .autoBackup {
+            return "When you close a game, every save and each game's newest save states are backed up to Files > Manic EMU > Backups (at most every 30 minutes, the last 5 kept). Restore Backup reads them."
+        } else if type == .dynamicIsland {
+            return "While you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back."
+        } else if type == .autoCoolDown {
+            return "When the phone gets hot, DS and 3DS games drop to 1x and 120 Hz turns off until it cools down, then your settings come back. Nothing is saved."
+        } else if type == .keepGameOpen {
+            return "While you use other apps, the game stays open and paused for up to an hour, so going back (or tapping the widget) is instant. Your music keeps playing. Uses a little battery. If iOS still closes Manic, your spot is saved."
+        } else if type == .quickSaveButton {
+            return "A small Save button at the top of the game screen. Tap it to save a state, hold it to load your newest one. Your skin isn't changed."
         } else if type == .resumeGames {
             return "When you close a game, its spot is saved. The next time you open it, you can continue from there or start fresh."
         } else if type == .hdr {
             return "Shows games in HDR on this screen: brighter highlights, with true blacks. Not for DS at Resolution 2x to 4x yet. Uses more battery."
         } else if type == .hdrBrightness {
             return "How bright normal white is in HDR. Tap to change: Dim, Normal or Bright."
+        } else if type == .sharperMotion {
+            return "Less blur when things move, like an old CRT: at 120 Hz each frame is shown once, then a black refresh. The picture looks darker (HDR makes up for it) and some people see flicker. Turns on 120 Hz for games; off in fast-forward and Low Power Mode."
         } else if type == .highRefreshRate {
             return "Lets the game screen refresh at 120 Hz: smoother fast-forward and a little less input lag. Games keep their normal speed. Uses more battery; Low Power Mode keeps it at 60."
         }

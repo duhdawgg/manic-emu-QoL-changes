@@ -208,7 +208,7 @@ typedef struct CADisplayLink CADisplayLink; /* an Objective-C class in the app *
 #define HAVE_VULKAN  1
 #define HAVE_THREADS 1
 
-typedef struct { struct { unsigned video_swap_interval; } uints; struct { float video_refresh_rate; } floats; } settings_t;
+typedef struct { struct { unsigned video_swap_interval, video_black_frame_insertion, video_bfi_dark_frames; } uints; struct { float video_refresh_rate; } floats; } settings_t;
 static settings_t sim_settings;
 static settings_t *config_get_ptr(void) { return &sim_settings; }
 
@@ -246,6 +246,7 @@ static bool manic_refresh_is_vulkan(void) { return sim_vulkan; }
 static void manic_refresh_update_link(void)
 {
    bool want = manic_hz_game && manic_hz_wanted && manic_hz_running
+         && manic_refresh_is_vulkan()
          && manic_refresh_may_go_up(&manic_hz_st)
          && sim_screen_120
          && sim_on_phone;
@@ -589,17 +590,26 @@ static void test_phone(void)
    CHECK(manic_hz_link == NULL, "%s: asked for 120 Hz with the option off", sc.name);
    phone_stop();
 
-   /* 6. OpenGL (DS 2x-4x): no frame times; on: the display link decides */
+   /* 6. OpenGL (DS 2x-4x): always 60 Hz, once per refresh, and no display link: nothing
+    *    measures OpenGL frames, and taking the link's 120 Hz on trust showed each frame twice
+    *    while the OpenGL screen stayed at 60 Hz, halving the game's speed (owner, Dec 16) */
    sc = base; sc.name = "OpenGL, on"; sc.vulkan = false; sc.presents = false; sc.wanted = true;
    phone_start(&sc);
    run_until(10.0);
-   expect_settled(sc.name, 2.5, 10.0, 2);
-   manic_hz_wanted = false; /* switched off in Settings during the game */
-   manic_refresh_update_link();
-   run_until(12.0);
-   CHECK(P.swap == 1, "%s: still twice after switching the option off", sc.name);
-   run_until(20.0);
-   expect_settled("OpenGL, switched off", 13.0, 20.0, 1);
+   expect_settled(sc.name, 1.0, 10.0, 1);
+   CHECK(manic_hz_link == NULL && sim_applies == 0, "%s: link %p, %d changes", sc.name, (void *)manic_hz_link, sim_applies);
+   phone_stop();
+   /* a renderer switch from Vulkan at 120 Hz (DS 1x) to OpenGL (DS 2x): loadGame resets it */
+   sc = base; sc.name = "Vulkan at 120 Hz, then OpenGL"; sc.wanted = true;
+   phone_start(&sc);
+   run_until(6.0);
+   CHECK(P.swap == 2 && manic_hz_link != NULL, "%s: not at 120 Hz on Vulkan (swap %u)", sc.name, P.swap);
+   sim_vulkan = false; sim_presents_available = false;
+   manic_refresh_reset_for_load(); /* -[RetroArch_iOS loadGame:] */
+   P.swap = sim_swap_requested = sim_settings.uints.video_swap_interval;
+   run_until(16.0);
+   expect_settled(sc.name, 8.0, 16.0, 1);
+   CHECK(manic_hz_link == NULL, "%s: still asking for 120 Hz on OpenGL", sc.name);
    phone_stop();
    sc.name = "OpenGL, off"; sc.wanted = false;
    phone_start(&sc);
@@ -618,12 +628,11 @@ static void test_phone(void)
    sc = base; sc.name = "AirPlay started during an OpenGL game"; sc.vulkan = false; sc.presents = false; sc.wanted = true;
    phone_start(&sc);
    run_until(6.0);
-   CHECK(P.swap == 2, "%s: not twice before AirPlay", sc.name);
+   CHECK(P.swap == 1 && manic_hz_link == NULL, "%s: not once before AirPlay", sc.name);
    sim_on_phone = false; /* the game view moves to the TV */
-   run_until(7.2);
-   CHECK(P.swap == 1 && manic_hz_link == NULL, "%s: still twice on the TV", sc.name);
    run_until(14.0);
    expect_settled(sc.name, 8.0, 14.0, 1);
+   CHECK(manic_hz_link == NULL && sim_applies == 0, "%s: link %p, %d changes", sc.name, (void *)manic_hz_link, sim_applies);
    phone_stop();
 
    /* 8. a heavy game (3DS-like: 6-14 ms a frame) at 120 Hz: settles, no flapping */
@@ -692,6 +701,7 @@ static void test_phone(void)
 
 int main(void)
 {
+   manic_bfi_wanted = false; /* Sharper Motion: tested on its own by sharper_test.c */
    test_header();
    test_gl2_dupes();
    test_phone();

@@ -93,7 +93,8 @@ enum GameOption: Int, CaseIterable {
          highRefreshToggle, //QoL build: game-menu switch for Settings > Play > 120 Hz
          textureFilterToggle, //QoL build: 3DS texture filter Off <-> the game's last filter
          highResToggle, //QoL build: Resolution 1x <-> the game's last higher resolution (DS/3DS)
-         batterySaver //QoL build: per game, 1x + Original look + 60 Hz; off puts them back
+         batterySaver, //QoL build: per game, 1x + Original look + 60 Hz; off puts them back
+         sharperMotionToggle //QoL build: game-menu switch for Settings > Play > Sharper Motion
         
     //When adding a new option, make sure to add it at the end; otherwise, it might affect the existing Prefference configurations
     
@@ -259,6 +260,8 @@ enum GameOption: Int, CaseIterable {
                 .symbolImage(R.image.resolution_iconSymbols())
         case .batterySaver:
                 .symbol(.boltFill)
+        case .sharperMotionToggle:
+                .symbol(.eye)
         }
     }
     
@@ -432,6 +435,8 @@ enum GameOption: Int, CaseIterable {
             "High Resolution"
         case .batterySaver:
             "Battery Saver"
+        case .sharperMotionToggle:
+            "Sharper Motion"
         }
     }
     
@@ -462,7 +467,9 @@ enum GameOption: Int, CaseIterable {
         case .azaharEmulationAccuracy:
             return R.string.localizable.emulationAccuracyDesc()
         case .highRefreshToggle:
-            return "Same as Settings > Play > 120 Hz, for all games."
+            return "Same as Settings > Display & Performance > 120 Hz, for all games."
+        case .sharperMotionToggle:
+            return "Same as Settings > Display & Performance > Sharper Motion, for all games: less motion blur at 120 Hz, a darker picture."
         case .textureFilterToggle:
             return "Texture Filter on or off in one tap: on uses the game's last filter (ScaleForce at first). Works at Resolution 2x to 4x."
         case .highResToggle:
@@ -603,6 +610,7 @@ enum GameOption: Int, CaseIterable {
             .fsrToggle,
             .batterySaver,
             .highRefreshToggle,
+            .sharperMotionToggle,
             .screenShot,
             .haptic,
             .airplay,
@@ -999,6 +1007,9 @@ enum GameOption: Int, CaseIterable {
         case .highRefreshToggle:
             return .switch((Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) ? .on : .off)
             
+        case .sharperMotionToggle:
+            return .switch((Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false) ? .on : .off)
+            
         case .textureFilterToggle:
             return .switch(games.allSatisfy({ AzaharTextureFilter.currentValue(for: $0) != AzaharTextureFilter.none.rawValue }) ? .on : .off)
             
@@ -1144,6 +1155,7 @@ enum GameOption: Int, CaseIterable {
                 .pspJitType,
                 .fpsCounter,
                 .highRefreshToggle,
+                .sharperMotionToggle,
                 .batterySaver,
             ]
         case .gameInfo:
@@ -1476,6 +1488,7 @@ enum GameOption: Int, CaseIterable {
         if !game.isLibretroType || UIScreen.main.maximumFramesPerSecond <= 60 {
             //120 Hz is offered on ProMotion screens only (as in Settings > Play)
             allOptions.remove(.highRefreshToggle)
+            allOptions.remove(.sharperMotionToggle)
         }
         
         if !game.isAzahar3DS {
@@ -1730,14 +1743,19 @@ extension GameOption {
         let storeKey = Prefference.StoreKey.shaderKey(gameId: game.id, isGlsl: false)
         let ownLook = Prefference.defalut.getPrefference(kind: .shader, storeKey: storeKey)?.shaderValue
         let highRefresh = Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false
+        let sharperMotion = Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false
         let hasResolution = game.gameType == .ds || game.isAzahar3DS
         var saved: [String: Any] = ["highRefresh": highRefresh,
+                                    "sharperMotion": sharperMotion,
                                     "resolution": hasResolution ? effectiveResolution(game).rawValue : 0]
         if let ownLook { saved["look"] = ownLook }
         UserDefaults.standard.set(saved, forKey: batterySaverKey(for: game))
         Prefference.defalut.storePrefference(kind: .shader, storeKey: storeKey, storeValue: "")
         if highRefresh {
             Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: false)
+        }
+        if sharperMotion { //it asks for 120 Hz too
+            Settings.defalut.updateExtra(key: ExtraKey.sharperMotion.rawValue, value: false)
         }
         return hasResolution && isHighRes(game) ? .one : nil
     }
@@ -1754,6 +1772,9 @@ extension GameOption {
         }
         if (saved["highRefresh"] as? Bool) == true {
             Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: true)
+        }
+        if (saved["sharperMotion"] as? Bool) == true {
+            Settings.defalut.updateExtra(key: ExtraKey.sharperMotion.rawValue, value: true)
         }
         if let raw = saved["resolution"] as? Int, let resolution = Resolution(rawValue: raw),
            resolution != .one, resolution != effectiveResolution(game) {

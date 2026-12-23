@@ -100,3 +100,29 @@ enum QoLWidgetStore {
     /// Only opens the app (a widget with no game to show).
     static let openAppURL = URL(string: "manicemu://widget")!
 }
+
+// MARK: - Dynamic Island (Live Activity)
+
+#if canImport(ActivityKit)
+import ActivityKit
+
+/// The game being played, shown in the Dynamic Island and on the Lock Screen while Manic is in the
+/// background (QoLLiveActivity in the app starts, updates and ends it; ManicWidget draws it).
+@available(iOS 16.2, *)
+struct QoLGameActivityAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        /// Seconds played this session, up to `since` (or up to now, if paused).
+        var played: TimeInterval
+        /// While the game runs: when `played` was measured, so the time can count up on its own.
+        /// nil: paused (Manic pauses its games in the background).
+        var since: Date?
+    }
+
+    var gameID: String
+    var name: String
+    /// The system's short name ("3DS", "NDS", "GBA"...).
+    var system: String
+    /// File name of a small cover picture in `QoLWidgetStore.directory` (nil: none).
+    var cover: String?
+}
+#endif

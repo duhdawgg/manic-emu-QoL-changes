@@ -25,6 +25,10 @@ class GamesViewController: BaseViewController {
             self.showSideMenu(leftSide: false)
         }
         
+        view.importButton.didTapButton = { [weak self] in
+            QoLImport.show(in: self?.hostingWindowScene)
+        }
+        
         view.scrollToTopView.addTapGesture { [weak self] gesture in
             guard let self else { return }
             if UIDevice.isPhone && self.view.preferredLayoutStyle == .landscape {
@@ -157,12 +161,8 @@ class GamesViewController: BaseViewController {
         super.viewDidLoad()
         self.updateViews(isLandscape: view.preferredLayoutStyle == .landscape)
         //处理Launch Link
-        if let launchGameID = ApplicationSceneDelegate.launchGameID {
-            ApplicationSceneDelegate.launchGameID = nil
-            let realm = Database.realm
-            if let game = realm.object(ofType: Game.self, forPrimaryKey: launchGameID) {
-                game.handleTapAction(forceQuick: true, in: hostingWindowScene)
-            }
+        if ApplicationSceneDelegate.launchGameID != nil {
+            ApplicationSceneDelegate.launchPendingGameWhenReady()
         } else {
             // QoL build: after an update, a short note instead of upstream's What's New sheet
             // (this fork's own list is in Settings > App > What's New).

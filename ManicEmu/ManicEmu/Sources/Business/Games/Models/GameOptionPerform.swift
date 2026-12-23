@@ -431,6 +431,15 @@ extension GameOption {
             UIView.makeToast(message: on ? "120 Hz on" : "120 Hz off", identifier: "highRefreshToggle")
             hideSheetInGaming()
             
+        case .sharperMotionToggle:
+            //One setting for all games (Settings > Play > Sharper Motion); the running game follows at once
+            let on = !(Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false)
+            Settings.defalut.updateExtra(key: ExtraKey.sharperMotion.rawValue, value: on)
+            NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: nil)
+            accessoryChange?()
+            UIView.makeToast(message: on ? "Sharper Motion on" : "Sharper Motion off", identifier: "sharperMotionToggle")
+            hideSheetInGaming()
+            
         case .textureFilterToggle:
             let filter = GameOption.toggledTextureFilter(for: firstGame)
             games.forEach { GameOption.AzaharTextureFilter.set(filter, for: $0) }

@@ -202,14 +202,50 @@ extension ShareManager {
         shareFile(fileUrl: tempURL, in: scene)
     }
     
+    /// What goes into a backup. Back Up Saves takes everything; Auto Backup only the newest manual
+    /// and the newest auto state of each game (states are big: about 19 MB for a DS game), compressed.
+    struct BackupOptions {
+        var newestStatesOnly = false
+        var compress = false
+    }
+
     /// Settings > Library > Back Up Saves: every game's save file (3DS: its save folder) and its
     /// save states, in one zip: Saves/<system>/<game>/..., States/<system>/<game>/<state>.state
-    /// (+ .jpg thumbnail). Built in the temporary folder, then handed to the share sheet.
+    /// (+ .jpg thumbnail), and manifest.json (QoLBackupManifest: which game each folder is and each
+    /// state's name, kind, date and core, for Restore Backup). Built in the temporary folder, then
+    /// handed to the share sheet.
     static func backupSavesAndStates(in scene: UIWindowScene?) {
+        let root = URL(fileURLWithPath: R.Path.ShareWorkSpace).appendingPathComponent("Backup")
+        try? FileManager.default.removeItem(at: root)
+        let stamp = Date.now.string(withFormat: "yyyy-MM-dd HH.mm")
+        let started = writeBackup(into: root, name: "Manic EMU Backup \(stamp)", options: BackupOptions(),
+                                  qos: .userInitiated) { zipUrl in
+            UIView.hideLoading()
+            if let zipUrl {
+                shareFiles(fileUrls: [zipUrl], in: scene)
+            } else {
+                UIView.makeToast(message: "The backup couldn't be made.")
+            }
+        }
+        if started {
+            UIView.makeLoading()
+        } else {
+            UIView.makeToast(message: "No saves or save states to back up yet.")
+        }
+    }
+
+    /// Writes "<name>.zip" into `directory` (made if needed). Main thread: the library is read here,
+    /// the files are linked (or copied) and zipped on a background queue, then `completion` runs on
+    /// the main thread with the zip (nil if it couldn't be made). Returns false, without calling
+    /// `completion`, when there's nothing to back up.
+    @discardableResult
+    static func writeBackup(into directory: URL, name: String, options: BackupOptions,
+                            qos: DispatchQoS.QoSClass, completion: @escaping (URL?) -> Void) -> Bool {
         struct Entry {
             let folder: String
             let save: URL?
             let states: [(name: String, data: URL, cover: URL?)]
+            let manifest: QoLBackupManifest.Game
         }
         func safeName(_ name: String) -> String {
             let cleaned = name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined(separator: "_")
@@ -221,9 +257,20 @@ extension ShareManager {
         var usedFolders = Set<String>()
         for game in Database.realm.objects(Game.self).where({ !$0.isDeleted }) {
             let save: URL? = game.isSaveExtsts ? game.gameSaveUrl : nil
-            let states = game.gameSaveStates.where({ !$0.isDeleted }).compactMap { state -> (name: String, data: URL, cover: URL?)? in
+            var picked = Array(game.gameSaveStates.where({ !$0.isDeleted }).sorted(by: \GameSaveState.date, ascending: false))
+            if options.newestStatesOnly {
+                picked = [picked.first(where: { $0.type == .manualSaveState }),
+                          picked.first(where: { $0.type == .autoSaveState })].compactMap { $0 }
+            }
+            var stateInfos = [QoLBackupManifest.State]()
+            let states = picked.compactMap { state -> (name: String, data: URL, cover: URL?)? in
                 guard let data = state.stateData?.filePath, FileManager.default.fileExists(atPath: data.path) else { return nil }
                 let cover = state.stateCover?.filePath
+                stateInfos.append(QoLBackupManifest.State(file: safeName(state.name) + ".state",
+                                                          name: state.name,
+                                                          type: state.type.rawValue,
+                                                          date: state.date.timeIntervalSince1970,
+                                                          core: state.getExtraInt(key: ExtraKey.saveStateCore.rawValue)))
                 return (safeName(state.name), data, cover.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil })
             }
             guard save != nil || !states.isEmpty else { continue }
@@ -235,28 +282,29 @@ extension ShareManager {
                 index += 1
             }
             usedFolders.insert(folder)
-            entries.append(Entry(folder: folder, save: save, states: Array(states)))
+            entries.append(Entry(folder: folder, save: save, states: states,
+                                 manifest: QoLBackupManifest.Game(folder: folder, gameID: game.id, name: game.name,
+                                                                  system: game.gameType.localizedShortName,
+                                                                  states: stateInfos)))
         }
-        guard !entries.isEmpty else {
-            UIView.makeToast(message: "No saves or save states to back up yet.")
-            return
-        }
-        UIView.makeLoading()
-        DispatchQueue.global(qos: .userInitiated).async {
+        guard !entries.isEmpty else { return false }
+        DispatchQueue.global(qos: qos).async {
             let fileManager = FileManager.default
-            let stamp = Date.now.string(withFormat: "yyyy-MM-dd HH.mm")
-            let root = URL(fileURLWithPath: R.Path.ShareWorkSpace).appendingPathComponent("Backup")
-            let staging = root.appendingPathComponent("Manic EMU Backup \(stamp)")
-            let zipUrl = root.appendingPathComponent("Manic EMU Backup \(stamp).zip")
+            // Hard links where possible (same volume: no extra space, instant), else copies
+            func place(_ source: URL, at target: URL) -> Bool {
+                if (try? fileManager.linkItem(at: source, to: target)) != nil { return true }
+                return (try? fileManager.copyItem(at: source, to: target)) != nil
+            }
+            let staging = directory.appendingPathComponent(".staging-\(UUID().uuidString)").appendingPathComponent(name)
+            let zipUrl = directory.appendingPathComponent(name + ".zip")
             var copied = 0
-            try? fileManager.removeItem(at: root)
             do {
                 try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
                 for entry in entries {
                     if let save = entry.save {
                         let folder = staging.appendingPathComponent("Saves").appendingPathComponent(entry.folder)
                         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
-                        if (try? fileManager.copyItem(at: save, to: folder.appendingPathComponent(save.lastPathComponent))) != nil {
+                        if place(save, at: folder.appendingPathComponent(save.lastPathComponent)) {
                             copied += 1
                         }
                     }
@@ -264,31 +312,37 @@ extension ShareManager {
                         let folder = staging.appendingPathComponent("States").appendingPathComponent(entry.folder)
                         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
                         for state in entry.states {
-                            if (try? fileManager.copyItem(at: state.data, to: folder.appendingPathComponent(state.name + ".state"))) != nil {
+                            if place(state.data, at: folder.appendingPathComponent(state.name + ".state")) {
                                 copied += 1
                             }
                             if let cover = state.cover {
-                                try? fileManager.copyItem(at: cover, to: folder.appendingPathComponent(state.name + ".jpg"))
+                                _ = place(cover, at: folder.appendingPathComponent(state.name + ".jpg"))
                             }
                         }
                     }
                 }
                 if copied > 0 {
-                    try fileManager.zipItem(at: staging, to: zipUrl)
+                    let manifest = QoLBackupManifest(version: 1, games: entries.map { $0.manifest })
+                    if let data = try? JSONEncoder().encode(manifest) {
+                        try? data.write(to: staging.appendingPathComponent(QoLBackupManifest.fileName))
+                    }
+                    try? fileManager.removeItem(at: zipUrl)
+                    try fileManager.zipItem(at: staging, to: zipUrl,
+                                            compressionMethod: options.compress ? .deflate : .none)
                 }
             } catch {
                 copied = 0
             }
-            try? fileManager.removeItem(at: staging)
+            try? fileManager.removeItem(at: staging.deletingLastPathComponent())
+            let made = copied > 0 && fileManager.fileExists(atPath: zipUrl.path)
+            if !made {
+                try? fileManager.removeItem(at: zipUrl)
+            }
             DispatchQueue.main.async {
-                UIView.hideLoading()
-                if copied > 0, fileManager.fileExists(atPath: zipUrl.path) {
-                    shareFiles(fileUrls: [zipUrl], in: scene)
-                } else {
-                    UIView.makeToast(message: "The backup couldn't be made.")
-                }
+                completion(made ? zipUrl : nil)
             }
         }
+        return true
     }
     
     private static func create3DSGameSave(urls: [String: URL]) -> URL? {

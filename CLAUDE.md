@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-191's branch** (`claude/ds-readback`, fast-forwarded Dec 18 2026, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
+- **main = build-266's branch** (`claude/keep-open`, Dec 20 2026: build-262 + Keep Game Open); before that build-262's (`claude/widget-resume`, Dec 20 2026: build-257 + resume saved on leaving a game, game links continue without asking, CI caches); before that build-257's (`claude/quicksave-stats`, Dec 20 2026: build-248 + Quick Save button and play stats (build-253) + Settings in foldable groups (build-257)); before that build-248's (`claude/ui-pass`, Dec 20 2026: build-243 + the UI pass); before that build-243's (`claude/slim-shortcuts`, Dec 19 2026: build-235 + stripped binaries, English only, Auto Backup, Siri & Shortcuts, built-in cheat list); before that build-235's (`claude/widget-launch`, Dec 19 2026: build-231 + widget taps start the game); before that build-231's (`claude/ds-shared-frames`, Dec 19 2026: build-224 + DS 2x-4x shared frames); before that build-224's (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -175,9 +175,16 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   project change; the framework is one unity build through `griffin/griffin.c`). Each flush hands
   out exactly input / speed, the amounts the old resampling gave: don't hand out slices whole as
   they're made (that put the buffer a slice ahead or behind at every fast-forward, and gaps or
-  crackles built up over short taps). Tests: `CoreSource/tests/audio/run.sh` (Linux, gcc): pitch,
-  clicks, lengths, memory safety (ASan/UBSan), and the real fast-forward block of `audio_driver.c`
-  in 9 buffer scenarios. Run them after touching the audio driver.
+  crackles built up over short taps). While fast-forwarding, the output buffer is also steered
+  back to half full (DS fix build, Dec 16: `AUDIO_FF_STEER` 0.25 in `audio_ff_stretch.h`, up to 25%
+  more or less audio by the driver's free space, the reading rate control uses): the speed
+  measurement's small errors add up over a fast-forward, and at normal speed only rate control
+  (at most 0.5%, a 20 s time constant) refills a buffer left low, so the sound could break up for
+  a while after going back to 1x (owner, Dec 16; a model of the device found buffers left at
+  20-60 ms). Tests: `CoreSource/tests/audio/run.sh` (Linux, gcc): pitch, clicks, lengths, memory
+  safety (ASan/UBSan), and the real fast-forward block of `audio_driver.c` in 9 buffer scenarios,
+  which must also end each fast-forward with the buffer 30-70% full (3 fail without the
+  steering). Run them after touching the audio driver.
 - **A core that stops itself (RetroArch fork):** when a core asks to shut down
   (RETRO_ENVIRONMENT_SHUTDOWN), RetroArch unloads it at the next frame, before the queued tasks
   are gathered (the draw observer in `ui_cocoatouch.m` skips `task_queue_check` when the loop
@@ -213,6 +220,78 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   over 200 lines a second are counted, not written; at 2 MB the file starts over. Its lock is a
   leaf lock: nothing called under it may log. Tests: `CoreSource/tests/core_stop/run.sh` (the
   `game_log_test.c` part, plus checks that each hook is where it should be).
+  From the DS fix build (Dec 16), a timing line every 5 s after the status line ("timing (5 s):
+  core run N times, X ms on average, longest Y; video frame ...; sound write waited ...; sound
+  buffer A-B% full; U underruns (M ms of silence); sound driver coreaudio3; phone heat
+  normal/fair/serious/critical[, Low Power Mode]"), from `manic_timing_*` in `runloop.c`: the time
+  around `core_run()` (includes the video frame and sound writes the core makes inside it), around
+  the video driver's frame (`video_driver.c`: drawing + waiting for a screen buffer) and the sound
+  driver's write (`audio_driver.c`: waiting for room), the buffer's fill before each write (only
+  with rate control on), and underruns reported by both CoreAudio drivers' playback
+  (`manic_timing_audio_underrun`, two atomics; declared in `audio_driver.h`). No line when nothing
+  ran. `rarch_start_draw_observer` starts it over (`manic_timing_reset`), since a pause doesn't
+  stop the sound driver and its underruns meanwhile aren't the game's (a few right after a start
+  or resume are normal). `fastForward:` logs "fast-forward at R" / "fast-forward off". The iOS
+  build's sound driver is `coreaudio3` (the default: `LibretroConfig.xcconfig` defines both
+  HAVE_COREAUDIO and HAVE_COREAUDIO3, nothing sets `audio_driver`). Its ring buffer
+  (`coreaudio3.m`) got two fixes: after an underrun the rest is silence (upstream's `continue` in
+  a do-while(0) left the loop, so the rest kept old sound) and `rb_len` is an acquire load (was
+  relaxed: ThreadSanitizer reports a race). Tests: `CoreSource/tests/timing/run.sh` (the line's
+  text and timing, the ring buffer alone and with a writer and a reader thread, ASan/UBSan, TSan,
+  TSan on the old ring buffer must find the race; hook checks; `audio_driver.c` syntax).
+- **DS core timing line (Sharper Motion build, Dec 18; owner: DS 2x+ stays at 30 FPS with 120 Hz off, FSR on and JIT
+  on, Blue Rescue Team):** melonDS DS logs every 300 frames (info level, so it's in the game log) "timing (300 frames):
+  whole frame, emulation (NDS::RunFrame), of which waiting for 3D captures (GLRenderer::GetLine's map,
+  `ManicCaptureWaitNs`), drawing + hand-over (RenderState::Render), of which read-back start / read-back wait / frontend
+  copy (own context), sound; renderer, scale, JIT (the console's)": `render/manic_timing.hpp`,
+  `CoreState::LogManicTiming`. Next: read the owner's log and fix the part that takes the time.
+- **DS shared frames (branch `claude/ds-shared-frames`, Dec 19; owner's game log of build 215, Blue Rescue Team at 3x, JIT
+  off, 120 Hz on: emulation 1.4 ms, "read-back start" 20-35 ms a frame, worse in fast-forward; the FPS counter showed 26-28 at
+  2x+ and fast-forward couldn't raise it, the owner's screen recording):** on iOS `glReadPixels` into a pixel buffer waits for
+  everything the GPU has queued. The own-context path now flips each frame into one of two shared frames
+  (`OpenGLRenderState::OwnFrame`, `PresentSharedFrame` in `render/opengl.cpp`), sets a fence, and hands over the previous
+  frame once its fence has passed (`glClientWaitSync`). On iOS a frame is a texture over an IOSurface (CoreVideo
+  `CVPixelBufferCreate` 32BGRA + `CVOpenGLESTextureCacheCreateTextureFromImage` on `OwnGl::NativeContext()`), which the CPU
+  reads directly (`CVPixelBufferLockBaseAddress`, its own pitch); the core links CoreVideo and CoreFoundation. Since a BGRA
+  frame stores B, G, R itself, the screen shader drops `MANIC_READBACK` in shared mode (`_ownShared`). If the cache, the
+  pixel buffer, the framebuffer or the first blit fails, plain textures read back at hand-over (logged). Game log line: "Frames
+  for the frontend: WxH, shared with the CPU (IOSurface), no read-back" (or "textures read back when handed over"). Linux:
+  the old pixel-buffer path unless `MELONDSDS_TEST_SHARED_FRAMES=1`; `CoreSource/tests/gl/run.sh` runs every own-context
+  check both ways (shared frames as plain textures with rows padded to 64 bytes) and checks which path each took.
+
+- **Slim + Shortcuts build (branch `claude/slim-shortcuts`, owner Dec 19: "1, 2, 5, 6, 7 ... Make this one build"):**
+  - Stripped binaries: `build-ipa.yml`'s Package step runs `xcrun strip -x` on every Mach-O before the ad-hoc signing
+    (exports stay: the cores' `retro_*`, `retro_manic_game_frame_count` are checked; LC_UUIDs don't change, so the Azahar
+    UUID checks still match) and uploads the unstripped binaries as the `ManicEmu-QoL-symbols` artifact for crash reports.
+    Installed size 190 -> 140 MB, IPA 79 -> 71 MB (build-243).
+  - English only: the same step deletes every `*.lproj` except `en`/`Base` in folders that have `en.lproj` (app root,
+    HXPhotoPicker, KeyboardKit). The development region is `en`.
+  - Auto Backup (`ExtraKey.autoBackup`, on by default, Settings > Library, `QoLAutoBackup.swift`): when a game screen closes
+    (`PlayViewController.viewDidDisappear`, 3 s later), at most every 30 min (UserDefaults `QoLAutoBackupLast`), not under
+    1 GB free: `ShareManager.writeBackup` (shared with Back Up Saves; files hard-linked into the staging folder where
+    possible) with `newestStatesOnly` (each game's newest manual + newest auto state) and deflate, into
+    `Documents/Backups/Auto Backup <time>.zip`, keeping the newest 5.
+  - Siri & Shortcuts (`QoLShortcuts.swift`, iOS 17+): App Intents "Play Game" (`QoLGameEntity` from the library,
+    `EntityStringQuery`) and "Continue Playing", both `openAppWhenRun` and through `launchPendingGameWhenReady`; an
+    `AppShortcutsProvider` with Siri phrases; `updateAppShortcutParameters` at `sceneDidBecomeActive`.
+  - Built-in cheat list (`QoLCheatList.swift`): Cheat Codes > search > Built-in Cheat List (DS/GBA/GBC/GB). libretro-database's
+    cht file names are bundled (`System.core/Cheats/<repo>.txt`, 7,176 names, 304 KB, from 2e90a30 by
+    `CoreSource/tests/cheats/make_lists.py`), matched with `CoverNameMatch.candidates`, the file fetched from
+    raw.githubusercontent.com, parsed (cheatN_desc/code), and the ticked cheats added off, typed by
+    `AddCheatCodeView.checkCheat`. Checks: `CoreSource/tests/cheats/check.py <libretro-database checkout>`.
+
+- **UI pass (branch `claude/ui-pass`, owner Dec 20: "1,2,4,5" + "Add 3"):** home's middle tab is **Saves**
+  (`QoLSavesViewController`: Back Up Now, Restore Backup, Auto Backup switch, the zips in Documents/Backups with
+  restore/share/delete (`QoLRestoreBackup.restore(zipAt:)` copies first), games with save states -> `SaveStateListView`, a
+  picked state starts the game; reloads on GameSaveState changes and `.QoLBackupsChanged`). The tab enum keeps its name
+  `.imports` (HomeTabBar shows "Saves" with tray.full). Import is a sheet (`QoLImport.show`) from the + button on Games
+  (`GamesNavigationView.importButton`) and wherever the app posts `HomeSelectionChange` with `.imports` (HomeViewController
+  catches it; `.games` closes the sheet). Dark text: `LabelSecondary` dark #A6A6AD (was #8F8F92), `LabelTertiary` dark
+  #7C7A85 (was #403E46). `ASSheetView` mask in dark mode 0.65 (first sheet), 0.35 (stacked; was clear). Game menu while
+  playing (`GameOptionsView`, scene .gaming): 68 pt rows, 30 pt icons. OLED Black (Settings > Look & Sound,
+  UserDefaults `QoLOLEDBlack`, `QoLAppearance.oledBlackAtLaunch`): `BackgroundPrimary`/`SideList` dark #000000 from the
+  next launch (DarkModeKit colors are made once).
+
 - **What's New (app, from the changelog build):** Settings > App > What's New lists this fork's
   builds and their changes, newest first (`QoLChangelog.entries` in
   `Business/Settings/Views/WhatsNewView.swift`); the row shows the running build number. 5 s after
@@ -240,16 +319,21 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   gives, 60 in Low Power Mode). Decisions in `gfx/manic_refresh.h`: down at once, up after two
   windows in a row, after two downs in one game it stays at 60 and stops asking. With the option
   off the measuring is a safety net: whether iOS runs the game screen at 120 Hz unasked now that
-  the app may isn't known. OpenGL (DS 2x-4x) has no present times: without the display link it's
-  taken as 60 (so if iOS did that for OpenGL with the option off, DS 2x-4x frames would be
-  uneven; nothing can measure it). AirPlay: no display link (it measures the phone's screen);
+  the app may isn't known. OpenGL (DS 2x-4x) has no present times, so it always runs at 60 Hz
+  (swap 1) and never asks for 120 (from the DS fix build, Dec 16; `manic_refresh_update_link` and
+  `manic_refresh_tick` check `manic_refresh_is_vulkan()`). Before, with the option on, the display
+  link's 120 Hz was taken on trust for OpenGL too and each frame was shown twice; the owner saw DS
+  2x and up at 30-36 FPS with choppy sound and flicker (Dec 16), which is what that does if the
+  OpenGL screen stays at 60 Hz. (If iOS ran OpenGL at 120 Hz unasked, DS 2x-4x frames would be
+  uneven; nothing can measure it.) AirPlay: no display link (it measures the phone's screen);
   Vulkan measures the TV's frames, OpenGL is taken as 60. Reset to 1/60 at each `loadGame` and at
   `stop`; only for games Manic set up (`setHighRefreshRate:` before each load and on changes).
   The FPS counter adds "· 120 Hz" (and "· 60 Hz" while the option is on); game log lines start
   "120 Hz". Tests: `CoreSource/tests/refresh/run.sh` (Linux: the header; the controller and the gl2
   block extracted and run in a simulated phone: 60/120 Hz, Low Power Mode, iOS at 120 unasked,
-  AirPlay, OpenGL, fast-forward, pauses, heavy frames; the Vulkan collector with a stand-in for
-  MoltenVK 1.2.8's history; ASan/UBSan, TSan; hook checks). Run it after touching any of it.
+  AirPlay, OpenGL (60 Hz with the option on, also after a Vulkan game at 120), fast-forward,
+  pauses, heavy frames; the Vulkan collector with a stand-in for MoltenVK 1.2.8's history;
+  ASan/UBSan, TSan; hook checks). Run it after touching any of it.
 - **3DS texture filter (from the texture filter build, branch `claude/texture-filter`):** game menu
   and game settings > Texture Filter, Azahar games only (`GameOption.azaharTextureFilter`, right
   after `fpsCounter`; the enum's last case until build-152 added the switches): Off, Bicubic, ScaleForce, xBRZ, MMPX (`GameOption.AzaharTextureFilter`). It's
@@ -380,6 +464,50 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   frontend-context build one frame later, pixel for pixel, with no SET_HW_RENDER and only ES 3.0 imports
   (all pass, Dec 17). iOS core check: run 162 passed (26th try for a Mac). Not seen on a device yet.
 
+- **Covers (branch `claude/covers`, Dec 18; owner: "I need to see cover art ... build it, merge it to main and ship it"):**
+  thumbnails.libretro.com's folders are empty (Dec 2026: "Index of /" with nothing in it, every `<System>/Named_Boxarts`
+  a 404), and Manic read its list of cover names from there, so no game matched (Free Covers found nothing; the app also
+  cached the empty list for 7 days). Upstream Manic moved off it too (Nov 27, d7caceb: a bundled `boxarts.db` + jsDelivr).
+  Now `QoLBoxArts` (end of `OnlineCoverManager.swift`) reads the names from `System.core/BoxArts/<repo>.txt` (the 3DS, DS,
+  GBA, GBC and GB rows of upstream's boxarts.db, sha256 041f8c8a..., 18,616 names, 928 KB) and loads the pictures from
+  `raw.githubusercontent.com/libretro-thumbnails/<repo>/master/Named_Boxarts/<file>`. Not jsDelivr: it refuses files of
+  repos over 50 MB it hasn't cached (the DS repo: "Package size exceeded the configured limit of 50 MB"). Links already
+  saved on games (thumbnails.libretro.com) are moved to GitHub at launch (`migrateStoredCoverURLs`, `Database.setup`).
+  Matching is upstream's `CoverNameMatch` (word sets, score above 70) plus: accents ignored, spacing-only differences
+  match ("Fire Red" = "FireRed", "the"/"version" left out), a one-word box title never matches a longer name, scene
+  numbers ("0001 - ") ignored, demos/prototypes last, USA > World > Europe on ties. Its Python twin and checks:
+  `CoreSource/tests/covers/run.sh` (28 names, 6 covers fetched from GitHub; keep `match.py` the same as the Swift).
+  Same branch: the skin parsing fix from upstream DeltaCore 003a87e (`ControllerSkin.parsedRepresentations`: an unknown
+  key next to known display types no longer drops the skin's layouts).
+
+- **ROM hack covers (branch `claude/hack-covers`, on `claude/covers`; owner, Dec 18: "Frame with name banner, build it
+  after covers ship"):** when a game's name matches no box, `MatchOperation.main` runs `QoLHackCover.coverFromRom`
+  (end of `OnlineCoverManager.swift`) on its own thread: (1) the ROM's CRC32 (files up to 512 MB, not 3DS) in
+  `System.core/BoxArts/<repo>.ids.txt` (No-Intro/libretro-database: `code<TAB>crc<TAB>name`, made by
+  `CoreSource/tests/covers/make_ids.py`) = a retail dump under another name: its plain box as `onlineCoverUrl`;
+  (2) else the header's game code (GBA 0xAC, DS 0x0C, 3DS NCSD partition 0's NCCH product code at +0x150) = a ROM
+  hack: the base game's box (USA/World/Europe first) drawn with a gold frame and a black bottom banner with the game's
+  name, stacked (`render`; a series word like POKEMON small on top, else the words split in half), saved as the game's
+  `gameCover` (JPEG) with the base box's URL in extras `qolHackCoverBase`; renaming the game (GameInfoDetailView)
+  redraws it (`redrawAfterRename`); (3) GB/GBC (no codes): the header title ("POKEMON RED") as a name. Only games with
+  no cover at all; Free Covers runs it for the library. (4) A Pokémon hack with its own header (Polished Crystal: title
+  "PKPCRYSTAL", code PKPC): a version word in its name, file name or GB title picks the base box
+  (`pokemonBaseBox`, table `pokemonVersions`; only when a name says poke/pkmn or the GB title starts PK/PM; short words
+  like Red/Black/X whole-word only). Checks: `pokemon.py` (the table's files are in the lists, 15 hack names). Checks: `CoreSource/tests/covers/run.sh` (check_ids.py: codes,
+  CRCs and titles to boxes; banner.py: the banner's name cleanup and line split, Python twins of the Swift).
+
+- **Sharper Motion (branch `claude/sharper-motion`, on `claude/hack-covers`; owner, Dec 18: "Sharper motion make it a
+  toggle"):** Settings > Play > Sharper Motion (`ExtraKey.sharperMotion`, off by default, ProMotion only, under 120 Hz) and
+  the game-menu switch `GameOption.sharperMotionToggle` (the enum's last case, after `batterySaver`). RetroArch's black frame
+  insertion at 120 Hz: `manic_refresh_apply` (`ui_cocoatouch.m`) sets swap interval 1 + `video_black_frame_insertion` 1 +
+  `video_bfi_dark_frames` 1 instead of swap interval 2 while the 120 Hz controller has measured 120 Hz, the driver is Vulkan
+  and `manic_bfi_wanted` (`-[RetroArch_iOS setSharperMotion:]`, set before each game and on changes; it switches at once
+  while at 120 Hz). RetroArch's rate control divides the refresh by (BFI + 1) x swap interval, so it stays 60 a second.
+  `vulkan_frame` already skips BFI in fast-forward, slow motion, pause and the menu; at 60 Hz (Low Power Mode) it's off.
+  The app asks for 120 Hz while it's on (`PlayViewController.highRefreshRateEnabled` includes it); Battery Saver turns it
+  off and back on like 120 Hz. Tests: `CoreSource/tests/refresh/run.sh` (`sharper_test.c`: the real `manic_refresh_apply`
+  and `_reset_for_load`, extracted).
+
 - **Widgets (branch `claude/quirky-shannon-kx5g64`, owner asked Dec 18: "Both + Lock Screen"):** a WidgetKit
   extension, `ManicWidget.appex` (target `ManicWidget`, `Sources/Tools/QoLWidget/ManicWidget/`, settings in
   `Resources/ManicWidgetExtension.xcconfig`: includes Config-Base for the bundle ID/version, links nothing of
@@ -388,12 +516,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   Taps open `manicemu://launch/<id>` (the "Copy game link" URL; `manicemu://widget` only opens the app);
   While a game runs, a game link goes to `PlayViewController.switchToGame(id:)`: the same game does nothing (the
   app comes back to it); another game closes the running one like the menu's Quit (closing a screen open over
-  it first; Resume Games saves its spot), then starts the tapped one from `viewDidDisappear` (`onClosed`). Build-206
+  it first; Resume Games saves its spot), then starts the tapped one from `viewDidDisappear` (`onClosed`, through `launchPendingGameWhenReady` like any game link). Build-206
   ignored such links, so a tap with a game still open in the background went back to that game (owner, Dec 22).
   App icon quick actions (owner, Dec 22, same build as that fix): `QoLWidgetWriter.updateQuickActions` sets
   `UIApplication.shared.shortcutItems` to the last 4 games (type `QoLPlayGame`, userInfo `id`) at every refresh,
   App Group or not; `ApplicationSceneDelegate` handles them (`windowScene(_:performActionFor:)`, and
-  `connectionOptions.shortcutItem` at a cold start) through `openGameLink`, the same path as game links. Data: `QoLWidgetWriter` (app) writes `QoLWidget/games.json` + covers (`cover-<sha>.jpg|png`,
+  `connectionOptions.shortcutItem` at a cold start) through `openGameLink`, the same path as game links (skipped before the first unlock: the library is a throwaway list then). Combined with `claude/library-safety` (Dec 23, owner: "add in and combine"). Data: `QoLWidgetWriter` (app) writes `QoLWidget/games.json` + covers (`cover-<sha>.jpg|png`,
   480 px, named by content so a new cover changes the JSON) into the App Group container at game start
   (`updateLatestPlayDate`), `sceneDidBecomeActive` and `sceneDidEnterBackground`, and calls
   `reloadAllTimelines` only when the JSON changed. `QoLWidgetShared.swift` (both targets) finds the group in
@@ -410,6 +538,63 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   and skips its permission check (`VerifyAppOperation`, `isSourceAtLeastV2`); if the source ever gets
   `"version": 2`, `appPermissions.entitlements` must list `com.apple.security.application-groups`. Check an
   IPA's entitlements on Linux: read the LC_CODE_SIGNATURE superblob's type-5 blob of each main binary.
+
+- **Dynamic Island, Restore Backup, Auto Cool-Down (branch `claude/island-backup-cool`, from main = build-215; owner,
+  Dec 19: "Dynamic Island, then back up, and auto cooldown. All in one build"):**
+  - Dynamic Island (`ExtraKey.dynamicIsland`, on by default, Settings > Play, iOS 16.2+): a Live Activity
+    (`QoLGameActivityAttributes` in `QoLWidgetShared.swift`; drawn by `GameActivityWidget` in the ManicWidget extension;
+    app side `Tools/QoLWidget/QoLLiveActivity.swift`). Starts in `PlayViewController.viewDidLoad`, ends in
+    `viewDidDisappear` (and leftovers at `sceneDidBecomeActive` with no game open). Session play time counts up while the
+    phone's own scene is active and freezes ("Paused") on `willDeactivate` (Manic pauses the game then). Cover: a 160 px
+    JPEG `island-<hash>.jpg` in the App Group's QoLWidget folder (the widget writer leaves `island-*` alone). Taps open
+    `manicemu://widget`. Info.plist: `NSSupportsLiveActivities`. No entitlement, no extra App ID.
+  - Restore Backup (Settings > Library, `QoLRestoreBackup.swift`): unzips a Back Up Saves zip, matches folders to games
+    by the manifest's game ID, else `<system short name>/<game name>` (pre-manifest backups); confirms with counts; saves
+    replace `gameSaveUrl` (3DS: only when it resolves to `.../data/00000001`), the old one moved to
+    `Documents/Before Restore/<time>/<folder>/` first, identical ones skipped; states are added unless a `GameSaveState`
+    with that name exists (name, kind, date, core from the manifest; old backups: the file name, its time prefix, manual,
+    the game's core). Refused while a game runs. Back Up Saves now writes `manifest.json` (`QoLBackupManifest`).
+  - Auto Cool-Down (`ExtraKey.autoCoolDown`, on by default, Settings > Play, `QoLCoolDown.swift`): checks every 5 s and on
+    `thermalStateDidChangeNotification` while a libretro game runs. Serious/critical: DS/3DS at 2x+ go to 1x
+    (`PlayViewController.applyCoolDownResolution`, not saved on the game; the FSR layout follows `coolDownResolution`) and
+    `highRefreshRateEnabled`/`sharperMotionEnabled` read false while `QoLCoolDown.isCooling`. Back after 2 minutes at
+    nominal/fair. Waits while the game menu is open or the app is in the background. A resolution the player picks
+    meanwhile (`PlayViewController.updateResolution`, the menu path) cancels the restore. Game log: "Auto cool-down: ...".
+
+- **Quick Save + play stats (build-253, branch `claude/quicksave-stats`, owner Dec 20: "4 and 5"):** Settings > Gameplay >
+  Quick Save Button (`ExtraKey.quickSaveButton`, on by default): a "Save" pill at the top middle of the game screen
+  (`PlayViewController.updateQuickSaveButton`, libretro games, not in hardcore); tap = `saveState(.manualSaveState)`, long press
+  (0.6 s) loads the newest manual state through `loadState`. Shown/hidden live through `FPSCounterChange`. Play stats
+  (`QoLPlayStats.swift`, UserDefaults `QoLPlayStats` = [game id: [yyyy-MM-dd: seconds]], 60 days kept): added at the same
+  120 s tick as `totalPlayDuration` (`calculatePlayTime`); `GameInfoDetailView` shows "This week X · Last 30 days Y" under the
+  total (empty until played in this build).
+- **Settings groups (build-257, owner Dec 20: "clean up the settings page ... drop menus ... compact and then expands"):**
+  `SettingsListView.SectionIndex` = top, gameplay, display, appearance, controls, saves, system, app, bottom. Each group's
+  row 0 is its own row (icon, name, one-line list of what's inside, chevron down/up); tapping it opens the group and closes
+  any other (`expandedSection`, nil at start). Item rows are `items[section][row - 1]`; `reloadCell` only touches an open group.
+  The game menu's 120 Hz / Sharper Motion texts name Settings > Display & Performance.
+- **Resume on leaving + game links (build-262, branch `claude/widget-resume`; owner Dec 20: a widget tap after a long time
+  in the background showed "Continue?" with a 2-day-old spot):** iOS had closed the suspended app, and the only resume state
+  was the last quit's. Now `saveResumeStateOnLeaving` (scene `willDeactivate`, before the pause; at most every 30 s; a
+  `UIBackgroundTask`) saves the auto state while the game is still on screen (the snapshot reads the GPU, which iOS doesn't
+  allow in the background). `PlayViewController.continueWithoutAskingOnce`, set by `launchPendingGameWhenReady` around
+  `handleTapAction` (synchronous) and read once at `startGame`, makes widget taps / game links / Siri start from the resume
+  state without the alert; library taps still ask.
+- **CI caches (owner Dec 20, "safest options"):** `build-ipa.yml` keeps the R.swift 7.8.0 binary (`/tmp/rswift-bin`, rebuilt if
+  it doesn't run) and `build/SourcePackages` (key: hash of Package.resolved) with actions/cache; the app is still compiled from
+  scratch (DerivedData caching was offered and left out as not risk-free). Separate compile checks are skipped from now on:
+  a failed real build publishes nothing. Builds take ~20 min (15.7 compile, 3.5 R.swift before the cache).
+- **Keep Game Open (build-266, branch `claude/keep-open`; owner Dec 20: iOS closes the app after ~20 min in the background,
+  "leave out 3DS"):** Info.plist `UIBackgroundModes` + `audio`. `QoLKeepAlive.swift`: at scene didEnterBackground with a game
+  open (`PlayViewController` observer) and `ExtraKey.keepGameOpen` on (default), an AVAudioEngine loops a silent buffer with
+  the session at Playback + mixWithOthers for up to 1 hour (`limit`), and the Kingfisher memory cache / URLCache memory are
+  let go; willEnterForeground stops it and restores RetroArch's category (Ambient with Respect Silent Mode, else Playback;
+  options as in `ui_cocoatouch.m` loadGame); game closed stops it. Whenever the app is in the background without keep-alive
+  (switch off, the hour up, no game: `ApplicationSceneDelegate.sceneDidEnterBackground`) the category is set to Ambient, since
+  RetroArch's Playback session plus the audio mode could otherwise keep the app awake. The 3DS resolution drop while away was
+  offered and turned down. Game log: "Keep Game Open: ...".
+- **Phone notifications:** the session's PushNotification reported "requested" 4 times (Dec 20) and the owner got none, with
+  every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 
 ## Installing on the iPhone
 Signing and installing is a separate repo, `duhdawgg/ipa-signer`. At minute 41 of every hour
@@ -759,8 +944,78 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   471 files: the DS core (byte-identical to `Cores/`, imports `_objc_getClass`), the app (has the new What's New text),
   Info.plist (only CFBundleVersion 1191), Assets.car (same size) and System.core (same content). Libretro byte-identical;
   Azahar and mGBA byte-identical to `Cores/`. ipa-signer was run by hand; SideStore lists 2.0.191.
+- Covers, **build-195** (published Dec 18 2026, not tested yet; owner: "I need to see cover art ... build it, merge it to
+  main and ship it"; branch `claude/covers`, commit 47f2f09f = build-191 + the cover fix and the skin parsing fix, see
+  Gotchas, "Covers"; got a Mac on the 2nd try). IPA checked against build-191, same 471 files: the app, Info.plist (only
+  CFBundleVersion 1195), System.core (+ `BoxArts/`, identical to the repo; nothing else changed), Assets.car and
+  RealmSwift (as before). Libretro byte-identical; all cores byte-identical to `Cores/`.
+- ROM hack covers, **build-202** (published Dec 18 2026, not tested yet; owner: "Frame with name banner, build it after
+  covers ship"; branch `claude/hack-covers`, commit 374f1f08 = build-195 + the hack covers, see Gotchas, "ROM hack covers";
+  started by hand (workflow_dispatch), got a Mac at once). IPA checked against build-195, same 471 files: the app,
+  Info.plist (only CFBundleVersion 1202), System.core (+ the 5 `BoxArts/*.ids.txt`, identical to the repo; nothing else
+  changed), Assets.car and RealmSwift (as before). All cores byte-identical to `Cores/`.
+- Combined patch, **build-215** (published Dec 19 2026, not tested yet; owner: "push this combined "patch" together", then
+  "Yes" to merging the widgets in; branch `claude/sharper-motion`, commit f1f207d9). Contents: Sharper Motion, Pokémon hack
+  covers (step 4), the fast-forward buffer steering + underrun silence + game log timing line (`claude/ds-gl-60hz`), the DS
+  core timing line (core built by melonDS run 184, 6th try for a Mac) and the widgets (build-206, merged; only CLAUDE.md
+  and What's New conflicted). build-214 (same without widgets, commit f7626efc) was published first; an hourly ipa-signer run listed it
+  as 2.0.214 before 215 was out. IPA checked: same 480 files as build-206 (widget + `_CodeSignature`s from its ad-hoc signing step);
+  against build-214: Info.plist only CFBundleVersion 1215, System.core identical; all three cores and Libretro/RealmSwift
+  identical to `Cores/`/build-214 apart from the ad-hoc signature (Mach-O body before LC_CODE_SIGNATURE compared, mGBA
+  per slice). App and widget carry `group.aoshuang.manicemu`. ipa-signer was run by hand.
+- Dynamic Island + Restore Backup + Auto Cool-Down, **build-224** (published Dec 19 2026, not tested yet; owner: "All in one
+  build"; branch `claude/island-backup-cool`, commit 4c39aa86; compile check run 221 failed (a duplicate
+  `PlayViewController.currentGame`, a missing `import IceCream`), run 222 passed with no warnings in the changed files; got a
+  Mac at once). IPA checked against build-215, same 480 files: the app (has "Restore Backup", "Auto Cool-Down"), the widget
+  (has the Live Activity), Info.plist (CFBundleVersion 1224 + `NSSupportsLiveActivities`), the widget's Info.plist (only
+  CFBundleVersion), Assets.car, the two CodeResources. Libretro, RealmSwift and all cores byte-identical; System.core same
+  content. App and widget still carry the App Group. ipa-signer was run by hand.
+- DS shared frames, **build-231** (published Dec 19 2026, not tested yet; owner: "If it passes, make the real build and push
+  it"; branch `claude/ds-shared-frames`; core check run 198 passed, the core built by run 200, IPA run 231 got a Mac at once).
+  IPA checked against build-224, same 480 files: the DS core (identical to `Cores/` apart from the signature; imports
+  `CVPixelBufferCreate`, `CVOpenGLESTextureCacheCreateTextureFromImage`, `glFenceSync`, `glClientWaitSync`; has the "shared
+  with the CPU" line), the app and widget (rebuilt; What's New), Info.plist (only CFBundleVersion 1231), RealmSwift (as
+  before), System.core same content. Libretro, Azahar, mGBA unchanged. ipa-signer was run by hand.
+- Widget launch fix, **build-235** (published Dec 19 2026; owner: "Tapping the widget only opens the app ... fix it", "push
+  a store as soon as possible"; branch `claude/widget-launch` from main = build-231, no compile check first). A game link
+  (widget tap, Copy game link) was handled before the home screen was in the window (cold start: right after the root view
+  was set) or while the app was still coming back, so `startGame` couldn't present anything; now
+  `ApplicationSceneDelegate.launchPendingGameWhenReady` waits (0.25 s steps, up to 30 s) until the app is active, the root is
+  `HomeViewController` in the window and no game runs; `GamesViewController` calls it too. IPA checked against build-231:
+  app, widget, Info.plist (only CFBundleVersion 1235), Assets.car, System.core, CodeResources. ipa-signer was run by hand.
+- Slim + Shortcuts, **build-243** (published Dec 19 2026; branch `claude/slim-shortcuts`; compile check 237 failed (the cheat
+  list called `QoLBoxArts.candidates`, it's `CoverNameMatch`), 238 passed). IPA checked against build-235: 310 files (177
+  language files gone, + `Metadata.appintents`), only `en`/`Base` lproj left, installed 190 -> 140 MB, IPA 79 -> 71 MB;
+  cores export their `retro_*` functions (26/25/32) and the DS core `retro_manic_game_frame_count`; Azahar's LC_UUID unchanged
+  (c6c274c5...); System.core only + `Cheats/`; app and widget keep the App Group. ipa-signer was run by hand.
+- Keep Game Open, **build-266** (published Dec 20 2026; no separate compile check; first build with the caches, which it
+  saved). IPA checked against build-262: same 310 files; Info.plist (CFBundleVersion 1266 + `audio` in UIBackgroundModes), the
+  app, widget, app-intents metadata, Assets.car, RealmSwift (as before), CodeResources; System.core same content. Only the old
+  `default will never be executed` warning in the changed files. SideStore 2.0.266.
+- Resume on leaving + game links, **build-262** (published Dec 20 2026; compile check 260 passed, no warnings in the changed
+  files). IPA checked against build-257: same 310 files; the app (has the new What's New text), widget, app-intents metadata,
+  Info.plist (only CFBundleVersion 1262), RealmSwift (as before) and CodeResources; System.core same content. SideStore 2.0.262.
+- Quick Save + play stats, **build-253**, and Settings groups, **build-257** (published Dec 20 2026; compile checks 251 and
+  255 passed, only the old `default will never be executed` warning). IPAs checked (253 vs 248, 257 vs 253): same 310 files;
+  the app, widget, app-intents metadata, Info.plist (only CFBundleVersion) and CodeResources changed; System.core same content.
+  ipa-signer was run by hand; SideStore lists 2.0.257.
+- UI pass, **build-248** (published Dec 20 2026; branch `claude/ui-pass`; compile check 246 passed, no warnings in the changed
+  files). IPA checked against build-243: same 310 files; the app, widget, app-intents metadata, Info.plist (only
+  CFBundleVersion 1248), System.core, RealmSwift and Libretro (only its build date) changed. ipa-signer was run by hand.
 
 ## Findings that drive the next work
+- **DS 2x+ slow, sound after fast-forward (owner, Dec 16; build not stated, the newest was 162):** "2x resolution and
+  up on NDS causes choppy audio and fps fluxs from 36-30 and flickering on bottom screen", and
+  "Using fast forward speed and cycling back to 1x cause audio to be choppy" (also DS). Not known
+  yet: whether 120 Hz was on, the game, JIT, the look. Fixed on `claude/ds-gl-60hz` (see Gotchas:
+  "120 Hz option", "Fast-forward audio", "Game log"): OpenGL never at 120 Hz (the likely cause of
+  30-36 FPS if 120 Hz was on: each frame shown twice on a 60 Hz OpenGL screen; flicker effects
+  that alternate frames then show at 30 Hz), fast-forward steering its buffer, silence after an
+  underrun, and the timing line. If DS 2x+ stays slow with 120 Hz off, the timing line says
+  where: a long core run (emulation, e.g. JIT off, or melonDS's OpenGL display-capture readback,
+  which waits for the GPU each frame in games that capture 3D), a long video frame, or heat.
+  Bottom-screen flicker in games that show 3D on both screens can also be melonDS 0.9.5's OpenGL
+  renderer: display capture is read back at 1x, so each screen alternates sharp and 1x frames.
 - **RES button crash (owner, Dec 10):** a skin's RES button (the `resolution` input: next
   resolution, live) crashes Pokémon DS games at once, and the game keeps failing until the
   resolution is set back in settings and the app is force-closed. The owner's DS skin (v3, made
@@ -880,6 +1135,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 10. **Owner tests build-152**, the one-tap switches build (branch `claude/fsr-switch`: FSR, 120 Hz, Battery Saver, High
     Resolution, Smooth Textures; see Gotchas): owner said build it as one and merge into main (Dec 13);
     compile check run 150 passed (no warnings in the changed files).
+11. **DS fix build** (branch `claude/ds-gl-60hz`, from main = build-162; see Findings, "DS 2x+ slow"):
+    build with the owner's OK. Then the owner tests DS 2x-4x (FPS counter on) and fast-forward back to
+    1x, and sends `game-log.txt` if anything is still off; the timing lines say where the time goes.
 
 11. **Owner tests build-184** (build-176's HDR + fast-forward 60/120/240, with both HDR start crashes fixed; branch `claude/hdr`, see Gotchas, "HDR"). Owner tests HDR on/off and the three brightness levels in a 3DS and a GBA game, and sends the
     game log if it stays SDR (its "Vulkan: swapchain" line says why).
@@ -888,6 +1146,17 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 13. **Widgets build** (branch `claude/quirky-shannon-kx5g64`, see Gotchas, "Widgets"): compile check run 198 passed (IPA: app + ManicWidget.appex carry the App Group, JITEnabler none, widget version/build = the app's; no warnings in the changed files); owner said build it and push it to the store (Dec 18). Published as **build-206** (Dec 18, ~23:50 UTC, after about 25 tries for a Mac from 17:32); release and SideStore copy (2.0.206) checked: app + widget carry the App Group (also after ipa-signer's repack), JITEnabler none, widget version = app's. ipa-signer was run by hand.
     Owner tests: SideStore install (App Group + a third App ID), play a game, add Continue Playing / Recent
     Games / a Lock Screen widget, tap them (cold start and with the app open), a game link while playing.
+14. **Owner tests build-215** (everything above in one): Sharper Motion, Polished Crystal's cover (Free Covers), widgets,
+    and plays a DS game at 2x for 20 s, then sends `game-log.txt`: the DS "timing (300 frames)" lines say where the
+    30 FPS comes from (Blue Rescue Team, JIT on, 120 Hz off). Fix that part next.
+17. **Owner tests build-243**: Auto Backup (close a game, then Files > Manic EMU > Backups), Siri "Continue playing in Manic
+    EMU", the Shortcuts app's Play Game, Cheat Codes > search > Built-in Cheat List; everything still loads (stripped build).
+    Then the UI pass the owner picks (dark mode contrast: LabelTertiary #403E46 is 1.4-1.8:1 on the dark backgrounds,
+    LabelSecondary 4.6:1 on #27272E; Import tab -> a + button and a Saves tab; bigger game-menu targets; OLED black).
+16. **Owner tests build-231**: DS at 2x-4x with the FPS counter (should hold 60, fast-forward should go above it); the game
+    log's "Frames for the frontend" line says which path ran and the core's timing line should show read-back start near 0.
+15. **Island / Restore / Cool-Down build** (`claude/island-backup-cool`, see Gotchas): owner tests the Dynamic Island
+    (start a game, swipe home), Back Up Saves then Restore Backup, and a long 3DS/DS 2x+ session for the cool-down toast.
 
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).

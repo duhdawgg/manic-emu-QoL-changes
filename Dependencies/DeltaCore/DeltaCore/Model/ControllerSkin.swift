@@ -168,6 +168,10 @@ public struct ControllerSkin: ControllerSkinProtocol
     private static func parsedRepresentations(from representationsDictionary: RepresentationDictionary, skinID: String, device: Device? = nil, displayType: DisplayType? = nil, orientation: Orientation? = nil) -> Set<Representation>
     {
         var representations = Set<Representation>()
+        // QoL build (from upstream DeltaCore 003a87e): legacy skins put portrait/landscape right under the
+        // device. A map that has display types must not be reparsed as .standard because of one key this
+        // version doesn't know (e.g. a newer display type), or every layout after it in the loop is dropped.
+        let hasDisplayType = device != nil && displayType == nil && representationsDictionary.keys.contains { DisplayType(rawValue: $0) != nil }
         
         for (key, dictionary) in representationsDictionary
         {
@@ -196,7 +200,7 @@ public struct ControllerSkin: ControllerSkinProtocol
                 {
                     representations.formUnion(self.parsedRepresentations(from: dictionary, skinID: skinID, device: device, displayType: displayType))
                 }
-                else
+                else if !hasDisplayType
                 {
                     // Key doesn't exist, so we continue with the same dictionary we're currently iterating, but pass in .standard for displayMode
                     representations.formUnion(self.parsedRepresentations(from: representationsDictionary, skinID: skinID, device: device, displayType: .standard))

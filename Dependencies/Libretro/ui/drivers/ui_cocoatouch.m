@@ -380,8 +380,11 @@ static uintptr_t ui_companion_cocoatouch_get_app_icon_texture(const char *icon)
  * while the screen shows frames at 120 Hz, 1 otherwise, with video_refresh_rate 120 or 60 to
  * match, so the sound's rate control works as it does at 60 Hz. With the option off this is
  * a safety net: the app is allowed 120 Hz (CADisableMinimumFrameDurationOnPhone in its
- * Info.plist), and iOS might use it for the game screen without being asked. Nothing
- * measures OpenGL frames (DS 2x-4x), so without the display link they are taken as 60 Hz. */
+ * Info.plist), and iOS might use it for the game screen without being asked. OpenGL games
+ * (DS 2x-4x) always run at 60 Hz, once per refresh, and the display link isn't asked for
+ * them: nothing measures OpenGL frames, and taking the link's 120 Hz on trust showed each
+ * frame twice even when the OpenGL screen stayed at 60 Hz, which halved the game's speed
+ * (owner, Dec 16: DS 2x and up at 30-36 FPS with choppy sound). */
 static bool                  manic_hz_game;       /* a game was set up (setHighRefreshRate:) */
 static bool                  manic_hz_wanted;     /* the option is on */
 static bool                  manic_hz_running;    /* the game runs (draw observer on) */
@@ -390,6 +393,12 @@ static manic_link_stats_t    manic_hz_link_stats;
 static retro_time_t          manic_hz_window_start;
 static bool                  manic_hz_window_bad;
 static unsigned              manic_hz_applied = 1; /* the swap interval set in RetroArch */
+/* Sharper Motion (Settings > Play; owner, Dec 18): at 120 Hz, each frame is shown once and the next
+ * refresh is black (RetroArch's black frame insertion, video_black_frame_insertion = 1, one dark
+ * frame) instead of the same frame twice. Like a CRT, the eye sees less blur in motion; the
+ * picture is darker. Only while the screen runs at 120 Hz (at 60 it would flicker at 30), and the
+ * Vulkan driver skips it in fast-forward, slow motion, pause and the menu. */
+static bool                  manic_bfi_wanted;
 static CADisplayLink        *_Nullable manic_hz_link; /* (annotated: this file counts as a header in griffin) */
 
 @interface ManicRefreshLinkTarget : NSObject
@@ -423,6 +432,7 @@ static bool manic_refresh_on_phone_screen(void)
 static void manic_refresh_update_link(void)
 {
    bool want = manic_hz_game && manic_hz_wanted && manic_hz_running
+         && manic_refresh_is_vulkan() /* OpenGL: always 60 Hz (see above) */
          && manic_refresh_may_go_up(&manic_hz_st)
          && [UIScreen mainScreen].maximumFramesPerSecond > 60
          && manic_refresh_on_phone_screen();
@@ -454,15 +464,21 @@ static void manic_refresh_apply(unsigned swap)
    settings_t *settings           = config_get_ptr();
    video_driver_state_t *video_st = video_state_get_ptr();
    float hz                       = (swap > 1) ? 120.0f : 60.0f;
+   bool bfi;
    if (     !settings || !video_st
          || !(video_st->flags & VIDEO_FLAG_ACTIVE)
          || !(video_st->av_info.timing.fps > 0.0))
       return; /* tried again at the next window */
-   settings->uints.video_swap_interval = swap;
+   /* Sharper Motion: the second refresh is a black frame instead of a repeat. RetroArch's rate
+    * control divides the refresh by (BFI + 1) x swap interval, so it's the same 60 a second. */
+   bfi = manic_bfi_wanted && swap > 1 && manic_refresh_is_vulkan();
+   settings->uints.video_swap_interval         = bfi ? 1 : swap;
+   settings->uints.video_black_frame_insertion = bfi ? 1 : 0;
+   settings->uints.video_bfi_dark_frames       = bfi ? 1 : 0;
    driver_ctl(RARCH_DRIVER_CTL_SET_REFRESH_RATE, &hz);
    manic_hz_applied = swap;
    manic_game_log("Frontend", "120 Hz: the screen shows frames at %u Hz, each frame is shown %s",
-         manic_hz_st.hz, (swap > 1) ? "twice" : "once");
+         manic_hz_st.hz, bfi ? "once, then a black frame (Sharper Motion)" : ((swap > 1) ? "twice" : "once"));
 }
 
 static void manic_refresh_restart_window(void)
@@ -506,8 +522,8 @@ static void manic_refresh_tick(void)
    if (manic_refresh_is_vulkan())
       have_presents = manic_vulkan_take_present_stats(&presents);
 #endif
-   if (!have_presents && !manic_hz_link)
-      measured = 60; /* nothing measures this screen: as before, once per refresh */
+   if (!manic_refresh_is_vulkan() || (!have_presents && !manic_hz_link))
+      measured = 60; /* OpenGL, or nothing measures this screen: once per refresh */
    else
       measured = manic_refresh_classify(have_presents ? &presents : NULL,
             manic_hz_link ? &manic_hz_link_stats : NULL);
@@ -535,8 +551,10 @@ static void manic_refresh_reset_for_load(void)
    manic_hz_applied = 1;
    if (settings)
    {
-      settings->uints.video_swap_interval = 1;
-      settings->floats.video_refresh_rate = 60.0f;
+      settings->uints.video_swap_interval         = 1;
+      settings->uints.video_black_frame_insertion = 0; /* Sharper Motion: only once 120 Hz is measured */
+      settings->uints.video_bfi_dark_frames       = 0;
+      settings->floats.video_refresh_rate         = 60.0f;
    }
 }
 /* end of the 120 Hz option */
@@ -588,6 +606,11 @@ static void rarch_draw_observer(CFRunLoopObserverRef observer,
 
    ret = runloop_iterate();
    manic_game_log_heartbeat(ret); /* Manic QoL build: the game log's status line (every 5 s) */
+   if (manic_game_log_timing_due()) /* and where the time goes, how the sound does (runloop.c) */
+   {
+      NSProcessInfo *process = [NSProcessInfo processInfo];
+      manic_game_log_timing((int)process.thermalState, process.isLowPowerModeEnabled);
+   }
 
    if (ret == -1)
    {
@@ -630,6 +653,7 @@ void rarch_start_draw_observer(void)
 {
    rarch_pace_reset();
    manic_refresh_set_running(true);
+   manic_timing_reset(); /* Manic QoL: the game log's timing line starts over (not paused time) */
 
    if (iterate_observer && CFRunLoopObserverIsValid(iterate_observer))
        return;
@@ -1726,6 +1750,17 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     manic_refresh_update_link();
 }
 
+- (void)setSharperMotion:(BOOL)enabled {
+    // Manic QoL: Sharper Motion (see manic_bfi_wanted). Called before each game and when it changes;
+    // the app also asks for 120 Hz while it's on (setHighRefreshRate:).
+    if (manic_bfi_wanted == (bool)enabled)
+        return;
+    manic_bfi_wanted = enabled;
+    manic_game_log("Frontend", "Sharper Motion: %s", enabled ? "on" : "off");
+    if (manic_hz_applied > 1)
+        manic_refresh_apply(manic_hz_applied); // at 120 Hz now: switch at once
+}
+
 - (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits {
     // Manic QoL: HDR. The Vulkan driver compares video_hdr_enable every frame and rebuilds its
     // swapchain (HDR10 or SDR) when it changed, and reads the brightness every frame. Where HDR
@@ -2349,6 +2384,11 @@ static float g_custom_fastforward_ratio = 0.0f;
     bool audio_fastforward_mute = settings->bools.audio_fastforward_mute;
     bool frame_time_counter_reset_after_ffwd = settings->bools.frame_time_counter_reset_after_fastforwarding;
     
+    if (rate <= 1.0f)
+        manic_game_log("Frontend", "fast-forward off");
+    else
+        manic_game_log("Frontend", "fast-forward at %.2fx", (double)rate);
+
     if (rate <= 1.0f) {
         // ===== 恢复正常速度 =====
         

@@ -650,6 +650,110 @@ void manic_game_log_heartbeat(int iterate_result)
          (hwr && hwr->context_type != RETRO_HW_CONTEXT_NONE) ? " (the core draws with the GPU)" : "");
 }
 
+/* Manic QoL build: where the frames' time goes and how the sound is doing, a game log line
+ * every 5 s (manic_game_log_timing, from the draw observer after the status line), so a
+ * slow game or broken-up sound can be told apart: the time in the core's run (the emulation,
+ * plus the video and sound calls the core makes in it), in the video driver's frame (drawing
+ * it, and waiting for a free screen buffer: a full screen queue paces the game), in the sound
+ * driver's write (waiting for room: a full sound buffer paces the game), how full the sound
+ * buffer was before each write (rate control keeps it about half full), and how often the
+ * sound driver ran out (underruns: gaps in the sound). Main thread, except the underruns. */
+static struct
+{
+   int64_t core_us, core_max_us, video_us, video_max_us, audio_us, audio_max_us;
+   unsigned core_runs, video_frames, audio_writes, fill_count;
+   double fill_min, fill_max; /* of the sound buffer, 0-1 */
+} manic_timing;
+static unsigned manic_timing_underruns, manic_timing_missing; /* atomics: the playback thread */
+static retro_time_t manic_timing_next;
+
+void manic_timing_core(int64_t us)
+{
+   manic_timing.core_runs++;
+   manic_timing.core_us += us;
+   if (us > manic_timing.core_max_us)
+      manic_timing.core_max_us = us;
+}
+
+void manic_timing_video(int64_t us)
+{
+   manic_timing.video_frames++;
+   manic_timing.video_us += us;
+   if (us > manic_timing.video_max_us)
+      manic_timing.video_max_us = us;
+}
+
+void manic_timing_audio(int64_t us, size_t free_bytes, size_t size_bytes)
+{
+   manic_timing.audio_writes++;
+   manic_timing.audio_us += us;
+   if (us > manic_timing.audio_max_us)
+      manic_timing.audio_max_us = us;
+   if (size_bytes && free_bytes <= size_bytes)
+   {
+      double fill = 1.0 - (double)free_bytes / (double)size_bytes;
+      if (!manic_timing.fill_count || fill < manic_timing.fill_min)
+         manic_timing.fill_min = fill;
+      if (!manic_timing.fill_count || fill > manic_timing.fill_max)
+         manic_timing.fill_max = fill;
+      manic_timing.fill_count++;
+   }
+}
+
+void manic_timing_audio_underrun(unsigned missing_frames)
+{
+   __atomic_fetch_add(&manic_timing_underruns, 1u, __ATOMIC_RELAXED);
+   __atomic_fetch_add(&manic_timing_missing, missing_frames, __ATOMIC_RELAXED);
+}
+
+void manic_timing_reset(void)
+{
+   memset(&manic_timing, 0, sizeof(manic_timing));
+   __atomic_store_n(&manic_timing_underruns, 0u, __ATOMIC_RELAXED);
+   __atomic_store_n(&manic_timing_missing, 0u, __ATOMIC_RELAXED);
+   manic_timing_next = cpu_features_get_time_usec() + 5000000;
+}
+
+bool manic_game_log_timing_due(void)
+{
+   return cpu_features_get_time_usec() >= manic_timing_next;
+}
+
+void manic_game_log_timing(int thermal_state, bool low_power)
+{
+   static const char *const thermal[] = { "normal", "fair", "serious", "critical" };
+   audio_driver_state_t *audio_st = audio_state_get_ptr();
+   settings_t *settings           = config_get_ptr();
+   unsigned underruns             = __atomic_exchange_n(&manic_timing_underruns, 0u, __ATOMIC_RELAXED);
+   unsigned missing               = __atomic_exchange_n(&manic_timing_missing, 0u, __ATOMIC_RELAXED);
+   unsigned rate                  = settings ? settings->uints.audio_output_sample_rate : 0;
+   double runs                    = manic_timing.core_runs    ? manic_timing.core_runs    : 1;
+   double frames                  = manic_timing.video_frames ? manic_timing.video_frames : 1;
+   double writes                  = manic_timing.audio_writes ? manic_timing.audio_writes : 1;
+   char fill[48];
+
+   manic_timing_next = cpu_features_get_time_usec() + 5000000;
+   if (manic_timing.core_runs || underruns)
+   {
+      fill[0] = '\0';
+      if (manic_timing.fill_count)
+         snprintf(fill, sizeof(fill), ", sound buffer %.0f-%.0f%% full",
+               manic_timing.fill_min * 100.0, manic_timing.fill_max * 100.0);
+      manic_game_log("Frontend",
+            "timing (5 s): core run %u times, %.1f ms on average, longest %.1f ms; video frame %.1f ms on average, longest %.1f ms; sound write waited %.1f ms on average, longest %.1f ms%s; %u underruns (%.0f ms of silence); sound driver %s; phone heat %s%s",
+            manic_timing.core_runs,
+            (double)manic_timing.core_us / runs / 1000.0, (double)manic_timing.core_max_us / 1000.0,
+            (double)manic_timing.video_us / frames / 1000.0, (double)manic_timing.video_max_us / 1000.0,
+            (double)manic_timing.audio_us / writes / 1000.0, (double)manic_timing.audio_max_us / 1000.0,
+            fill, underruns, rate ? (double)missing * 1000.0 / (double)rate : 0.0,
+            (audio_st && audio_st->current_audio && audio_st->current_audio->ident)
+               ? audio_st->current_audio->ident : "none",
+            thermal[(thermal_state >= 0 && thermal_state <= 3) ? thermal_state : 0],
+            low_power ? ", Low Power Mode" : "");
+   }
+   memset(&manic_timing, 0, sizeof(manic_timing));
+}
+
 bool state_manager_frame_is_reversed(void)
 {
 #ifdef HAVE_REWIND
@@ -7649,6 +7753,9 @@ int runloop_iterate(void)
    runloop_st->core_run_time = cpu_features_get_time_usec();
 
    {
+      /* Manic QoL build: the game log's timing line (video_driver_frame turns
+       * core_run_time into a duration meanwhile) */
+      retro_time_t manic_core_start     = runloop_st->core_run_time;
 #ifdef HAVE_RUNAHEAD
       bool run_ahead_enabled            = settings->bools.run_ahead_enabled;
       unsigned run_ahead_num_frames     = settings->uints.run_ahead_frames;
@@ -7673,6 +7780,7 @@ int runloop_iterate(void)
       else
 #endif
          core_run();
+      manic_timing_core(cpu_features_get_time_usec() - manic_core_start);
    }
 
    /* Increment runtime tick counter after each call to

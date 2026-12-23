@@ -40,7 +40,11 @@ typedef ringbuffer_t * ringbuffer_h;
 
 static inline size_t rb_len(ringbuffer_h r)
 {
-   return atomic_load_explicit(&r->len, memory_order_relaxed);
+   /* Manic QoL build: acquire (was relaxed), so the sound a length counts is
+    * seen written (and the space it frees, read) before it's used: the other
+    * side's add/sub releases it. Relaxed let the playback thread read samples
+    * not yet visible to it on ARM, right at the write edge (an underrun). */
+   return atomic_load_explicit(&r->len, memory_order_acquire);
 }
 
 static inline size_t rb_cap(ringbuffer_h r)
@@ -141,14 +145,14 @@ static void rb_read_data(ringbuffer_h r,
          const float quiet = 0.0f;
          size_t fill;
 
-         /* we got more data */
-         if (rb_len(r) > 0)
-            continue;
-
-         /* underflow */
+         /* underflow: the rest is silence. (Manic QoL build: this used to
+          * "continue" when more audio had come in meanwhile, meant as a retry,
+          * but continue in a do-while(0) leaves the loop: the rest of the
+          * buffer kept whatever it held before, old sound played again.) */
          fill = (need/2)*sizeof(float);
          memset_pattern4(&d0[i], &quiet, fill);
          memset_pattern4(&d1[i], &quiet, fill);
+         manic_timing_audio_underrun((unsigned)(need/2)); /* the game log */
       }
    } while (0);
 }
