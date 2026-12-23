@@ -19,7 +19,11 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 20, 2026", changes: [
+        Entry(build: nil, date: "Dec 23, 2026", changes: [
+            "Fixed: your whole library could disappear after the phone restarted. If Manic was started before the phone was unlocked (Siri asking for your games, a background refresh), it couldn't read the game list and the original Manic code deleted it. Now it's never deleted.",
+            "Manic keeps a copy of your game list (two, in fact) and uses it if the list is ever damaged. Anything that goes wrong is written to Files > Manic EMU > Logs > library-log.txt.",
+        ]),
+        Entry(build: 266, date: "Dec 20, 2026", changes: [
             "Keep Game Open (Settings > Gameplay, on): while you use other apps, the game stays open and paused for up to an hour, so going back or tapping the widget is instant. Your music keeps playing.",
             "While you're away, Manic lets go of memory it doesn't need (picture caches), so iOS is less likely to close it when another app needs room.",
         ]),
