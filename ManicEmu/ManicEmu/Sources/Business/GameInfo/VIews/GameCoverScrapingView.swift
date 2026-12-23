@@ -286,6 +286,18 @@ class GameCoverScrapingView: BaseView {
     /// Free Covers: libretro box art for every game here without a cover, through the same matcher
     /// that runs when a game is imported (OnlineCoverManager); covers show up as each one is found.
     private func startFreeCovers() {
+        //A link whose picture never arrived (GitHub slow or limiting downloads when the games were added)
+        //counts as no cover: it's cleared and the game is looked up again (owner, Dec 23).
+        let cache = KingfisherManager.shared.cache
+        let broken = games.filter { game in
+            guard !game.isDeleted, game.gameCover == nil, let link = game.onlineCoverUrl else { return false }
+            return URL(string: link) == nil || !cache.isCached(forKey: link)
+        }
+        if !broken.isEmpty {
+            Game.change { _ in
+                broken.forEach { $0.onlineCoverUrl = nil }
+            }
+        }
         let missing = games.filter { !$0.isDeleted && $0.gameCover == nil && $0.onlineCoverUrl == nil }
         guard !missing.isEmpty else {
             UIView.makeToast(message: "Every game here already has a cover.")
