@@ -201,11 +201,20 @@ extension UIView {
     
     private static let LoadingIdentifier = "LoadingIdentifier"
     private static var startLoadingTime: Date? = nil
+    /// ProHUD shows an alert a moment after it's asked to (AlertProvider's Task). A hideLoading that
+    /// comes before that found nothing to hide, and the spinner then stayed up for good
+    /// (Restore Backup, which does its work at once).
+    private static var isLoadingPending = false
+    private static var isLoadingWanted = false
     static func makeLoading(timeout: Double = .infinity) {
+        isLoadingWanted = true
+        if isLoadingPending { return }
         if let _ = AlertManager.find(identifier: LoadingIdentifier).last {
             return
         }
+        isLoadingPending = true
         Alert(.identifier(LoadingIdentifier).duration(timeout)) { alert in
+            isLoadingPending = false
             let size = 100.0
             alert.config.cardMaxWidth = size
             alert.config.cardMinWidth = size
@@ -236,10 +245,19 @@ extension UIView {
             }
             activity.startAnimating()
             startLoadingTime = Date()
+            if !isLoadingWanted {
+                //Already hidden before it was shown: take it down again
+                DispatchQueue.main.asyncAfter(delay: 0.3) {
+                    if !isLoadingWanted {
+                        alert.pop()
+                    }
+                }
+            }
         }
     }
     
     static func hideLoading(completion: (()->Void)? = nil) {
+        isLoadingWanted = false
         if let alert = AlertManager.find(identifier: LoadingIdentifier).last {
             if let startLoadingTime = startLoadingTime {
                 let duration = Date().timeIntervalSince1970ms - startLoadingTime.timeIntervalSince1970ms

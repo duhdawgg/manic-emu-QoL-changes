@@ -27,6 +27,8 @@ enum QoLChangelog {
             "Holding the Save button keeps where you were as an auto save before it loads, so a press by mistake can be undone.",
             "Siri no longer touches your library before the phone is unlocked after a restart.",
             "Free Covers works again for games whose cover never showed up (for example after adding many games at once): those are looked up again instead of being skipped.",
+            "Restore Backup no longer gets stuck on the loading spinner after it has finished.",
+            "Importing a save state into a game (its Save States list) now also takes the .state files from a backup zip.",
         ]),
         Entry(build: 274, date: "Dec 23, 2026", changes: [
             "Fixed: your whole library could disappear after the phone restarted. If Manic was started before the phone was unlocked (Siri asking for your games, a background refresh), it couldn't read the game list and the original Manic code deleted it. Now it's never deleted.",

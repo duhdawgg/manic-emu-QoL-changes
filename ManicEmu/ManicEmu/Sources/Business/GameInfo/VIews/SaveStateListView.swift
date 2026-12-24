@@ -147,9 +147,11 @@ class SaveStateListView: BaseView {
                                      detail: R.string.localizable.saveStateDesc(),
                                      cancelTitle: R.string.localizable.gotIt(),
                                      hideAction: { [weak self] _ in
-                        if let utype = UTType(filenameExtension: "savestate") {
+                        //.savestate: shared from this list. .state: the save states in a Back Up Saves zip
+                        let utypes = ["savestate", "state"].compactMap({ UTType(filenameExtension: $0) })
+                        if !utypes.isEmpty {
                             guard let self else { return }
-                            FilesImporter.shared.presentImportController(supportedTypes: [utype], manualHandle: { [weak self] urls in
+                            FilesImporter.shared.presentImportController(supportedTypes: utypes, manualHandle: { [weak self] urls in
                                 guard let self else { return }
                                 let group = DispatchGroup()
                                 for url in urls {
