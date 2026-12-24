@@ -155,6 +155,10 @@ class SaveStateListView: BaseView {
                                 guard let self else { return }
                                 let group = DispatchGroup()
                                 for url in urls {
+                                    if let problem = QoLStateVersion.problem(state: url, romUrl: self.game.romUrl, gameType: self.game.gameType) {
+                                        UIView.makeAlert(title: "Not Imported", detail: problem, cancelTitle: "OK")
+                                        continue
+                                    }
                                     group.enter()
                                     let now = Date.now
                                     let state = GameSaveState()

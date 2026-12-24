@@ -29,6 +29,7 @@ enum QoLChangelog {
             "Free Covers works again for games whose cover never showed up (for example after adding many games at once): those are looked up again instead of being skipped.",
             "Restore Backup no longer gets stuck on the loading spinner after it has finished.",
             "Importing a save state into a game (its Save States list) now also takes the .state files from a backup zip.",
+            "DS: Manic now warns you when a save state is from another version of the game (Europe instead of USA, for example). Loading one made the game freeze at the next area and replaced its in-game save.",
         ]),
         Entry(build: 274, date: "Dec 23, 2026", changes: [
             "Fixed: your whole library could disappear after the phone restarted. If Manic was started before the phone was unlocked (Siri asking for your games, a background refresh), it couldn't read the game list and the original Manic code deleted it. Now it's never deleted.",

@@ -1262,7 +1262,26 @@ extension PlayViewController {
         }
     }
     
-    private func loadState(_ state: GameSaveState?) {
+    /// A DS state from another version of the game: ask first (it would freeze and replace the in-game save).
+    private func askAboutStateVersion(_ state: GameSaveState, problem: String) {
+        LibretroCore.sharedInstance().logGameNote("Save state not loaded: \(problem.replacingOccurrences(of: "\n", with: " "))")
+        //The save state list closes every alert right after it asks for a load, so wait for that
+        DispatchQueue.main.asyncAfter(delay: 0.8) { [weak self] in
+            guard let self else { return }
+            self.pauseEmulationIfNeed()
+            UIView.makeAlert(title: "Wrong Version of the Game",
+                             detail: problem,
+                             confirmTitle: "Load Anyway",
+                             hideAction: { [weak self] type in
+                self?.resumeEmulationAndHandleAudio()
+                if type == .confirm {
+                    self?.loadState(state, anyVersion: true)
+                }
+            })
+        }
+    }
+    
+    private func loadState(_ state: GameSaveState?, anyVersion: Bool = false) {
         let now = Date.now
         if let lastLoadDate = lastLoadDate,
            now.timeIntervalSince1970ms - lastLoadDate.timeIntervalSince1970ms < (manicGame.isCitra3DS ?  5000 : 1000) {
@@ -1271,6 +1290,11 @@ extension PlayViewController {
         }
         
         if let state = state ?? manicGame.gameSaveStates.last {
+            if !anyVersion, let stateUrl = state.stateData?.filePath,
+               let problem = QoLStateVersion.problem(state: stateUrl, romUrl: manicGame.romUrl, gameType: manicGame.gameType) {
+                askAboutStateVersion(state, problem: problem)
+                return
+            }
             if manicGame.isCitra3DS {
                 if let citraCore {
                     let slotFromName = UInt32(state.name.deletingPathExtension.pathExtension)
