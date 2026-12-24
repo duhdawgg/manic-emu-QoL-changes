@@ -1,0 +1,19 @@
+# Checks which GitHub Mac types are free. Builds and publishes nothing.
+name: Mac availability probe
+on:
+  push:
+    branches: [claude/mac-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 5
+    steps:
+      - run: |
+          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize
+          xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos
