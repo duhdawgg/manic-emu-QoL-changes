@@ -19,11 +19,10 @@ struct CacheManager {
             try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: R.Path.ZipWorkSpace))
             try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: R.Path.DropWorkSpace))
             try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: R.Path.ThreeDSStateLoad))
-            try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: R.Path.Screenshot))
+            //QoL build: screenshots stay (R.Path.Screenshot): they're the player's, not a cache
             try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: R.Path.Temp))
             try? FileManager.default.createDirectory(atPath: R.Path.Temp, withIntermediateDirectories: true)
             try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: R.Path.Document.appendingPathComponent("wpkdata")))
-            try? FileManager.default.createDirectory(atPath: R.Path.Screenshot, withIntermediateDirectories: true)
             let manager = DownloadManager.shared.sessionManager
             manager.tasks.filter({ $0.status == .succeeded }).forEach { manager.remove($0.url) }
             DispatchQueue.main.async {

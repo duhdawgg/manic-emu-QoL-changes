@@ -17,3 +17,8 @@ APP_VERSION = 2.0.2
 // Prebuilt cores under ProjectManicEMU/Cores (Citra.framework, *.libretro.framework, …)
 FRAMEWORK_SEARCH_PATHS = $(inherited) $(PROJECT_DIR)/../Cores
 OTHER_LDFLAGS = $(inherited) -framework SQLCipher
+
+// QoL build: IOS27_SDK is set when Xcode has the iOS 27 SDK (Xcode 27). The code for foldable iPhones and
+// iOS 27's way of registering the AirPlay screen needs it; without it (Xcode 26) that code is left out, so
+// the app can be built on GitHub's other Macs too.
+OTHER_SWIFT_FLAGS[sdk=iphoneos27*] = $(inherited) -DIOS27_SDK

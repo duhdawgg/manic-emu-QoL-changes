@@ -123,7 +123,7 @@
 "GamesDelete" = "Remove Game";
 "LoadGameErrorRomNotExist" = "ROM file missing";
 "GamesListEmptyGuideLeft" = "Tap the";
-"GamesListEmptyGuideRight" = "button to import";
+"GamesListEmptyGuideRight" = "button at the top to add games";
 "GamesListEmptyWelcomeLeft" = "Welcome to";
 "GamesListEmptyWelcomeRight" = "'s World";
 "GamesListEmptyWarnning" = "Ensure game ROMs are legally obtained";

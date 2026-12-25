@@ -128,6 +128,7 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
             
             if #available(iOS 27.1, *), UIDevice.isPhoneDuo {
                 //Monitor changes to the hinge
+                #if IOS27_SDK
                 window?.addInteraction(UIHingeInteraction(updateHandler: { interaction, update in
                     DuoHingeKit.didHingeUpdate(interaction: interaction, update: update)
                     DispatchQueue.once {
@@ -144,6 +145,7 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
                         }
                     }
                 }))
+                #endif
                 hingeChangeNotification = NotificationCenter.default.addObserver(forName: R.NotificationName.DuoHingeChange, object: nil, queue: .main) { notification in
                     guard !PlayViewController.isGaming else { return }
                     if let transition = DuoHingeKit.transition(from: notification) {

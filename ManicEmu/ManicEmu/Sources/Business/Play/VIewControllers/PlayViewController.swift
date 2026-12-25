@@ -1193,11 +1193,16 @@ extension PlayViewController {
             } else if let stateData {
                 state.stateData = CreamAsset.create(objectID: state.name, propName: "stateData", data: stateData)
             }
-            let autoSaveStates = self.manicGame.gameSaveStates.where({ $0.type == .autoSaveState }).sorted(by: \GameSaveState.date)
+            let autoSaveStates = self.manicGame.gameSaveStates.where({ $0.type == .autoSaveState && !$0.isDeleted }).sorted(by: \GameSaveState.date)
             Game.change { realm in
                 //自动保存的数量最多只能保存AutoSaveGameCount个
-                if autoSaveStates.count >= R.Numbers.AutoSaveGameCount {
-                    let needToDeletes = autoSaveStates.prefix(autoSaveStates.count - R.Numbers.AutoSaveGameCount + 1)
+                //QoL build: the newest ones stay, older ones are thinned out instead of dropping the oldest,
+                //so there's still a spot from earlier today, yesterday and last week
+                if type == .autoSaveState, autoSaveStates.count >= R.Numbers.AutoSaveGameCount {
+                    let states = Array(autoSaveStates)
+                    let needToDeletes = QoLAutoStates.indicesToDelete(dates: states.map({ $0.date }),
+                                                                     keep: R.Numbers.AutoSaveGameCount - 1,
+                                                                     now: now).map({ states[$0] })
                     CreamAsset.batchDeleteAndClean(assets: needToDeletes.compactMap({ $0.stateCover }), realm: realm)
                     CreamAsset.batchDeleteAndClean(assets: needToDeletes.compactMap({ $0.stateData }), realm: realm)
                     if Settings.defalut.iCloudSyncEnable {
@@ -3026,6 +3031,7 @@ extension PlayViewController {
     /// Older systems still create it automatically and go through AppDelegate.
     @available(iOS 27.0, *)
     private func registerAirPlayScene() {
+        #if IOS27_SDK
         guard airPlaySceneRegistration == nil else { return }
         let configuration = UISceneConfiguration(name: "External Configuration")
         configuration.delegateClass = ExternalSceneDelegate.self
@@ -3033,13 +3039,16 @@ extension PlayViewController {
         let registration = registerSceneAccessory(accessory)
         registration.isEnabled = true
         airPlaySceneRegistration = registration
+        #endif
     }
     
     @available(iOS 27.0, *)
     private func unregisterAirPlayScene() {
+        #if IOS27_SDK
         guard let registration = airPlaySceneRegistration as? UISceneAccessoryRegistration else { return }
         unregisterSceneAccessory(registration)
         airPlaySceneRegistration = nil
+        #endif
     }
     
     /// Move the game Metal view onto the AirPlay window, or back onto the phone.

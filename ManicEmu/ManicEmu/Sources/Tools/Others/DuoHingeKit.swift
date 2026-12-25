@@ -6,6 +6,14 @@
 //  Copyright © 2026 Manic EMU. All rights reserved.
 //
 
+#if !IOS27_SDK
+/// QoL build: a stand-in for UIKit's UIHinge when Xcode has no iOS 27 SDK. No hinge is ever reported then.
+struct UIHinge: Equatable {
+    enum Status { case unknown, closed, partiallyOpen, fullyOpen }
+    var status: Status = .unknown
+}
+#endif
+
 @available(iOS 27.1, *)
 struct DuoHingeKit {
     static let fromStatusKey = "DuoHingeFromStatus"
@@ -24,6 +32,7 @@ struct DuoHingeKit {
     /// Quiet period after the last hinge sample.
     private static let settleDelay: TimeInterval = 0.35
     
+    #if IOS27_SDK
     static func didHingeUpdate(interaction: UIHingeInteraction,
                                update: UIHingeInteraction.Update) {
         guard interaction.isEnabled, let hinge = update.hinge, hinge.status != .unknown else { return }
@@ -41,6 +50,7 @@ struct DuoHingeKit {
         pendingTo = hinge
         scheduleDelivery()
     }
+    #endif
     
     static func transition(from notification: Notification) -> (from: UIHinge, to: UIHinge)? {
         guard let from = notification.userInfo?[fromStatusKey] as? UIHinge,
@@ -86,8 +96,10 @@ struct DuoHingeKit {
             return inner
         case .unknown:
             return false
+        #if IOS27_SDK
         @unknown default:
             return false
+        #endif
         }
     }
     

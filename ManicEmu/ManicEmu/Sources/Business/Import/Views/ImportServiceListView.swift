@@ -59,10 +59,11 @@ class ImportServiceListView: BaseView {
         
         // QoL build: the multi-disc helper is gone (no disc-based systems).
         services.append(ImportService.genService(type: .romPatcher))
+        services.append(ImportService.genService(type: .assignSkins, detail: "Pick the skin each console uses"))
         return services
     }()
     /// Built-in services at the top of `services`, before the user's own.
-    private let builtInServiceCount = 3
+    private let builtInServiceCount = 4
     /// QoL build: the cloud drives (Google Drive, Dropbox, OneDrive, Baidu, Aliyun) and network
     /// shares (SMB, WebDAV, RomM) are gone, so ones saved earlier aren't listed.
     private static let removedServiceTypes: Set<ImportServiceType> = [.googledrive, .dropbox, .onedrive, .baiduyun, .aliyun, .samba, .webdav, .romm]
@@ -365,6 +366,9 @@ extension ImportServiceListView: UICollectionViewDelegate {
         case .romPatcher:
             //RomPatcher
             RomPatcherView.show()
+            
+        case .assignSkins:
+            QoLAssignSkins.show()
         
         default:
             break
@@ -387,7 +391,7 @@ extension ImportServiceListView: UICollectionViewDelegate {
     private func contextMenuConfiguration(for collectionView: UICollectionView, at indexPath: IndexPath) -> UIContextMenuConfiguration? {
         guard indexPath.section == 1 else { return nil }
         let service = services[indexPath.row]
-        guard service.type != .wifi && service.type != .paste && service.type != .multiDisc && service.type != .romPatcher else { return nil }
+        guard service.type != .wifi && service.type != .paste && service.type != .multiDisc && service.type != .romPatcher && service.type != .assignSkins else { return nil }
         
         suppressSelectionFromLongPress = true
         if !isPresentingServiceLongPressMenu {

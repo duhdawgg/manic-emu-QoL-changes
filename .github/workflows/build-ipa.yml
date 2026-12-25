@@ -11,6 +11,11 @@ on:
         description: "Publish the IPA as a build-N release (off: build and check only; the IPA stays a workflow artifact)"
         type: boolean
         default: true
+      mac:
+        description: "Which GitHub Mac (macos-26 has Xcode 26: no foldable iPhone code, see Config-Base.xcconfig)"
+        type: choice
+        options: ["xcode-27", "macos-26"]
+        default: "xcode-27"
 
 permissions:
   contents: write
@@ -44,7 +49,7 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.build == 'true'
-    runs-on: xcode-27  # Manic uses iOS 27 SDK APIs (UIHinge, UISceneAccessory)
+    runs-on: ${{ github.event.inputs.mac || 'xcode-27' }}  # iOS 27 SDK code (UIHinge, UISceneAccessory) is left out on Xcode 26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +57,9 @@ jobs:
       - name: Show Xcode
         run: |
           ls -d /Applications/Xcode*.app
+          if [ "${{ github.event.inputs.mac }}" = "macos-26" ]; then
+            sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
+          fi
           xcodebuild -version
 
       # Kept between builds (owner, Dec 20: faster builds, safest options only). Both are pinned,
@@ -142,6 +150,10 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             2>&1 | tee build.log
+          # the iOS 27 code must be in whenever the SDK has it
+          if xcrun --sdk iphoneos --show-sdk-version | grep -q '^27'; then
+            grep -q -- "-DIOS27_SDK" build.log || { echo "error: IOS27_SDK wasn't set"; exit 1; }
+          fi
 
       - name: Package IPA
         if: steps.build.outcome == 'success'

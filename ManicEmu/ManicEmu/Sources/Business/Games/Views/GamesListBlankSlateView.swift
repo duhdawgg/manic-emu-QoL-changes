@@ -46,7 +46,7 @@ class GamesListBlankSlateView: BaseView {
         guideLabelLeft.snp.makeConstraints { make in
             make.leading.centerY.equalToSuperview()
         }
-        let guideImageView = ASIconView(.symbolImage(R.image.import_iconSymbols()))
+        let guideImageView = ASIconView(.symbol(.plus, weight: .bold)) //QoL build: the + button on Games (Import is no longer a tab)
         guideContainer.addSubview(guideImageView)
         guideImageView.snp.makeConstraints { make in
             make.leading.equalTo(guideLabelLeft.snp.trailing).offset(R.Size.ContentSpaceTiny)

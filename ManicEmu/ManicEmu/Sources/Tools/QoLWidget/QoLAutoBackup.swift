@@ -91,3 +91,36 @@ enum QoLAutoBackup {
         }
     }
 }
+
+/// QoL build: which auto save states go when a game has too many. Upstream dropped the oldest, so with one
+/// every 2 minutes everything older than about 100 minutes of play was gone. Now the newest `recent` always
+/// stay, and among the older ones the one whose neighbours are closest together for its age goes: spots are
+/// minutes apart for today, further apart the longer ago they were. The very oldest stays.
+/// (Python twin and checks: CoreSource/tests/autostates/check.py; keep them the same.)
+enum QoLAutoStates {
+    static let recent = 15
+
+    /// `dates` oldest first. Returns the indices to delete so that `keep` are left.
+    static func indicesToDelete(dates: [Date], keep: Int, now: Date) -> [Int] {
+        var left = Array(dates.indices)
+        var deleted = [Int]()
+        while left.count > max(keep, 0) {
+            var position = 0
+            var smallest = Double.infinity
+            //positions with a neighbour on both sides, not among the newest
+            let end = left.count - recent
+            if end > 1 {
+                for i in 1..<end {
+                    let gap = dates[left[i + 1]].timeIntervalSince(dates[left[i - 1]])
+                    let age = max(now.timeIntervalSince(dates[left[i]]), 1)
+                    if gap / age < smallest {
+                        smallest = gap / age
+                        position = i
+                    }
+                }
+            }
+            deleted.append(left.remove(at: position))
+        }
+        return deleted
+    }
+}

@@ -15,6 +15,8 @@ extension ImportService: CKRecordConvertible & CKRecordRecoverable { }
 
 enum ImportServiceType: Int, PersistableEnum {
     case files, wifi, paste, googledrive, dropbox, onedrive, baiduyun, aliyun, samba, webdav, multiDisc, romPatcher, romm
+    /// QoL build: opens the skin picker for a console (never stored)
+    case assignSkins
 }
 
 class ImportService: Object, ObjectUpdatable {
@@ -104,6 +106,8 @@ class ImportService: Object, ObjectUpdatable {
             "RomPatcher"
         case .romm:
             "RomM"
+        case .assignSkins:
+            "Assign Skins"
         }
     }
     
@@ -133,12 +137,21 @@ class ImportService: Object, ObjectUpdatable {
             R.image.import_rom_patcher()!
         case .romm:
             R.image.import_romm()!
+        case .assignSkins:
+            //drawn from the app's skin symbol, the same 40 pt size as the other tiles' pictures
+            UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { _ in
+                let symbol = R.image.skin_iconSymbols()?.withTintColor(R.Color.Orange, renderingMode: .alwaysOriginal)
+                guard let symbol, symbol.size.width > 0, symbol.size.height > 0 else { return }
+                let scale = min(24 / symbol.size.width, 24 / symbol.size.height)
+                let size = CGSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
+                symbol.draw(in: CGRect(x: (40 - size.width) / 2, y: (40 - size.height) / 2, width: size.width, height: size.height))
+            }
         }
     }()
     
     var iconCornerRadius: Double {
         switch type {
-        case .files, .wifi, .paste, .googledrive, .dropbox, .onedrive, .baiduyun, .aliyun, .multiDisc, .romPatcher, .romm:
+        case .files, .wifi, .paste, .googledrive, .dropbox, .onedrive, .baiduyun, .aliyun, .multiDisc, .romPatcher, .romm, .assignSkins:
             R.Size.CornerRadiusSmall
         case .samba, .webdav:
             0
@@ -157,6 +170,8 @@ class ImportService: Object, ObjectUpdatable {
             R.Color.Pink.withAlphaComponent(0.1)
         case .romPatcher:
             R.Color.Cyan.withAlphaComponent(0.1)
+        case .assignSkins:
+            R.Color.Orange.withAlphaComponent(0.1)
         case .romm:
             R.Color.BackgroundSecondary
         case .googledrive, .dropbox, .onedrive, .baiduyun, .aliyun:
@@ -168,7 +183,7 @@ class ImportService: Object, ObjectUpdatable {
     
     var iconBorderColor: UIColor {
         switch type {
-        case .files, .wifi, .paste, .googledrive, .dropbox, .onedrive, .baiduyun, .aliyun, .multiDisc, .romPatcher, .romm:
+        case .files, .wifi, .paste, .googledrive, .dropbox, .onedrive, .baiduyun, .aliyun, .multiDisc, .romPatcher, .romm, .assignSkins:
             R.Color.Border
         case .samba, .webdav:
             UIColor.clear

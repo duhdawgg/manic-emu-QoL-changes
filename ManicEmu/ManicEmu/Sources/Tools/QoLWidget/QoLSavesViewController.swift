@@ -328,3 +328,39 @@ enum QoLImport {
         shown.dismiss(animated: true)
     }
 }
+
+/// QoL build: + > Assign Skins. Lists the consoles with the skin each one uses (upright / sideways);
+/// tapping one opens the skin screen for that console, where a tap on a skin assigns it.
+enum QoLAssignSkins {
+    static func show() {
+        let gameTypes = System.allGameTypes.filter({ !$0.externalType })
+        let cells = gameTypes.map { gameType in
+            ASListPage.Cell.iconTitleDetailChevronCell(title: gameType.localizedShortName,
+                                                       detail: detail(for: gameType))
+        }
+        ChevronSheetView.show(icon: .symbolImage(R.image.skin_iconSymbols()),
+                              title: "Assign Skins",
+                              cellOptions: cells,
+                              groupTogether: true,
+                              completion: { index in
+            guard let index, gameTypes.indices.contains(index) else { return }
+            SkinSettingsView.show(gameType: gameTypes[index])
+        })
+    }
+
+    private static func detail(for gameType: GameType) -> String {
+        let portrait = skinName(for: gameType, isLandscape: false)
+        let landscape = skinName(for: gameType, isLandscape: true)
+        return portrait == landscape ? portrait : "Portrait: \(portrait) · Landscape: \(landscape)"
+    }
+
+    private static func skinName(for gameType: GameType, isLandscape: Bool) -> String {
+        let stored = Prefference.defalut.getPrefference(kind: .skin,
+                                                        storeKey: .orientationKey(gameType: gameType, isLandScape: isLandscape),
+                                                        bestEfforts: true)
+        guard let id = stored?.skinValue?.skinId,
+              let skin = Database.realm.object(ofType: Skin.self, forPrimaryKey: id),
+              !skin.isDeleted, skin.skinType != .default else { return "Default" }
+        return skin.name
+    }
+}

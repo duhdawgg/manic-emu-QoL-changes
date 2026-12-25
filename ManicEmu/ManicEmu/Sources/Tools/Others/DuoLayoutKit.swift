@@ -85,8 +85,12 @@ enum DuoLayoutKit {
     }
 
     private static func occlusionFrames(in view: UIView) -> [CGRect] {
+        #if IOS27_SDK
         guard #available(iOS 27.1, *) else { return [] }
         return view.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame)
+        #else
+        return []
+        #endif
     }
 
     private static func stripEdge(insets: UIEdgeInsets, occlusions: [CGRect], bounds: CGRect) -> DuoSideStrip.Edge? {
