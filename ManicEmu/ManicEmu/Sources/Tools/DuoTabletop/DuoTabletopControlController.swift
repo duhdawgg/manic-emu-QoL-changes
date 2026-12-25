@@ -8,6 +8,8 @@
 
 import ProHUD
 
+import CoreMotion //QoL build: Xcode 26 needs it spelled out
+
 @available(iOS 27.1, *)
 final class DuoTabletopControlController: UIViewController {
     private let motion = CMMotionManager()
