@@ -1,5 +1,5 @@
-commit: 0b5e1d55b221ec8f12be58ec4d0eb16b95f0eafa
-branch: claude/restore-spinner
-run: 290
-result: success
-published: success
+commit: 2d92cb88827e07248c6cd5793d68a056fd4b4a7d
+branch: claude/any-mac
+run: 295
+result: failure
+published: skipped
