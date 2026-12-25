@@ -341,6 +341,8 @@ extension FilesImporter {
                         } else if importSkins.count > 0 && importGames.count == 0 && importGameSaves.count == 0 {
                             if SkinSettingsView.hasShownInstance {
                                 UIView.makeToast(message: R.string.localizable.importSkinSuccessTitle())
+                            } else if QoLUseSkin.offer(names: importSkins) {
+                                //QoL build: asked "Use it now?"
                             } else {
                                 //导入皮肤成功
                                 UIView.makeAlert(title: R.string.localizable.importSkinSuccessTitle(),

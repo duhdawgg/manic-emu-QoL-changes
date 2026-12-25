@@ -20,6 +20,12 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 25, 2026", changes: [
+            "The + button on Games opens a short menu: Add Games, Import a Skin, Assign Skins, Wi-Fi Transfer, Paste and Patch a ROM.",
+            "The game menu while playing has big Save, Load, Speed, Screenshot and Quit buttons on top, and everything under them is sorted into groups: Saves & Cheats, Picture, Controls & Sound, Game. If you made your own order in Function Layout, it's kept.",
+            "After you import a skin, Manic asks if you want to use it right away.",
+            "The Join Discord buttons are gone (they led to the original app's chat).",
+        ]),
+        Entry(build: 296, date: "Dec 25, 2026", changes: [
             "The + button on Games has Assign Skins: pick a console, then the skin it uses. The list shows what each console uses now.",
             "The empty library's hint points to the + button at the top. It still showed the old Import icon.",
             "Clear Cache no longer deletes your screenshots.",

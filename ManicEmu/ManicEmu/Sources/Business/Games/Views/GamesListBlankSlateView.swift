@@ -100,43 +100,6 @@ class GamesListBlankSlateView: BaseView {
             make.trailing.centerY.equalToSuperview()
         }
         
-        //加入社区
-        let channelLinkContainerView = UIView()
-        channelLinkContainerView.backgroundColor = R.Color.BackgroundSecondary
-        channelLinkContainerView.layerCornerRadius = R.Size.ButtonExtraSmall/2
-        addSubview(channelLinkContainerView)
-        channelLinkContainerView.snp.makeConstraints { make in
-            make.centerX.equalToSuperview()
-            make.height.equalTo(R.Size.ButtonExtraSmall)
-            make.top.equalTo(seperator.snp.bottom).offset(40)
-            make.leading.greaterThanOrEqualToSuperview().offset(R.Size.ContentSpaceLarge)
-            make.trailing.lessThanOrEqualToSuperview().offset(-R.Size.ContentSpaceLarge)
-        }
-        let channelLinkLabel = UILabel()
-        let channelName = Locale.prefersCN ? R.string.localizable.qqChannelName() : "Discord"
-        let matt = NSMutableAttributedString(string: R.string.localizable.importChannelTips(" \(channelName) "), attributes: [.font: R.Font.Footnote(), .foregroundColor: R.Color.LabelSecondary])
-        channelLinkLabel.attributedText = matt.applying(attributes: [.foregroundColor: R.Color.Purple], toOccurrencesOf: channelName)
-        channelLinkLabel.textAlignment = .center
-        channelLinkLabel.adjustsFontSizeToFitWidth = true
-        channelLinkContainerView.addSubview(channelLinkLabel)
-        channelLinkLabel.snp.makeConstraints { make in
-            make.leading.trailing.equalToSuperview().inset(R.Size.ContentSpaceMedium)
-            make.centerY.equalToSuperview()
-        }
-        let channelLinkButton = UIButton()
-        channelLinkContainerView.addSubview(channelLinkButton)
-        channelLinkButton.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-        }
-        channelLinkButton.isFocusable = true
-        channelLinkButton.onTap {
-            if Locale.prefersCN {
-                UIApplication.shared.open(R.URLs.JoinQQ)
-            } else {
-                UIApplication.shared.open(R.URLs.JoinDiscord)
-            }
-        }
-        
         //warnning
         let warnningContainer = UIView()
         warnningContainer.backgroundColor = R.Color.BackgroundSecondary

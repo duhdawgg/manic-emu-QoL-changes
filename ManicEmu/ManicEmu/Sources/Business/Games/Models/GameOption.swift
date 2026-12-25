@@ -1639,6 +1639,45 @@ enum GameOption: Int, CaseIterable {
     }
 }
 
+//MARK: Game menu layout (QoL build)
+extension GameOption {
+    /// The big buttons on top of the game menu while playing (GameOptionsView). They aren't listed below it again.
+    static let gamingBigButtons: [Self] = [.saveState, .quickLoadState, .fastForward, .screenShot, .quit]
+    
+    /// The game menu's own groups while playing, used until an order is saved in Function Layout (GameOptionsSortView).
+    private static let gamingGroups: [(title: String, options: [Self])] = [
+        ("Saves & Cheats", [.stateList, .saveState, .quickLoadState, .cheatCode, .retroAchievements]),
+        ("Picture", [.resolution, .highResToggle, .swapScreen, .shaders, .fsrToggle, .azaharTextureFilter, .textureFilterToggle,
+                     .highRefreshToggle, .sharperMotionToggle, .batterySaver, .fpsCounter, .palette,
+                     .screenScaling, .airPlayScaling, .airPlayLayout]),
+        ("Controls & Sound", [.skins, .hideControls, .volume, .haptic, .controllerSetting, .deadZone, .orientation]),
+        ("Game", [.fastForward, .slowMotion, .rewind, .ndsLidToggle, .simBlowing, .amiibo, .consoleHome, .netplay,
+                  .manual, .coreSettings, .screenShot, .reload, .quit]),
+        ("Menu", [.gameShortcut, .gameOptionSort]),
+    ]
+    
+    /// The list under the big buttons: the player's own order if they saved one (no titles), else gamingGroups.
+    static func gamingSections(_ options: [Self]) -> [(title: String?, options: [Self])] {
+        let listed = Set(options).subtracting(gamingBigButtons)
+        guard !listed.isEmpty else { return [] }
+        if Prefference.defalut.getPrefference(kind: .gameOptionsSort, storeKey: .global())?.gameOptionsSortValue != nil {
+            return groupAndSortOptions(Array(listed)).map { (title: nil, options: $0) }
+        }
+        var sections: [(title: String?, options: [Self])] = []
+        for group in gamingGroups {
+            let options = group.options.filter { listed.contains($0) }
+            if !options.isEmpty {
+                sections.append((title: group.title, options: options))
+            }
+        }
+        let others = listed.subtracting(gamingGroups.flatMap { $0.options }).sorted { $0.rawValue < $1.rawValue }
+        if !others.isEmpty {
+            sections.append((title: "More", options: others))
+        }
+        return sections
+    }
+}
+
 //MARK: FSR switch (QoL build)
 extension GameOption {
     /// The built-in FSR look (System.core/Libretro/shaders/default/slang/upscale).

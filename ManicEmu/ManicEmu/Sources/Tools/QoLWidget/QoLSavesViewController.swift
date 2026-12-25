@@ -11,6 +11,7 @@
 
 import UIKit
 import RealmSwift
+import UniformTypeIdentifiers
 
 /// Settings that are read once at launch (colors are made once, when first used).
 enum QoLAppearance {
@@ -305,27 +306,121 @@ extension QoLSavesViewController: UITableViewDataSource, UITableViewDelegate {
 }
 
 /// QoL build: Import as a sheet (from the + button on Games, and wherever the app used to switch to
-/// the Import tab). The screen itself is upstream's ImportViewController, unchanged.
+/// the Import tab). A short menu; upstream's import page (ImportViewController) isn't used any more.
 enum QoLImport {
-    private static weak var shown: UIViewController?
-
     static func show(in scene: UIWindowScene?) {
-        guard shown == nil else { return }
-        let controller = ImportViewController()
-        controller.view.backgroundColor = R.Color.BackgroundPrimary
-        controller.modalPresentationStyle = .pageSheet
-        if let sheet = controller.sheetPresentationController {
-            sheet.detents = [.large()]
-            sheet.prefersGrabberVisible = true
-        }
-        topViewController(in: scene)?.present(controller, animated: true)
-        shown = controller
+        let rows: [(icon: ASIcon, title: String, detail: String, action: () -> Void)] = [
+            (.symbol(.plus, weight: .bold), "Add Games", "Games, saves and zips from Files", {
+                FilesImporter.shared.presentImportController(in: scene)
+            }),
+            (.symbolImage(R.image.skin_iconSymbols()), "Import a Skin", "A skin file from Files", {
+                FilesImporter.shared.presentImportController(supportedTypes: UTType.skinTypes, in: scene)
+            }),
+            (.symbol(.gamecontrollerFill), "Assign Skins", "Pick the skin each console uses", {
+                QoLAssignSkins.show()
+            }),
+            (.symbol(.wifi), "Wi-Fi Transfer", WebServer.shard.isRunning ? "On: \(WebServer.shard.ipAddress)" : "Send files from a computer's browser", {
+                showWiFi(in: scene)
+            }),
+            (.symbol(.docOnClipboard), "Paste", "Files you copied", {
+                PasteImporter.paste(in: scene)
+            }),
+            (.symbol(.bandageFill), "Patch a ROM", "Apply a ROM hack's patch file", {
+                RomPatcherView.show()
+            }),
+        ]
+        ChevronSheetView.show(icon: .symbol(.plus, weight: .bold),
+                              title: "Add",
+                              cellOptions: rows.map({ .iconTitleDetailChevronCell(icon: $0.icon, title: $0.title, detail: $0.detail) }),
+                              groupTogether: true,
+                              completion: { index in
+            guard let index, rows.indices.contains(index) else { return }
+            rows[index].action()
+        })
     }
 
-    /// After an import finishes the app goes back to the games: the sheet closes.
-    static func dismissIfShown() {
-        guard let shown, shown.presentingViewController != nil else { return }
-        shown.dismiss(animated: true)
+    /// Turns Wi-Fi transfer on and shows the address; it stays on until turned off here or the app closes.
+    private static func showWiFi(in scene: UIWindowScene?) {
+        if !WebServer.shard.isRunning {
+            WebServer.shard.start(in: scene)
+        }
+        let address = WebServer.shard.ipAddress
+        guard WebServer.shard.isRunning, !address.isEmpty else {
+            WebServer.shard.stop()
+            UIView.makeAlert(title: "Wi-Fi Transfer",
+                             detail: "It couldn't start. Connect the phone to Wi-Fi and try again.",
+                             cancelTitle: R.string.localizable.gotIt())
+            return
+        }
+        UIView.makeAlert(title: "Wi-Fi Transfer Is On",
+                         detail: "On a computer on the same Wi-Fi, open this address in a browser:\n\n\(address)\n\nKeep Manic open while files are sent.",
+                         cancelTitle: "Keep On",
+                         confirmTitle: "Turn Off",
+                         confirmAction: {
+            WebServer.shard.stop()
+        })
+    }
+}
+
+/// QoL build: after a skin import, "Use it now?" sets it for its console, upright and sideways (whatever it has).
+enum QoLUseSkin {
+    /// False when it can't tell what to ask (two skins with one name, two skins for one console, a skin that
+    /// doesn't fit this device): the caller then offers to open the skins as before.
+    static func offer(names: [String]) -> Bool {
+        let realm = Database.realm
+        realm.refresh()
+        var skins = [Skin]()
+        for name in names {
+            let matches = realm.objects(Skin.self).where({ $0.name == name && !$0.isDeleted && $0.skinType == .import })
+            guard matches.count == 1, let skin = matches.first, !orientations(of: skin).isEmpty else { return false }
+            skins.append(skin)
+        }
+        let consoles = skins.flatMap({ gameTypes(for: $0) })
+        guard !skins.isEmpty, Set(consoles).count == consoles.count else { return false }
+
+        let list = skins.map({ skin in
+            "\(skin.name) (\(gameTypes(for: skin).map({ $0.localizedShortName }).joined(separator: ", ")))"
+        }).joined(separator: "\n")
+        let ids = skins.map({ $0.id })
+        UIView.makeAlert(title: R.string.localizable.importSkinSuccessTitle(),
+                         detail: "\(list)\n\n\(skins.count == 1 ? "Use it now?" : "Use them now?") Games with a skin of their own keep it.",
+                         cancelTitle: "Not Now",
+                         confirmTitle: "Use Now",
+                         confirmAction: {
+            ids.compactMap({ Database.realm.object(ofType: Skin.self, forPrimaryKey: $0) }).forEach({ use($0) })
+            UIView.makeToast(message: ids.count == 1 ? "Skin set" : "Skins set")
+        })
+        return true
+    }
+
+    private static func use(_ skin: Skin) {
+        let isLandscapes = orientations(of: skin)
+        for gameType in gameTypes(for: skin) {
+            for isLandscape in isLandscapes {
+                Prefference.defalut.storePrefference(kind: .skin,
+                                                     storeKey: .orientationKey(gameType: gameType, isLandScape: isLandscape),
+                                                     storeValue: skin.id)
+            }
+            if PlayViewController.isGaming, PlayViewController.currentGameType == gameType {
+                PlayViewController.updateSkin()
+            }
+        }
+    }
+
+    /// The consoles that can use the skin (GB and GBC share theirs).
+    private static func gameTypes(for skin: Skin) -> [GameType] {
+        let registered = System.allGameTypes
+        return skin.gameType.reuseSkinGameType.filter({ registered.contains($0) })
+    }
+
+    /// Which ways the skin can be held on this device (true = sideways), as the skin screen works it out.
+    private static func orientations(of skin: Skin) -> [Bool] {
+        guard let controllerSkin = skin.controllerSkin else { return [] }
+        return [false, true].filter({ isLandscape in
+            var traits = ControllerSkin.Traits.defaults(for: UIWindow.applicationWindow ?? UIWindow(frame: .init(origin: .zero, size: R.Size.ApplicationWindowSize)))
+            traits.orientation = isLandscape ? .landscape : .portrait
+            return controllerSkin.supportedTraits(for: traits) != nil
+        })
     }
 }
 

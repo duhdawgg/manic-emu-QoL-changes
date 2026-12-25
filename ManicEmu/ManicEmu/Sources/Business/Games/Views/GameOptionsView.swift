@@ -13,6 +13,9 @@ class GameOptionsView: BaseView {
     private var game: Game
     private var games: [Game]
     private var optionGroups: [[GameOption]]
+    /// QoL build: the titles over the groups while playing (one per group, nil = none).
+    private var groupTitles: [String?] = []
+    private lazy var bigButtons = GameMenuBigButtonsView()
     private var gameUpdateToken: NotificationToken? = nil
     
     private var gameOptionsSortChange: Any? = nil
@@ -72,8 +75,9 @@ class GameOptionsView: BaseView {
         guard games.count > 0 else { return nil }
         self.game = games.first!
         self.games = games
-        self.optionGroups = GameOption.groupAndSortOptions(GameOption.availableOptions(games: games, scene: scene))
+        self.optionGroups = []
         super.init(frame: .zero)
+        updateOptionGroups()
         addSubview(listPageView)
         listPageView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
@@ -145,6 +149,43 @@ class GameOptionsView: BaseView {
         }
     }
     
+    private func updateOptionGroups() {
+        let options = GameOption.availableOptions(games: games, scene: scene)
+        if scene == .gaming {
+            let sections = GameOption.gamingSections(options)
+            optionGroups = sections.map { $0.options }
+            groupTitles = sections.map { $0.title }
+            updateBigButtons(options: options)
+        } else {
+            optionGroups = GameOption.groupAndSortOptions(options)
+            groupTitles = []
+        }
+    }
+    
+    /// QoL build: Save, Load, Speed, Screenshot and Quit as big buttons that stay on top of the list while playing.
+    private func updateBigButtons(options: [GameOption]) {
+        let shown = GameOption.gamingBigButtons.filter({ options.contains($0) })
+        bigButtons.setItems(shown.map { option in
+            let title: String
+            switch option {
+            case .saveState: title = "Save"
+            case .quickLoadState: title = "Load"
+            case .fastForward: title = game.speed == .one ? "Speed" : "Speed x\(game.speed.rawValue)"
+            default: title = option.title
+            }
+            return .init(icon: option.icon, title: title, accessibilityTitle: option.title, isDestructive: option == .quit)
+        }, didTap: { [weak self] index in
+            guard let self, shown.indices.contains(index) else { return }
+            shown[index].performAction(with: self.games,
+                                       in: self.hostingWindowScene,
+                                       accessoryChange: { [weak self] in
+                self?.updateBigButtons(options: options)
+            }, reloadAll: { [weak self] in
+                self?.updateContents()
+            })
+        })
+    }
+    
     private func getCells() -> [[ASListPage.Cell]] {
         return optionGroups.compactMap({ options in
             return options.map({ getCell(option: $0) })
@@ -199,7 +240,8 @@ class GameOptionsView: BaseView {
                                                        storeKey: .game(gameId: game.id),
                                                        bestEfforts: true)?.gameShortcutValue ?? GameOption.defaultShortcutOptions(for: game)
         let availableOptions = Set(GameOption.availableOptions(game: game, scene: .gaming))
-        shortcuts = shortcuts.filter({ availableOptions.contains($0) })
+        //QoL build: the big buttons below are always there, so they aren't repeated up here
+        shortcuts = shortcuts.filter({ availableOptions.contains($0) && !GameOption.gamingBigButtons.contains($0) })
         
         let tools = shortcuts.map({ $0.icon })
         let navigation = ASListPage.Navigation.defaultNavigation(title: "MENU",
@@ -238,8 +280,16 @@ class GameOptionsView: BaseView {
             
         case .gaming:
             //QoL build: taller rows and bigger icons while playing (easier to hit with a thumb)
+            let sections = getCells().enumerated().map { index, cells in
+                var section = ASListPage.Section(cells: cells, itemLayout: .fixedHeight(Self.gamingRowHeight))
+                if groupTitles.indices.contains(index), let title = groupTitles[index] {
+                    section.header = .defaultHeader(title: title)
+                }
+                return section
+            }
             return ASListPage(navigation: getNavigation(),
-                              sections: getCells().map({ ASListPage.Section(cells: $0, itemLayout: .fixedHeight(Self.gamingRowHeight)) }),
+                              top: (bigButtons, .fixedHeight(GameMenuBigButtonsView.height), true),
+                              sections: sections,
                               backgroundColor: .clear,
                               pageInsets: .insets(top: R.Size.SheetGrabberTopInset))
         }
@@ -295,7 +345,7 @@ class GameOptionsView: BaseView {
     }
     
     func updateContents() {
-        optionGroups = GameOption.groupAndSortOptions(GameOption.availableOptions(games: games, scene: scene))
+        updateOptionGroups()
         if let didUpdateContents {
             listPageView.updatePage(didUpdateContents(getListPage()))
         } else {
@@ -338,5 +388,84 @@ extension GameOptionsView: ShowableView {
             return height
         }
         return R.Size.SheetWindowMaxSize.height
+    }
+}
+
+
+/// QoL build: a row of equal, big buttons (icon over a short name) on top of the game menu.
+class GameMenuBigButtonsView: BaseView {
+    struct Item {
+        let icon: ASIcon
+        let title: String
+        let accessibilityTitle: String
+        let isDestructive: Bool
+    }
+    
+    static let height: CGFloat = R.Size.ContentSpaceExtraSmall + 64
+    
+    private let stackView: UIStackView = {
+        let view = UIStackView()
+        view.axis = .horizontal
+        view.distribution = .fillEqually
+        view.spacing = R.Size.ContentSpaceExtraSmall
+        return view
+    }()
+    
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        addSubview(stackView)
+        stackView.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview().inset(R.Size.ContentSpaceMedium)
+            make.top.equalToSuperview().offset(R.Size.ContentSpaceExtraSmall)
+            make.bottom.equalToSuperview()
+        }
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    func setItems(_ items: [Item], didTap: @escaping (Int) -> Void) {
+        stackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for (index, item) in items.enumerated() {
+            let color = item.isDestructive ? R.Color.Red : R.Color.LabelPrimary
+            let tile = UIView()
+            tile.backgroundColor = R.Color.BackgroundSecondary
+            tile.layerCornerRadius = R.Size.CornerRadiusMedium
+            
+            let iconView = ASIconView(item.icon)
+            tile.addSubview(iconView)
+            iconView.snp.makeConstraints { make in
+                make.centerX.equalToSuperview()
+                make.top.equalToSuperview().offset(R.Size.ContentSpaceExtraSmall)
+                make.size.equalTo(R.Size.ButtonExtraSmall)
+            }
+            
+            let label = UILabel()
+            label.text = item.title
+            label.font = R.Font.Caption()
+            label.textColor = color
+            label.textAlignment = .center
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.7
+            tile.addSubview(label)
+            label.snp.makeConstraints { make in
+                make.leading.trailing.equalToSuperview().inset(R.Size.ContentSpaceTiny)
+                make.bottom.equalToSuperview().inset(R.Size.ContentSpaceExtraSmall)
+            }
+            
+            let button = UIButton()
+            button.accessibilityLabel = item.accessibilityTitle
+            button.isFocusable = true
+            button.onTap {
+                UIDevice.generateHaptic()
+                didTap(index)
+            }
+            tile.addSubview(button)
+            button.snp.makeConstraints { make in
+                make.edges.equalToSuperview()
+            }
+            stackView.addArrangedSubview(tile)
+        }
     }
 }

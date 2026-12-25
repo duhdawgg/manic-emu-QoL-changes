@@ -617,6 +617,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `OTHER_SWIFT_FLAGS[sdk=iphoneos27*]`) guards the only iOS 27 types: UIHinge/UIHingeInteraction (a stand-in struct in
   `DuoHingeKit.swift`), `reservedRegions`, and `UISceneAccessory` (AirPlay's scene registration). `build-ipa.yml` has an input `mac`
   (`xcode-27` default, or `macos-26`: Xcode 26.6). macos-26 got a Mac at once while xcode-27 waited 30 minutes. Its IPA (build-296)
+  was published by mistake and is what SideStore lists as 2.0.296 (Dec 25; not tested). It
   compiles and packages, but every binary differs (other SDK) and AirPlay on iOS 27 without the registration is untested: prefer
   xcode-27, use macos-26 when none is free. **Run test builds with `publish` off:** sessions can't edit or delete releases (403), and
   ipa-signer always takes the newest `build-N` by commit date.
@@ -626,6 +627,13 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   stay, 50 kept; twin and checks: `CoreSource/tests/autostates/check.py`). What's New entry in. build-293 (xcode-27) checked against
   build-290: same 310 files; app, widget, Info.plists (only CFBundleVersion 1293), en strings, app-intents metadata, Assets.car (same size),
   CodeResources; System.core same content; Libretro and all cores byte-identical. App and widget keep the App Group.
+- **Menus (branch `claude/any-mac`, after build-296; owner, Dec 25: "1,4,5,6"):** + on Games is a short menu now (`QoLImport.show`, `ChevronSheetView`:
+  Add Games, Import a Skin, Assign Skins, Wi-Fi Transfer, Paste, Patch a ROM); the old page (`ImportViewController`, `ImportServiceListView`) is
+  unused. Game menu while playing (`GameOptionsView`, scene .gaming): `GameOption.gamingBigButtons` as a pinned row on top
+  (`GameMenuBigButtonsView`), left out of the list and of the header's shortcut icons; the list uses `GameOption.gamingGroups` with titles unless the
+  player saved an order (Function Layout), which is used as before. **A new `GameOption` for the game menu goes into `gamingGroups` too** (else it lands
+  under "More"). After a skin import `QoLUseSkin.offer` asks "Use it now?" (sets the console's skin for the orientations it supports; GB and
+  GBC together). The Join Discord buttons are gone.
 - **Phone notifications:** the session's PushNotification reported "requested" 4 times (Dec 20) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 

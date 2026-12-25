@@ -186,7 +186,7 @@ class ImportServiceListView: BaseView {
             
             if sectionIndex == 1 {
                 let footerItem = NSCollectionLayoutBoundarySupplementaryItem(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1),
-                                                                                                                heightDimension: .estimated(150)),
+                                                                                                                heightDimension: .absolute(R.Size.ItemHeightLarge)),
                                                                              elementKind: UICollectionView.elementKindSectionFooter,
                                                                              alignment: .bottom)
                 section.boundarySupplementaryItems.append(footerItem)
@@ -284,21 +284,6 @@ extension ImportServiceListView: UICollectionViewDataSource {
     
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String, at indexPath: IndexPath) -> UICollectionReusableView {
         let footer = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withClass: ImportFooterCollectionReusableView.self, for: indexPath)
-        footer.channelButton.addTapGesture { gesture in
-            if Locale.prefersCN {
-                UIApplication.shared.open(R.URLs.JoinQQ)
-            } else {
-                UIApplication.shared.open(R.URLs.JoinDiscord)
-            }
-        }
-        footer.channelButton.onFocusConfirm = {
-            if Locale.prefersCN {
-                UIApplication.shared.open(R.URLs.JoinQQ)
-            } else {
-                UIApplication.shared.open(R.URLs.JoinDiscord)
-            }
-            return true
-        }
         return footer
     }
 }

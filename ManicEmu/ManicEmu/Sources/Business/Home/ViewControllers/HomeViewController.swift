@@ -18,7 +18,7 @@ class HomeViewController: BaseViewController {
     
     private let gamesViewController = GamesViewController()
     
-    /// QoL build: the middle tab is Saves; Import is a sheet from the + button on Games (QoLImport).
+    /// QoL build: the middle tab is Saves; Import is a menu from the + button on Games (QoLImport).
     private let savesViewController = QoLSavesViewController()
     
     private let settingsViewController = SettingsViewController()
@@ -156,13 +156,10 @@ class HomeViewController: BaseViewController {
             guard let self = self else { return }
             if let selection = notification.object as? HomeTabBar.BarSelection {
                 //QoL build: "go to Import" (landscape library button, the empty library's card) opens the
-                //Import sheet; the middle tab is Saves now. Going to Games closes that sheet.
+                //+ menu; the middle tab is Saves now.
                 if selection == .imports {
                     QoLImport.show(in: self.hostingWindowScene)
                     return
-                }
-                if selection == .games {
-                    QoLImport.dismissIfShown()
                 }
                 if self.presentedViewController == nil {
                     if self.homeTabBar.currentSelection != selection {

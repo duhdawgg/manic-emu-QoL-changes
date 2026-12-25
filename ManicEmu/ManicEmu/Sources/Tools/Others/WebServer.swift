@@ -51,6 +51,9 @@ class WebServer: NSObject {
                     self.webServer?.stop()
                     self.webServer = nil
                 }
+            } else {
+                //QoL build: a start that failed (no Wi-Fi) can be tried again
+                self.webServer = nil
             }
         }
     }
