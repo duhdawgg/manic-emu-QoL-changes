@@ -613,6 +613,19 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   (also `macos-26`, `macos-26-intel`, `macos-15-intel`, one try each on Dec 24 16:22, branch `claude/mac-probe`) got "not
   acquired". Cause unknown; githubstatus showed nothing. GitHub drops a try after exactly 15 minutes. The iOS 27 SDK seems to be
   needed only for foldable iPhones (UIHinge, `Duo*`), so building with Xcode 26 is possible in principle (not tried).
+- **Building without the iOS 27 SDK (branch `claude/any-mac`, Dec 25; owner: "3 and 4 build"):** `IOS27_SDK` (Config-Base.xcconfig,
+  `OTHER_SWIFT_FLAGS[sdk=iphoneos27*]`) guards the only iOS 27 types: UIHinge/UIHingeInteraction (a stand-in struct in
+  `DuoHingeKit.swift`), `reservedRegions`, and `UISceneAccessory` (AirPlay's scene registration). `build-ipa.yml` has an input `mac`
+  (`xcode-27` default, or `macos-26`: Xcode 26.6). macos-26 got a Mac at once while xcode-27 waited 30 minutes. Its IPA (build-296)
+  compiles and packages, but every binary differs (other SDK) and AirPlay on iOS 27 without the registration is untested: prefer
+  xcode-27, use macos-26 when none is free. **Run test builds with `publish` off:** sessions can't edit or delete releases (403), and
+  ipa-signer always takes the newest `build-N` by commit date.
+- **Same branch:** + > Assign Skins (`ImportServiceType.assignSkins`, never stored; `QoLAssignSkins` in `QoLSavesViewController.swift`: consoles with
+  their current skin -> `SkinSettingsView.show(gameType:)`); the empty library's hint shows the + button; Clear Cache keeps
+  screenshots; auto saves are thinned out instead of dropping the oldest (`QoLAutoStates` in `QoLAutoBackup.swift`, newest 15 always
+  stay, 50 kept; twin and checks: `CoreSource/tests/autostates/check.py`). What's New entry in. build-293 (xcode-27) checked against
+  build-290: same 310 files; app, widget, Info.plists (only CFBundleVersion 1293), en strings, app-intents metadata, Assets.car (same size),
+  CodeResources; System.core same content; Libretro and all cores byte-identical. App and widget keep the App Group.
 - **Phone notifications:** the session's PushNotification reported "requested" 4 times (Dec 20) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 
