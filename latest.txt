@@ -1,5 +1,5 @@
-commit: af53dfdfb5cfd7acb44c3310ea3cb9975834c67f
-branch: claude/keep-open
-run: 266
+commit: 0b5e1d55b221ec8f12be58ec4d0eb16b95f0eafa
+branch: claude/restore-spinner
+run: 290
 result: success
 published: success
