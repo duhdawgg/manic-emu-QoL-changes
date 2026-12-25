@@ -1211,4 +1211,7 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
 - Short progress notes every 5-10 minutes during long work.
 - One feature per build, so failures are easy to pin down.
+- **Several builds of the same code at once (owner, Dec 25: "If one starts to compile cancel the other keep this persistent"):** as soon as one
+  gets a Mac and compiles, cancel the others (stop their watcher first, or it re-runs them). So start them all with `publish` on: the one that
+  is left must be one that can ship. If it then fails, start again.
 - Plain language and short answers; they're on a phone.
