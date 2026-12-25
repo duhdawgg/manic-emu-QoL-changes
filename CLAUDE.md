@@ -44,7 +44,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
 - Swift packages are locked to `Package.resolved` (`-onlyUsePackageVersionsFromResolvedFile`).
 - Build results go to the `ci-logs` branch (`latest.txt`, `errors.txt`, `error-context.txt`,
   `build.log.gz`; melonDS in `melonds/`), so they can be read with plain git.
-- **main = build-266's branch** (`claude/keep-open`, Dec 20 2026: build-262 + Keep Game Open); before that build-262's (`claude/widget-resume`, Dec 20 2026: build-257 + resume saved on leaving a game, game links continue without asking, CI caches); before that build-257's (`claude/quicksave-stats`, Dec 20 2026: build-248 + Quick Save button and play stats (build-253) + Settings in foldable groups (build-257)); before that build-248's (`claude/ui-pass`, Dec 20 2026: build-243 + the UI pass); before that build-243's (`claude/slim-shortcuts`, Dec 19 2026: build-235 + stripped binaries, English only, Auto Backup, Siri & Shortcuts, built-in cheat list); before that build-235's (`claude/widget-launch`, Dec 19 2026: build-231 + widget taps start the game); before that build-231's (`claude/ds-shared-frames`, Dec 19 2026: build-224 + DS 2x-4x shared frames); before that build-224's (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
+- **main = build-290's branch** (`claude/restore-spinner`, Dec 25 2026: build-266 + library safety, the safety items, the widget game switch + app icon quick actions, the unlock gate, Free Covers retries, spinner fix, `.state` import, DS wrong-version warning); before that build-266's (`claude/keep-open`, Dec 20 2026: build-262 + Keep Game Open); before that build-262's (`claude/widget-resume`, Dec 20 2026: build-257 + resume saved on leaving a game, game links continue without asking, CI caches); before that build-257's (`claude/quicksave-stats`, Dec 20 2026: build-248 + Quick Save button and play stats (build-253) + Settings in foldable groups (build-257)); before that build-248's (`claude/ui-pass`, Dec 20 2026: build-243 + the UI pass); before that build-243's (`claude/slim-shortcuts`, Dec 19 2026: build-235 + stripped binaries, English only, Auto Backup, Siri & Shortcuts, built-in cheat list); before that build-235's (`claude/widget-launch`, Dec 19 2026: build-231 + widget taps start the game); before that build-231's (`claude/ds-shared-frames`, Dec 19 2026: build-224 + DS 2x-4x shared frames); before that build-224's (`claude/island-backup-cool`, Dec 19 2026: build-215 + Dynamic Island, Restore Backup, Auto Cool-Down); before that build-215's (`claude/sharper-motion`, Dec 19 2026: build-202 + Sharper Motion, Pokémon hack covers, `claude/ds-gl-60hz`'s sound fixes and timing line, the DS core timing line, and the widgets of `claude/quirky-shannon-kx5g64` (build-206); owner: "push this combined patch together"); before that build-202's (`claude/hack-covers`, Dec 18 2026); before that build-195's (`claude/covers`, owner: "build it, merge it to main and ship it"); before that build-191's (`claude/ds-readback`, owner: "Merge it to main we aren't gonna test until it's all merged"; it holds `claude/hdr`, builds 176/179/184); before that build-162's (`claude/free-covers`, Dec 13 2026); before that build-157's (`claude/trim`), before that build-152's (`claude/fsr-switch`), and before
   that: build-141's branch, (`claude/backup`, fast-forwarded Dec 12 2026, owner: "Fuck it merge
   it ALL together"): every build since build-73 (82, 88, 94, 101, 111, 114, 122, 128, 141) is on
   main now, none of them tested by the owner yet. Left off main: `claude/review` (REVIEW.md, a chat
@@ -593,6 +593,26 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   (switch off, the hour up, no game: `ApplicationSceneDelegate.sceneDidEnterBackground`) the category is set to Ambient, since
   RetroArch's Playback session plus the audio mode could otherwise keep the app awake. The 3DS resolution drop while away was
   offered and turned down. Game log: "Keep Game Open: ...".
+- **Library safety (build-290; owner's library was wiped Dec 23: the phone died and Siri started the app before the first
+  unlock):** before the first unlock after a restart, app files and UserDefaults can't be read. Upstream then deleted the Realm
+  database, and `ResourcesKit` deleted `System.bundle` and couldn't unpack it again (no keymappings: RES / FF crashed in
+  `StandardGameControllerInput.input(for:)`; no default skins). Now `QoLDatabaseSafety` never deletes the database: unreadable =
+  left alone (in-memory list for that launch), broken = moved to `Documents/Library Problems/` and a copy
+  (`Library/Realm/Backup/`) is used; `Documents/Logs/library-log.txt`. `ApplicationSceneDelegate` waits for
+  `protectedDataDidBecomeAvailable` before launching, and `ResourcesKit` writes `.qol-unpack-complete` (missing = unpack again).
+- **Safety items (build-290):** backups hold `library.realm` (Restore Backup on an empty library stages it, applied by
+  `applyPendingRestoreIfAny` at the next start); `QoLBackupFolder` copies backups to a folder outside the app (security-scoped
+  bookmark); RetroArch writes saves to `<path>.manic-new`, then renames (`file_stream.c`, `save.c`); quick load keeps an auto
+  state first; Siri entities are empty before the unlock; Free Covers clears `onlineCoverUrl`s whose picture never downloaded.
+- **Loading spinner (build-290):** ProHUD's `Alert { }` shows a moment later (a Task), so a `hideLoading` in the same turn as
+  `makeLoading` found nothing and the spinner stayed up for good (Restore Backup). `makeLoading`/`hideLoading` track that now.
+- **DS states from another version (build-290, `QoLStateVersion.swift`):** a Europe state (APHP) in the USA ROM (APHE) loaded,
+  then froze at the next area and replaced the in-game save. The state has the ROM header's copy in main RAM (0x027FFE00): game
+  code + revision are compared with the ROM's at import (refused) and at load ("Load Anyway"). States are RASTATE, usually RZIP.
+- **No GitHub Mac, Dec 23 21:58 to Dec 25 11:15 2026:** about 37 hours, about 150 tries over runs 278-290; every macOS label
+  (also `macos-26`, `macos-26-intel`, `macos-15-intel`, one try each on Dec 24 16:22, branch `claude/mac-probe`) got "not
+  acquired". Cause unknown; githubstatus showed nothing. GitHub drops a try after exactly 15 minutes. The iOS 27 SDK seems to be
+  needed only for foldable iPhones (UIHinge, `Duo*`), so building with Xcode 26 is possible in principle (not tried).
 - **Phone notifications:** the session's PushNotification reported "requested" 4 times (Dec 20) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 
@@ -988,6 +1008,11 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   language files gone, + `Metadata.appintents`), only `en`/`Base` lproj left, installed 190 -> 140 MB, IPA 79 -> 71 MB;
   cores export their `retro_*` functions (26/25/32) and the DS core `retro_manic_game_frame_count`; Azahar's LC_UUID unchanged
   (c6c274c5...); System.core only + `Cheats/`; app and widget keep the App Group. ipa-signer was run by hand.
+- Safety build, **build-290** (published Dec 25 2026, not tested yet; got a Mac on try 27; see Gotchas: Library safety, Safety
+  items, Loading spinner, DS states from another version). IPA checked against build-266: same 310 files; the app, widget,
+  Libretro (`.manic-new`), app-intents metadata, both Info.plists (only CFBundleVersion 1290) and CodeResources changed;
+  System.core same content; all cores byte-identical. App and widget keep the App Group. No new warnings in the changed files.
+  SideStore 2.0.290 matches the release except the Info.plists and the garbled music file name.
 - Keep Game Open, **build-266** (published Dec 20 2026; no separate compile check; first build with the caches, which it
   saved). IPA checked against build-262: same 310 files; Info.plist (CFBundleVersion 1266 + `audio` in UIBackgroundModes), the
   app, widget, app-intents metadata, Assets.car, RealmSwift (as before), CodeResources; System.core same content. Only the old
@@ -1149,6 +1174,9 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 14. **Owner tests build-215** (everything above in one): Sharper Motion, Polished Crystal's cover (Free Covers), widgets,
     and plays a DS game at 2x for 20 s, then sends `game-log.txt`: the DS "timing (300 frames)" lines say where the
     30 FPS comes from (Blue Rescue Team, JIT on, 120 Hz off). Fix that part next.
+18. **Owner tests build-290**: default skins back, RES and fast-forward don't crash, the DS layout, re-import own skins, Saves >
+    Copy Backups Outside the App, Restore Backup without the stuck spinner. The Blue Rescue Team state of Dec 21 needs the
+    European ROM (they had the USA one).
 17. **Owner tests build-243**: Auto Backup (close a game, then Files > Manic EMU > Backups), Siri "Continue playing in Manic
     EMU", the Shortcuts app's Play Game, Cheat Codes > search > Built-in Cheat List; everything still loads (stripped build).
     Then the UI pass the owner picks (dark mode contrast: LabelTertiary #403E46 is 1.4-1.8:1 on the dark backgrounds,
