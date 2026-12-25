@@ -1,5 +1,5 @@
-commit: 4aae2292397db67414a9bea425bc32039d65db65
+commit: 2d92cb88827e07248c6cd5793d68a056fd4b4a7d
 branch: claude/any-mac
-run: 296
+run: 293
 result: success
 published: success
