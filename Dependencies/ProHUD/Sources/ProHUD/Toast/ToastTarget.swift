@@ -144,7 +144,12 @@ fileprivate extension ToastTarget {
     /// 点击事件
     /// - Parameter sender: 手势
     @objc func _onTappedGesture(_ sender: UITapGestureRecognizer) {
-        tapActionCallback?(self)
+        if let tapActionCallback {
+            tapActionCallback(self)
+        } else if isRemovable {
+            // QoL build: a tap puts the message away
+            pop()
+        }
     }
     
     /// 拖拽事件
@@ -153,11 +158,19 @@ fileprivate extension ToastTarget {
         vm?.cancelTimer()
         let point = sender.translation(in: sender.view)
         window?.transform = .init(translationX: 0, y: point.y)
-        if sender.state == .recognized {
+        if sender.state == .cancelled || sender.state == .failed {
+            // QoL build: an interrupted drag used to leave the message where it was, with its timer stopped
+            UIView.animateEaseOut(duration: config.animateDurationForReloadByDefault) {
+                self.window?.transform = .identity
+            } completion: { done in
+                self.vm?.restartTimer()
+            }
+        } else if sender.state == .recognized {
             let v = sender.velocity(in: sender.view)
             if isRemovable {
                 // 可以移除
-                if ((window?.frame.origin.y ?? 0) < 0 && v.y < 0) || v.y < -1200 {
+                // QoL build: a short swipe up is enough (it had to leave the top of the screen, or be a very fast flick)
+                if v.y <= 0 && (point.y < -15 || v.y < -300) {
                     // 达到移除的速度
                     return pop()
                 }

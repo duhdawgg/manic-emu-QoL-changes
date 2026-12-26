@@ -634,7 +634,9 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   player saved an order (Function Layout), which is used as before. **A new `GameOption` for the game menu goes into `gamingGroups` too** (else it lands
   under "More"). After a skin import `QoLUseSkin.offer` asks "Use it now?" (sets the console's skin for the orientations it supports; GB and
   GBC together). The Join Discord buttons are gone.
-- **Phone notifications:** the session's PushNotification reported "requested" 4 times (Dec 20) and the owner got none, with
+- **Next patch (on `claude/any-mac`, not built; collect small changes, build with the owner's OK):** toasts close with a short swipe up or a tap
+  (`ToastTarget._onPanGesture`/`_onTappedGesture` in ProHUD; owner, Dec 26: couldn't swipe the What's New note away).
+- **Phone notifications:** the session's PushNotification reported "requested" 5 times (Dec 20 and 26) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 
 ## Installing on the iPhone
