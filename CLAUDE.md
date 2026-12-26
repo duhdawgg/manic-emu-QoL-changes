@@ -646,6 +646,8 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   started, and rotating brought fast-forward back online (`updateFastforward`, `trySlowMotionIfNeed(speed:)`, `updateSlowMotion`);
   `restorePlaybackSpeedAfterDelay` could undo a speed change made within 0.1 s; `needToLoadStatePath` survived `stop`, so the next game could load
   the last game's state; Keep Game Open's engine wasn't restarted after a sound output change or a call (`QoLKeepAlive.watchForStops`).
+  "Disconnect from Nintendo WFC" on every RES press (owner, Dec 26; seen on the phone): the DS core reports its WFC status anew after a reload
+  (`lastWfcStatus` starts at -1 in `core.cpp`), and the app showed any "not connected" as a disconnect; now only after a connection.
 - **Phone notifications:** the session's PushNotification reported "requested" 5 times (Dec 20 and 26) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 

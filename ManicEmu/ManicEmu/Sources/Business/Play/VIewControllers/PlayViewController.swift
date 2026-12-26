@@ -584,7 +584,9 @@ class PlayViewController: GameViewController {
         })
         notificationTokens.append(center.addObserver(forName: Notification.Name(rawValue: "DidDisconnectFromWFCNotification"), object: nil, queue: .main) { [weak self] notification in
             //监听WFC断开连接
-            guard let self else { return }
+            //QoL: the DS core also reports "not connected" when it starts again (a Resolution change
+            //between 1x and 2x+ reloads the game) and while connecting: only say it after a connection
+            guard let self, self.isWFCConnect else { return }
             UIView.makeToast(message: R.string.localizable.wfcDisconnectDesc())
             self.isWFCConnect = false
             self.updateFastforward(speed: self.manicGame.speed)

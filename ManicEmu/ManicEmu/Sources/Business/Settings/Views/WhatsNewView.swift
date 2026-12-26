@@ -26,6 +26,7 @@ enum QoLChangelog {
             "Battery Saver only affects the game you turn it on for. Before, it switched 120 Hz off for every game. If you had it on, turn it off and on again once.",
             "Holding a slow-motion or fast-forward button goes back to the game's own speed when you let go. Fast-forward and slow motion also stay off during online games.",
             "Keep Game Open keeps working after headphones connect or disconnect, and tries to start again after a call.",
+            "Changing a DS game's resolution no longer says \"Disconnect from Nintendo WFC\" when you weren't online.",
             "Closing a game right after changing its DS resolution can no longer load that game's spot into the next game.",
         ]),
         Entry(build: 299, date: "Dec 26, 2026", changes: [
