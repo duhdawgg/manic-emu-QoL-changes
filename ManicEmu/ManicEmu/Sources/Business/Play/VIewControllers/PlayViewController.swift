@@ -1141,7 +1141,12 @@ class PlayViewController: GameViewController {
             } else if mappingKey == .rewind {
                 LibretroCore.sharedInstance().setRewind(false)
             } else if mappingKey == .slowMotion {
-                updateSlowMotion(speed: .off)
+                //QoL: back to the game's own speed (fast-forward or slow motion), not always 1x
+                if manicGame.isLibretroType {
+                    updateFastforward(speed: manicGame.speed)
+                } else {
+                    updateSlowMotion(speed: .off)
+                }
             }
         }
     }
@@ -2736,9 +2741,15 @@ extension PlayViewController {
         !QoLCoolDown.isCooling && highRefreshRateWanted
     }
     
+    ///Battery Saver is per game: the running game stays at 60 Hz, the 120 Hz setting isn't touched.
+    static var isBatterySaverGame: Bool {
+        guard let game = currentPlayViewController?.manicGame else { return false }
+        return GameOption.isBatterySaverOn(for: game)
+    }
+    
     ///What the settings ask for, heat aside.
     static var highRefreshRateWanted: Bool {
-        UIScreen.main.maximumFramesPerSecond > 60 && ((Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) || sharperMotionWanted)
+        !isBatterySaverGame && UIScreen.main.maximumFramesPerSecond > 60 && ((Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false) || sharperMotionWanted)
     }
     
     ///Settings > Play > Sharper Motion: black frame insertion while the screen runs at 120 Hz (RetroArch fork, ui_cocoatouch.m).
@@ -2747,7 +2758,7 @@ extension PlayViewController {
     }
     
     private static var sharperMotionWanted: Bool {
-        UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false)
+        !isBatterySaverGame && UIScreen.main.maximumFramesPerSecond > 60 && (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false)
     }
     
     ///Shows or hides the FPS counter (Settings > Play > FPS Counter): the game's frames per
@@ -3331,7 +3342,6 @@ extension PlayViewController {
                         DispatchQueue.main.asyncAfter(delay: 2.5) {
                             self.updateFastforward(speed: self.manicGame.speed)
                             self.updateRewind()
-                            self.trySlowMotionIfNeed()
                         }
                     }
                 }
@@ -4555,8 +4565,10 @@ extension PlayViewController {
         }
     }
     
-    private func updateFastforward(speed: GameOption.FastForwardSpeed) {
+    private func updateFastforward(speed requestedSpeed: GameOption.FastForwardSpeed) {
         guard !manicGame.safeMode else { return }
+        //QoL: never during an online game (rotating the phone or a held button turned it back on)
+        let speed: GameOption.FastForwardSpeed = isWFCConnect ? .one : requestedSpeed
         if manicGame.isLibretroType {
             switch speed {
             case .one, .two:
@@ -4582,7 +4594,7 @@ extension PlayViewController {
             case .five:
                 LibretroCore.sharedInstance().fastForward(7)
             }
-            trySlowMotionIfNeed()
+            trySlowMotionIfNeed(speed: speed)
             
         } else if manicGame.isJGenesisCore {
             switch speed {
@@ -4806,18 +4818,20 @@ extension PlayViewController {
     }
     
     private func updateSlowMotion(speed: GameOption.SlowMotionSpeed) {
-        guard !manicGame.safeMode, manicGame.supportSlowMotion, !isHardcoreMode, !isWFCConnect else { return }
+        //QoL: switching it off always goes through (it stayed on when an online game started)
+        guard speed == .off || (!manicGame.safeMode && manicGame.supportSlowMotion && !isHardcoreMode && !isWFCConnect) else { return }
         LibretroCore.sharedInstance().setSlowmotionEnable(speed != .off, ratio: speed.ratio)
     }
     
-    private func trySlowMotionIfNeed() {
+    ///`speed`: the fast-forward speed that was just set (a held button's isn't the game's own).
+    private func trySlowMotionIfNeed(speed: GameOption.FastForwardSpeed) {
         if isHardcoreMode || isWFCConnect {
             self.updateSlowMotion(speed: GameOption.SlowMotionSpeed.off)
             return
         }
         
         //If no fastforward, try using slow motion.
-        if self.manicGame.speed == .one,
+        if speed == .one,
             let slowMotionSpeedRawValue = self.manicGame.getExtraInt(key: ExtraKey.slowMotionSpeed.rawValue),
            let slowMotionSpeed = GameOption.SlowMotionSpeed(rawValue: slowMotionSpeedRawValue),
             slowMotionSpeed != .off {

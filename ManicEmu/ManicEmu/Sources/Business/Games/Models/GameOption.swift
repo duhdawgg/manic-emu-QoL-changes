@@ -1775,27 +1775,19 @@ extension GameOption {
         UserDefaults.standard.dictionary(forKey: batterySaverKey(for: game)) != nil
     }
     
-    /// Battery Saver on: keeps the game's resolution, its own look and the 120 Hz setting, then sets
-    /// 1x (DS/3DS), Original and 60 Hz. Returns the resolution to apply (nil: none to change).
+    /// Battery Saver on: keeps the game's resolution and its own look, then sets 1x (DS/3DS) and
+    /// Original. 60 Hz comes from PlayViewController.isBatterySaverGame, for this game only (until
+    /// build 299 the 120 Hz setting itself was switched off, for every game; batterySaverOff still
+    /// puts that back for games it was turned on for then). Returns the resolution to apply (nil: none to change).
     static func batterySaverOn(for game: Game) -> Resolution? {
         guard !isBatterySaverOn(for: game) else { return nil }
         let storeKey = Prefference.StoreKey.shaderKey(gameId: game.id, isGlsl: false)
         let ownLook = Prefference.defalut.getPrefference(kind: .shader, storeKey: storeKey)?.shaderValue
-        let highRefresh = Settings.defalut.getExtraBool(key: ExtraKey.highRefreshRate.rawValue) ?? false
-        let sharperMotion = Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false
         let hasResolution = game.gameType == .ds || game.isAzahar3DS
-        var saved: [String: Any] = ["highRefresh": highRefresh,
-                                    "sharperMotion": sharperMotion,
-                                    "resolution": hasResolution ? effectiveResolution(game).rawValue : 0]
+        var saved: [String: Any] = ["resolution": hasResolution ? effectiveResolution(game).rawValue : 0]
         if let ownLook { saved["look"] = ownLook }
         UserDefaults.standard.set(saved, forKey: batterySaverKey(for: game))
         Prefference.defalut.storePrefference(kind: .shader, storeKey: storeKey, storeValue: "")
-        if highRefresh {
-            Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: false)
-        }
-        if sharperMotion { //it asks for 120 Hz too
-            Settings.defalut.updateExtra(key: ExtraKey.sharperMotion.rawValue, value: false)
-        }
         return hasResolution && isHighRes(game) ? .one : nil
     }
     

@@ -22,6 +22,11 @@ enum QoLChangelog {
         Entry(build: nil, date: "Dec 26, 2026", changes: [
             "The small messages at the top (like the What's New note) go away with a short swipe up or a tap. Before, you had to drag them all the way off the screen, and letting go too early started their timer over.",
             "With 120 Hz on, fast-forward now shows up to 120 frames a second at every speed. Starting a game already in fast-forward could leave it at 60, and 3x to 5x showed fewer than 120.",
+            "120 Hz no longer gives up for the rest of a game after the phone got hot or was in Low Power Mode twice.",
+            "Battery Saver only affects the game you turn it on for. Before, it switched 120 Hz off for every game. If you had it on, turn it off and on again once.",
+            "Holding a slow-motion or fast-forward button goes back to the game's own speed when you let go. Fast-forward and slow motion also stay off during online games.",
+            "Keep Game Open keeps working after headphones connect or disconnect, and tries to start again after a call.",
+            "Closing a game right after changing its DS resolution can no longer load that game's spot into the next game.",
         ]),
         Entry(build: 299, date: "Dec 26, 2026", changes: [
             "The + button on Games opens a short menu: Add Games, Import a Skin, Assign Skins, Wi-Fi Transfer, Paste and Patch a ROM.",

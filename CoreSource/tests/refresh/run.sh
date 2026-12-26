@@ -74,6 +74,8 @@ awk '/^void rarch_start_draw_observer\(void\)$/ {p=1} p && /manic_refresh_set_ru
     || fail "rarch_start_draw_observer doesn't start the controller"
 awk '/^void rarch_stop_draw_observer\(void\)$/ {p=1} p && /manic_refresh_set_running\(false\);/ {f=1} p && /^}$/ {exit} END {exit !f}' "$UI" \
     || fail "rarch_stop_draw_observer doesn't stop the controller"
+awk '/^- \(void\)setHighRefreshRate:/ {p=1} p && /manic_hz_st.downs = 0;/ {f=1} p && /^}$/ {exit} END {exit !f}' "$UI" \
+    || fail "switching the option doesn't give 120 Hz its tries again"
 awk '/^- \(BOOL\)loadGame:\(NSString \*_Nonnull\)gamePath corePath:/ {p=1} p && /manic_refresh_reset_for_load\(\);/ {f=1; exit} p && /content_info.argc/ {exit} END {exit !f}' "$UI" \
     || fail "loadGame doesn't reset the controller before the content loads"
 awk '/^- \(void\)stop \{$/ {p=1} p && /rarch_stop_draw_observer\(\);/ {s=1} p && s && /manic_hz_game   = false;/ {g=1} p && g && /manic_refresh_reset_for_load\(\);/ {f=1} p && /^}$/ {exit} END {exit !f}' "$UI" \

@@ -32,6 +32,8 @@ enum QoLKeepAlive {
     private static var player: AVAudioPlayerNode? = nil
     private static var stopTimer: Timer? = nil
     private static var savedURLCacheMemory: Int? = nil
+    private static var silence: AVAudioPCMBuffer? = nil
+    private static var observers = [NSObjectProtocol]()
 
     static var isActive: Bool { engine != nil }
 
@@ -66,6 +68,8 @@ enum QoLKeepAlive {
             player.play()
             self.engine = engine
             self.player = player
+            self.silence = buffer
+            watchForStops()
             stopTimer?.invalidate()
             stopTimer = Timer.scheduledTimer(withTimeInterval: limit, repeats: false) { _ in
                 note("Keep Game Open: 1 hour in the background is up, letting iOS pause the app")
@@ -97,13 +101,47 @@ enum QoLKeepAlive {
         stop()
     }
 
+    /// iOS stops the engine when the sound output changes (headphones or a speaker connect or
+    /// disconnect) and for a phone call; without sound the app would then be suspended, so start it again.
+    private static func watchForStops() {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = [
+            NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { notification in
+                guard let changed = notification.object as? AVAudioEngine, changed === engine else { return }
+                playAgain(reason: "the sound output changed")
+            },
+            NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { notification in
+                guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+                playAgain(reason: "a call or alarm ended")
+            }
+        ]
+    }
+
+    private static func playAgain(reason: String) {
+        guard let engine, let player, let silence else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            player.stop()
+            if !engine.isRunning { try engine.start() }
+            player.scheduleBuffer(silence, at: nil, options: .loops)
+            player.play()
+            note("Keep Game Open: \(reason), still on")
+        } catch {
+            note("Keep Game Open: \(reason), couldn't start again (\(error.localizedDescription))")
+        }
+    }
+
     private static func stop() {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
         stopTimer?.invalidate()
         stopTimer = nil
         player?.stop()
         engine?.stop()
         player = nil
         engine = nil
+        silence = nil
         if let savedURLCacheMemory {
             URLCache.shared.memoryCapacity = savedURLCacheMemory
             self.savedURLCacheMemory = nil

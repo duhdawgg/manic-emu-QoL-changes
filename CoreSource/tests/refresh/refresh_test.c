@@ -580,6 +580,14 @@ static void test_phone(void)
    run_until(40.0);
    expect_settled("after the second down", 32.0, 40.0, 1);
    CHECK(sim_applies == 4, "%s: %d changes, expected 4", sc.name, sim_applies);
+   /* ... until the game is paused and resumed: 120 Hz gets its tries again */
+   manic_refresh_set_running(false);
+   advance_to(P.t + 2000000.0);
+   sim_now = (retro_time_t)P.t;
+   manic_refresh_set_running(true);
+   CHECK(manic_hz_link != NULL, "%s: not asking for 120 Hz again after a pause", sc.name);
+   run_until(52.0);
+   expect_settled("after the second down and a pause", 46.0, 52.0, 2);
    phone_stop();
 
    /* 5. option off, but iOS runs the screen at 120 Hz anyway: the safety net */

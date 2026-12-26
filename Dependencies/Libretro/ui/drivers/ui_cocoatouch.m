@@ -567,6 +567,10 @@ static void manic_refresh_tick(void)
 /* The game runs / stops running (draw observer on or off: pause, background, close). */
 static void manic_refresh_set_running(bool running)
 {
+   /* After a pause (game menu, Control Center, another app) 120 Hz gets its tries again: Low
+    * Power Mode or a TV may be gone. The limit is for a screen that keeps changing while playing. */
+   if (running && !manic_hz_running)
+      manic_hz_st.downs = 0;
    manic_hz_running = running && manic_hz_game;
    manic_refresh_update_link();
    manic_refresh_restart_window();
@@ -1652,6 +1656,7 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
 - (void)stop {
     hasShaderAfterNextLoad = NO; // never carry a pending shader into the next game
     shaderAfterNextLoad = nil;
+    needToLoadStatePath = nil; // nor a reload that was waiting for a resume (the next game would load this one's state)
     if (!LibretroInitial) { return; }
     manic_game_log("Frontend", "stop: closing the game");
     LibretroInitial = false;
@@ -1773,7 +1778,10 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     // Manic QoL: the 120 Hz option (see manic_refresh_tick). Called before each game, and
     // when the option changes during one.
     if (!manic_hz_game || manic_hz_wanted != (bool)enabled)
+    {
         manic_game_log("Frontend", "120 Hz option: %s", enabled ? "on" : "off");
+        manic_hz_st.downs = 0; // switched (settings, Auto Cool-Down): earlier drops to 60 don't count
+    }
     manic_hz_game   = true;
     manic_hz_wanted = enabled;
     manic_hz_running = manic_hz_running || (iterate_observer && CFRunLoopObserverIsValid(iterate_observer));
@@ -2546,11 +2554,13 @@ float get_custom_fastforward_ratio(void) {
     float slowmotionRatio = g_custom_slowmotion_ratio;
     if (fastforwardRate > 0.0f) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 0.1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-            [self fastForward:fastforwardRate];
+            if (g_custom_fastforward_ratio == fastforwardRate) // not switched off or changed meanwhile
+                [self fastForward:fastforwardRate];
         });
     } else if (slowmotionRatio >= 1.0f) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 0.1 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-            [self setSlowmotionEnable:YES ratio:slowmotionRatio];
+            if (g_custom_slowmotion_ratio == slowmotionRatio)
+                [self setSlowmotionEnable:YES ratio:slowmotionRatio];
         });
     }
 }
@@ -2563,7 +2573,12 @@ static NSString *_Nullable needToLoadStatePath = nil;
 - (void)reloadByKeepState:(BOOL)keepState {
     manic_game_log("Frontend", "reload the game%s", keepState ? ", keeping its state: saving it" : "");
     if (keepState) {
+        NSString *reloadingGame = self.gamePath;
         BOOL saving = [self saveState:^(NSString * _Nullable path) {
+            if (!LibretroInitial || (self.gamePath != reloadingGame && ![self.gamePath isEqualToString:reloadingGame])) {
+                manic_game_log("Frontend", "reload: the game was closed meanwhile, so not reloading");
+                return;
+            }
             manic_game_log("Frontend", "reload: state %s; %s", path ? "saved" : "NOT saved",
                            iterate_observer ? "running, so reloading now" : "paused, so reloading on resume");
             if (iterate_observer) {

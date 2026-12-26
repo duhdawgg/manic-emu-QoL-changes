@@ -428,7 +428,7 @@ extension GameOption {
             Settings.defalut.updateExtra(key: ExtraKey.highRefreshRate.rawValue, value: on)
             NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: nil)
             accessoryChange?()
-            UIView.makeToast(message: on ? "120 Hz on" : "120 Hz off", identifier: "highRefreshToggle")
+            UIView.makeToast(message: on ? "120 Hz on" + Self.why60Hz : "120 Hz off", identifier: "highRefreshToggle")
             hideSheetInGaming()
             
         case .sharperMotionToggle:
@@ -437,7 +437,7 @@ extension GameOption {
             Settings.defalut.updateExtra(key: ExtraKey.sharperMotion.rawValue, value: on)
             NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: nil)
             accessoryChange?()
-            UIView.makeToast(message: on ? "Sharper Motion on" : "Sharper Motion off", identifier: "sharperMotionToggle")
+            UIView.makeToast(message: on ? "Sharper Motion on" + Self.why60Hz : "Sharper Motion off", identifier: "sharperMotionToggle")
             hideSheetInGaming()
             
         case .textureFilterToggle:
@@ -1659,6 +1659,14 @@ extension GameOption {
         })
     }
     
+    /// Added to the 120 Hz and Sharper Motion messages when the running game stays at 60 Hz for now.
+    private static var why60Hz: String {
+        guard PlayViewController.isGaming else { return "" }
+        if PlayViewController.isBatterySaverGame { return ", but Battery Saver keeps this game at 60 Hz" }
+        if QoLCoolDown.isCooling { return " once the phone has cooled down" }
+        return ""
+    }
+    
     private func performFastForward(games: [Game],
                                     speed: GameOption.FastForwardSpeed,
                                     in scene: UIWindowScene?) {
@@ -1882,6 +1890,10 @@ extension GameOption {
                 $0.updateExtra(key: ExtraKey.slowMotionSpeed.rawValue,
                                value: speed.rawValue)
             })
+            if speed != .off {
+                //QoL: slow motion replaces fast-forward (it came back when the phone was rotated)
+                Game.change { _ in games.forEach({ if $0.speed != .one { $0.speed = .one } }) }
+            }
             if PlayViewController.isGaming {
                 PlayViewController.updateSlowMotion(speed: speed)
                 UIView.makeToast(message: speed == .off ? R.string.localizable.gameSettingFastForwardResume() : speed.title, identifier: "gameSpeed")

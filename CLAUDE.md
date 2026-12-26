@@ -639,6 +639,13 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   120 Hz at every fast-forward speed (owner, Dec 26: "1 has 120hz the rest have 60"): `manic_refresh_tick` now also measures during fast-forward (display
   link, only up; before, a game that entered fast-forward unmeasured kept `video_refresh_rate` 60, so frame skip showed 60), and `video_driver.c`'s
   frame skip no longer drops an extra frame time on iOS (100-115 shown instead of 120 at 240-420 fps). Tests: `CoreSource/tests/refresh/run.sh`.
+  Bug hunt for the same kind (stuck or not applied depending on when; owner, Dec 26), all from reading the code, none seen on the phone, Swift not compiled yet:
+  120 Hz stopped for the rest of a game after two drops to 60 (now a pause or switching the option gives it its tries again); Battery Saver switched the
+  global 120 Hz setting off (now `PlayViewController.isBatterySaverGame`, that game only; old saved dictionaries still put the setting back);
+  held fast-forward did nothing with slow motion set, a released slow-motion button dropped fast-forward, slow motion stayed on when an online game
+  started, and rotating brought fast-forward back online (`updateFastforward`, `trySlowMotionIfNeed(speed:)`, `updateSlowMotion`);
+  `restorePlaybackSpeedAfterDelay` could undo a speed change made within 0.1 s; `needToLoadStatePath` survived `stop`, so the next game could load
+  the last game's state; Keep Game Open's engine wasn't restarted after a sound output change or a call (`QoLKeepAlive.watchForStops`).
 - **Phone notifications:** the session's PushNotification reported "requested" 5 times (Dec 20 and 26) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 
