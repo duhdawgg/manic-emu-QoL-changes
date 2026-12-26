@@ -3809,7 +3809,7 @@ void video_driver_frame(const void *data, unsigned width,
             frame_time_accumulator -= frame_time_delta;
 #else
          /* Manic QoL: not on iOS. Showing a frame doesn't wait for the screen in fast-forward
-          * there (Vulkan's emulated mailbox), and this showed only 80-105 frames a second
+          * there (Vulkan's emulated mailbox), and this showed only 100-115 frames a second
           * at 240-420 fps on a 120 Hz screen. */
          (void)frame_time_accumulator_prev;
 #endif
