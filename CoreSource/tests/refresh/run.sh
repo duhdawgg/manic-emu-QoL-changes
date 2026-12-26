@@ -121,11 +121,19 @@ awk '/setHighRefreshRate\(Self.highRefreshRateEnabled\)/ && !s {s=NR} /LibretroC
 grep -q "case highRefreshRate$" "$APP/Sources/Business/Common/Models/ExtraKey.swift" || fail "ExtraKey.highRefreshRate"
 grep -q "HighRefreshRateChange" "$APP/Sources/Business/Settings/Views/SettingsListView.swift" || fail "Settings doesn't post the change"
 [ "$(grep -c "setSharperMotion(Self.sharperMotionEnabled)" "$PVC")" -eq 2 ] || fail "PlayViewController: Sharper Motion not set at start and on changes"
-grep -q "|| sharperMotionEnabled)" "$PVC" || fail "Sharper Motion doesn't ask for 120 Hz"
+grep -q "|| sharperMotionWanted)" "$PVC" || fail "Sharper Motion doesn't ask for 120 Hz"
 grep -q -- "- (void)setSharperMotion:(BOOL)enabled;" "$LR/ui/drivers/cocoa/LibretroCore.h" || fail "LibretroCore.h lacks setSharperMotion:"
 grep -q -- "- (void)setSharperMotion:(BOOL)enabled;" "$LR/ui/drivers/cocoa/apple_platform.h" || fail "apple_platform.h lacks setSharperMotion:"
 grep -q "case sharperMotion$" "$APP/Sources/Business/Common/Models/ExtraKey.swift" || fail "ExtraKey.sharperMotion"
 grep -q "^         sharperMotionToggle " "$APP/Sources/Business/Games/Models/GameOption.swift" || fail "GameOption.sharperMotionToggle isn't the enum's last case"
+
+# video_driver.c: which frames fast-forward shows (ff_skip_test.c)
+awk '/^      int32_t frame_time_accumulator_prev  = frame_time_accumulator;$/ {p=1}
+     p && /^   }$/ {exit}
+     p {print}' "$LR/gfx/video_driver.c" > "$W/ff_skip.inc"
+grep -q "render_frame = frame_time_accumulator >= frame_time_target;" "$W/ff_skip.inc" || fail "couldn't find fast-forward's frame skip"
+grep -Rq "DIOS" "$LR"/*.xcconfig "$LR"/pkg/apple/*.xcconfig "$APP/Resources"/*.xcconfig 2>/dev/null \
+    || grep -Rqs "\-DIOS" "$ROOT/ManicEmu" --include=*.xcconfig --include=project.pbxproj || fail "IOS isn't defined for the iOS build"
 
 CFLAGS=(-std=c99 -Wall -Wextra -Werror -Wshadow -Werror=implicit-function-declaration -D_GNU_SOURCE)
 INC=(-I"$W" -I"$LR/gfx" -I"$LR/libretro-common/include" -I"$LR/gfx/include")
@@ -141,6 +149,8 @@ for cc in gcc clang; do
     echo "== $cc"
     $cc "${CFLAGS[@]}" -O2 "${INC[@]}" "$HERE/refresh_test.c" -lm -o "$W/refresh_test_$cc"
     "$W/refresh_test_$cc"
+    $cc "${CFLAGS[@]}" -O2 -DIOS "${INC[@]}" "$HERE/ff_skip_test.c" -o "$W/ff_skip_test_$cc"
+    "$W/ff_skip_test_$cc"
     $cc "${CFLAGS[@]}" -O2 "${INC[@]}" "$HERE/sharper_test.c" -o "$W/sharper_test_$cc"
     "$W/sharper_test_$cc"
     $cc "${CFLAGS[@]}" -O2 -DMANIC_VK_PRESENT_TIMES "${INC[@]}" "$HERE/vk_present_test.c" "$RTH" -lpthread -o "$W/vk_present_test_$cc"

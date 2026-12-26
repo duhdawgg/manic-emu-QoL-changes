@@ -636,6 +636,9 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   GBC together). The Join Discord buttons are gone.
 - **Next patch (on `claude/any-mac`, not built; collect small changes, build with the owner's OK):** toasts close with a short swipe up or a tap
   (`ToastTarget._onPanGesture`/`_onTappedGesture` in ProHUD; owner, Dec 26: couldn't swipe the What's New note away).
+  120 Hz at every fast-forward speed (owner, Dec 26: "1 has 120hz the rest have 60"): `manic_refresh_tick` now also measures during fast-forward (display
+  link, only up; before, a game that entered fast-forward unmeasured kept `video_refresh_rate` 60, so frame skip showed 60), and `video_driver.c`'s
+  frame skip no longer drops an extra frame time on iOS (80-105 shown instead of 120 at 240-420 fps). Tests: `CoreSource/tests/refresh/run.sh`.
 - **Phone notifications:** the session's PushNotification reported "requested" 5 times (Dec 20 and 26) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 

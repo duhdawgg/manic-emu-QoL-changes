@@ -3802,10 +3802,17 @@ void video_driver_frame(const void *data, unsigned width,
       {
          frame_time_accumulator -= frame_time_target;
 
+#if !defined(IOS)
          /* Prevent external frame limiters from
           * pushing fast forward ratio down to 1x */
          if (frame_time_accumulator_prev - frame_time_accumulator >= frame_time_delta)
             frame_time_accumulator -= frame_time_delta;
+#else
+         /* Manic QoL: not on iOS. Showing a frame doesn't wait for the screen in fast-forward
+          * there (Vulkan's emulated mailbox), and this showed only 80-105 frames a second
+          * at 240-420 fps on a 120 Hz screen. */
+         (void)frame_time_accumulator_prev;
+#endif
 
          if (frame_time_accumulator < 0)
             frame_time_accumulator = 0;

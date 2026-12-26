@@ -21,6 +21,7 @@ enum QoLChangelog {
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 26, 2026", changes: [
             "The small messages at the top (like the What's New note) go away with a short swipe up or a tap. Before, you had to drag them all the way off the screen, and letting go too early started their timer over.",
+            "With 120 Hz on, fast-forward now shows up to 120 frames a second at every speed. Starting a game already in fast-forward could leave it at 60, and 3x to 5x showed fewer than 120.",
         ]),
         Entry(build: 299, date: "Dec 26, 2026", changes: [
             "The + button on Games opens a short menu: Add Games, Import a Skin, Assign Skins, Wi-Fi Transfer, Paste and Patch a ROM.",

@@ -643,6 +643,34 @@ static void test_phone(void)
    CHECK(sim_applies == 1 && manic_hz_st.downs == 0, "%s: %d changes, %u downs", sc.name, sim_applies, manic_hz_st.downs);
    phone_stop();
 
+   /* 8b. fast-forward before 120 Hz was measured: goes to 120 during it, stays after it */
+   sc = base; sc.name = "on, fast-forward from the start"; sc.wanted = true;
+   phone_start(&sc);
+   P.ff = true; sim_flags = RUNLOOP_FLAG_FASTMOTION;
+   run_until(3.0);
+   CHECK(sim_settings.floats.video_refresh_rate == 120.0f && manic_hz_st.hz == 120 && sim_applies == 1,
+         "%s: rate %.0f, hz %u, %d changes", sc.name, sim_settings.floats.video_refresh_rate, manic_hz_st.hz, sim_applies);
+   P.ff = false; sim_flags = 0;
+   run_until(10.0);
+   expect_settled(sc.name, 4.0, 10.0, 2);
+   CHECK(sim_applies == 1 && manic_hz_st.downs == 0, "%s: %d changes, %u downs", sc.name, sim_applies, manic_hz_st.downs);
+   phone_stop();
+
+   /* 8c. the same in Low Power Mode, and with the option off: stays at 60 */
+   sc.name = "fast-forward, Low Power Mode";
+   phone_start(&sc);
+   P.low_power = true; P.refresh_us = screen_period();
+   P.ff = true; sim_flags = RUNLOOP_FLAG_FASTMOTION;
+   run_until(3.0);
+   CHECK(sim_applies == 0 && manic_hz_st.hz == 60, "%s: %d changes, hz %u", sc.name, sim_applies, manic_hz_st.hz);
+   phone_stop();
+   sc.name = "fast-forward, option off"; sc.wanted = false;
+   phone_start(&sc);
+   P.ff = true; sim_flags = RUNLOOP_FLAG_FASTMOTION;
+   run_until(3.0);
+   CHECK(sim_applies == 0, "%s: %d changes", sc.name, sim_applies);
+   phone_stop();
+
    /* 9. fast-forward and slow motion during a 120 Hz game: no decisions in them */
    sc = base; sc.name = "on, fast-forward"; sc.wanted = true;
    phone_start(&sc);
