@@ -1210,7 +1210,8 @@ counter (build-64, tested, merged Dec 8 2026); FSR look (build-73, tested, merge
 ## Working style the owner asked for
 - No mistakes: verify everything you can (parse the project file, check file lists, inspect the IPA).
 - Short progress notes every 5-10 minutes during long work.
-- One feature per build, so failures are easy to pin down.
+- Small changes go together into one build (owner, Dec 26: "I'm okay with small builds being put together into one larger patch"; it also leaves
+  GitHub's shared Macs to others). Keep one commit per change, so failures are easy to pin down. Big or risky changes still get their own build.
 - **Several builds of the same code at once (owner, Dec 25: "If one starts to compile cancel the other keep this persistent"):** as soon as one
   gets a Mac and compiles, cancel the others (stop their watcher first, or it re-runs them). So start them all with `publish` on: the one that
   is left must be one that can ship. If it then fails, start again.
