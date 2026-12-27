@@ -12,7 +12,7 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 
 ## State (Dec 27 2026)
 - `main` = build-320 (SideStore 2.0.320: build-299 + all bug hunt fixes, not tested by the owner yet).
-- `claude/any-mac` = main + the third bug pass (`docs/BUG-HUNT.md`), not built: needs the owner's OK. The top What's New entry (`build: nil`) is for it.
+- `claude/any-mac` = main + the third bug pass (`docs/BUG-HUNT.md`) + 3DS swap keeps screen shapes (`docs/NOTES.md`), not built: needs the owner's OK. The top What's New entry (`build: nil`) is for it.
 - Waiting for the owner: tests of build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
