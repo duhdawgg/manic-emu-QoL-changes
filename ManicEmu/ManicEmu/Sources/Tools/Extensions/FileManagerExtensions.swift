@@ -102,7 +102,8 @@ extension FileManager {
         // standardized resolves "..", so compare the cleaned paths.
         var basePath = baseURL.path
         if !basePath.hasSuffix("/") { basePath += "/" }
-        guard candidate.path == baseURL.path || candidate.path.hasPrefix(basePath) else {
+        // Not `base` itself either: an empty or "a/.." name would make callers replace the whole folder.
+        guard candidate.path.hasPrefix(basePath) else {
             return nil
         }
         return candidate
