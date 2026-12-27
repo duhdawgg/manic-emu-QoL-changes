@@ -7,6 +7,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import GCDWebServer
 import GCDWebUploader
 
 class WebServer: NSObject {
@@ -30,17 +31,65 @@ class WebServer: NSObject {
     private override init(){}
     private var webServer: GCDWebUploader?
     
+    //QoL build: the page asks for this name and code, so other people on the Wi-Fi can't send files
+    static let userName = "manic"
+    private(set) var code = ""
+    
     func start(in scene: UIWindowScene?) {
         guard webServer == nil else { return }
         self.scene = scene
+        code = QoLUpload.newCode()
         webServer = GCDWebUploader(uploadDirectory: R.Path.UploadWorkSpace)
         webServer?.allowedFileExtensions = FileType.allSupportFileExtension()
-        webServer?.delegate = self
+        //QoL build: used instead of the uploader's own /upload (the handler added last wins). That one puts the
+        //sent file name into the path as it is, and deletes a file already there before any check.
+        webServer?.addHandler(forMethod: "POST", path: "/upload", request: GCDWebServerMultiPartFormRequest.self) { [weak self] request in
+            return self?.receiveUpload(request) ?? GCDWebServerResponse(statusCode: 503)
+        }
         if FileManager.default.fileExists(atPath: R.Path.UploadWorkSpace) {
             try? FileManager.default.removeItem(atPath: R.Path.UploadWorkSpace)
         }
         try? FileManager.default.createDirectory(atPath: R.Path.UploadWorkSpace, withIntermediateDirectories: true)
-        webServer?.start(withPort: 6969, bonjourName: nil)
+        do {
+            try webServer?.start(options: [
+                GCDWebServerOption_Port: 6969,
+                GCDWebServerOption_AuthenticationMethod: GCDWebServerAuthenticationMethod_DigestAccess,
+                GCDWebServerOption_AuthenticationAccounts: [Self.userName: code]
+            ])
+        } catch {
+            Log.debug("Wi-Fi import didn't start: \(error)")
+        }
+    }
+    
+    /// What to type on the computer.
+    func showSignIn() {
+        guard isRunning else { return }
+        UIView.makeAlert(title: "Wi-Fi Import",
+                         detail: "On your computer, open http://\(ipAddress) and sign in.\n\nName: \(Self.userName)\nCode: \(code)",
+                         cancelTitle: "OK")
+    }
+    
+    private func receiveUpload(_ request: GCDWebServerRequest) -> GCDWebServerResponse {
+        guard !QoLUpload.isFromAnotherSite(origin: request.headers["Origin"], host: request.headers["Host"]),
+              let form = request as? GCDWebServerMultiPartFormRequest,
+              let file = form.firstFile(forControlName: "files[]"),
+              let name = QoLUpload.fileName(file.fileName, allowed: FileType.allSupportFileExtension()) else {
+            return GCDWebServerResponse(statusCode: 403)
+        }
+        let target = URL(fileURLWithPath: R.Path.UploadWorkSpace).appendingPathComponent(name)
+        do {
+            if FileManager.default.fileExists(atPath: target.path) {
+                try FileManager.default.removeItem(at: target)
+            }
+            try FileManager.default.moveItem(at: URL(fileURLWithPath: file.temporaryPath), to: target)
+        } catch {
+            return GCDWebServerResponse(statusCode: 500)
+        }
+        DispatchQueue.main.async { [weak self] in
+            FilesImporter.importFiles(urls: [target], in: self?.scene)
+        }
+        let response: GCDWebServerResponse? = GCDWebServerDataResponse(jsonObject: [String: String]())
+        return response ?? GCDWebServerResponse(statusCode: 200)
     }
     
     func stop() {
@@ -56,11 +105,5 @@ class WebServer: NSObject {
                 self.webServer = nil
             }
         }
-    }
-}
-
-extension WebServer: GCDWebUploaderDelegate {
-    func webUploader(_ uploader: GCDWebUploader, didUploadFileAtPath path: String) {
-        FilesImporter.importFiles(urls: [URL(fileURLWithPath: path)], in: scene)
     }
 }

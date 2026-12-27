@@ -17,3 +17,27 @@ enum QoLSafePath {
         !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\0")
     }
 }
+
+/// Wi-Fi import (WebServer)
+enum QoLUpload {
+    /// The name to store an uploaded file under: folders in the sent name are dropped, and only file
+    /// types Manic imports are taken. Nil: refuse it.
+    static func fileName(_ sent: String, allowed extensions: [String]) -> String? {
+        let name = sent.replacingOccurrences(of: "\\", with: "/").components(separatedBy: "/").last ?? ""
+        guard QoLSafePath.isPlainName(name), !name.hasPrefix("."),
+              extensions.contains((name as NSString).pathExtension.lowercased()) else { return nil }
+        return name
+    }
+
+    /// True when a page of another website sent the request (browsers add Origin to every upload).
+    static func isFromAnotherSite(origin: String?, host: String?) -> Bool {
+        guard let origin else { return false }
+        guard let host else { return true }
+        return origin.lowercased() != "http://\(host.lowercased())"
+    }
+
+    /// 8 digits, new for every start of the server.
+    static func newCode() -> String {
+        (0..<8).map { _ in String(Int.random(in: 0...9)) }.joined()
+    }
+}

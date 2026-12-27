@@ -265,6 +265,7 @@ extension ImportServiceListView: UICollectionViewDataSource {
                         cell?.enablePressEffect = enableSelectedEffect
                         WebServer.shard.start(in: self?.hostingWindowScene)
                         service?.detail = R.string.localizable.importServiceListWiFiOnDetail(WebServer.shard.ipAddress)
+                        WebServer.shard.showSignIn()
                     } else {
                         cell?.enablePressEffect = enableSelectedEffect
                         WebServer.shard.stop()
@@ -315,6 +316,7 @@ extension ImportServiceListView: UICollectionViewDelegate {
             if WebServer.shard.isRunning {
                 UIPasteboard.general.string = WebServer.shard.ipAddress
                 UIView.makeToast(message: R.string.localizable.ipCopy())
+                WebServer.shard.showSignIn()
             }
             
         case .paste:
