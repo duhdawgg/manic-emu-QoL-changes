@@ -51,6 +51,12 @@ hack is the worry. Found and fixed one real class of bug:
   only `127.0.0.1`/`localhost` and sends other links to Safari. `ZIPFoundation.unzipItem` (restore backup)
   guards traversal itself. The upload web server (port 6969) is LAN-only, user-started, limited to known
   extensions, into a wiped folder — out of scope for the ROM-hack threat.
+- **Cheat + save-state parsing (checked Dec 27, no bug found):** cheat codes are hex/length-validated and
+  formatted before the core sees them (`AddCheatCodeView.checkCheat`, `formattedCWCheat/BeetleRaw`), no
+  format strings; our C logs use fixed format strings. The RZIP save-state reader (`QoLStateVersion`) bounds
+  `chunkSize` (>0, <=16 MB), length-checks every read and is bounded by EOF, so no divide-by-zero or OOB. An
+  imported state's name is built from the game (DS) or a clamped slot (`titleId.NN.cst`, 3DS), not the file's
+  own name, so no `CreamAsset` path traversal. Residual risk is the native deserializer, below.
 - **Can't fix by reading:** memory-safety bugs *inside* the cores (DS/3DS). The real defense there is the
   fuzzing + hardening plan, not a code read.
 
