@@ -64,6 +64,15 @@ hack is the worry. Found and fixed one real class of bug:
 - **Can't fix by reading:** memory-safety bugs *inside* the cores (DS/3DS). The real defense there is the
   fuzzing + hardening plan, not a code read.
 
+## Open: importing 2+ games at once hangs (owner, Dec 27; worked in earlier versions)
+Ruled out so far (by reading): `importFiles` group enter/leave is balanced; every exit of `importGame`
+and `importSave` calls its completion; cover matching is off the main thread (~0.2 s a game, queue of 1);
+`reloadIndexView` loop ends; the game list loop and spinner changes look fine. Not checked yet:
+`importSkin`; `handle3DSGameSave` (its completion on every path); `handleZip` with 2+ zips (the
+ZipHandlerView sheet, `needToHandleUrls`); 3DS ROMs hashed/read by Citra on several threads at once;
+`markSaveReplaced` (a Realm write) called from a background thread in `importSave`. Next: ask the owner
+which systems/files (zips? 3DS?) and get a game log (`Documents/Logs`) from a hang.
+
 ## Known, not fixed
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
 - Two pasted or dropped files with the same name overwrite each other. Minor.
