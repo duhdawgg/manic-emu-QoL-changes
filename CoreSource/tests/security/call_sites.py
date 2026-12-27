@@ -23,7 +23,11 @@ S = "ManicEmu/ManicEmu/Sources/"
 
 print("1. Archives")
 t = code(S + "Tools/Others/FilesImporter.swift")
-check(t.count("FileManager.safeUnpackURL(") >= 7, "zip, 7z, rar, 3DS save and PSP save imports use safeUnpackURL (run.sh tries the function itself)")
+#zip and 7z game imports share one call now (QoLUnpacker's target)
+check(t.count("FileManager.safeUnpackURL(") >= 6, "zip, 7z, rar, 3DS save and PSP save imports use safeUnpackURL (run.sh tries the function itself)")
+check("target: { FileManager.safeUnpackURL(base: $0, entryPath: $1) }" in t, "QoLUnpacker gets safeUnpackURL from the import")
+u = code(S + "Tools/QoLWidget/QoLUnpacker.swift")
+check(u.count("let url = target(folder.path, ") == 2 and u.count(".extract(") == 2, "QoLUnpacker: both the 7z and the zip path check every name")
 check(not re.search(r"extract\(entry, to: URL\(fileURLWithPath", t), "no entry unpacked to a path that wasn't checked")
 
 print("2. In-game web requests")

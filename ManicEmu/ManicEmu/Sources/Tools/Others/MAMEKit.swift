@@ -9,7 +9,15 @@
 import SQLite
 
 struct MAMEKit {
+    /// QoL build: arcade games aren't supported and MAME.db isn't bundled. Opening it anyway made an empty file, once
+    /// or more per imported archive.
+    private static let hasDatabase: Bool = {
+        let size = (try? FileManager.default.attributesOfItem(atPath: R.Path.MAMEDB)[.size]) as? NSNumber
+        return (size?.intValue ?? 0) > 0
+    }()
+    
     static func isSupportTitle(fileName: String) -> Bool {
+        guard hasDatabase else { return false }
         do {
             let db = try Connection(R.Path.MAMEDB)
             try db.key(R.Cipher.ManicKey)

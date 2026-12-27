@@ -1009,188 +1009,84 @@ extension FilesImporter {
         }
     }
     
+    /// Unpacks every .zip and .7z among the files (see QoLUnpacker) and hands back what's in them, plus the archives
+    /// that are imported as they are. `completion` is always called once, on the main thread.
+    /// QoL: upstream asked which .zip files to unpack, with none ticked; one left unticked became a "game" of an
+    /// unknown system, and each of those opened a console question that couldn't be closed.
     static func handleZip(urls: [URL], silentMode: Bool, completion: @escaping ([URL])->Void) {
-        DispatchQueue.global().async {
+        DispatchQueue.global(qos: .userInitiated).async {
             var results = [URL]()
-            var needToHandleUrls = [URL]()
-            
-            
+            var archives = [URL]()
+            var messages = [String]()
             for url in urls {
                 let fileExtension = url.pathExtension.lowercased()
-                if (fileExtension == "zip" || fileExtension == "7z") && MAMEKit.isSupportTitle(fileName: url.lastPathComponent.deletingPathExtension) {
+                guard ["zip", "7z", "rar"].contains(fileExtension) else { continue }
+                if isNGage10Archive(url) {
                     results.append(url)
-                    continue
-                }
-                
-                if ["zip", "7z", "rar"].contains(fileExtension), isNGage10Archive(url) {
-                    results.append(url)
-                    continue
-                }
-                
-                
-                if url.pathExtension.lowercased() == "7z"  {
-                    var sevenZipSnnerResults = [URL]()
-                    do {
-                        Log.debug("开始解压7z")
-                        importLog("7z unpack: \(url.lastPathComponent)")
-                        let archivePath = try Path(url.path)
-                        let archivePathInStream = try InStream(path: archivePath)
-                        let decoder = try Decoder(stream: archivePathInStream, fileType: .sevenZ)
-                        let _ = try decoder.open()
-                        let numberOfArchiveItems = try decoder.count()
-                        for itemIndex in 0..<numberOfArchiveItems {
-                            let item = try decoder.item(at: itemIndex)
-                            if item.isDir {
-                                continue
-                            }
-                            let path = try item.path().description
-                            if path.lastPathComponent.hasPrefix(".") {
-                                //跳过隐藏文件夹
-                                continue
-                            }
-                            let itemArray = try ItemArray(capacity: 1)
-                            if let _ = FileType(fileExtension: path.pathExtension) {
-                                try itemArray.add(item: item)
-                            } else {
-                                continue
-                            }
-                            //QoL security: PLzma extracts at the item's own path (usingItemsFullPath), so a
-                            //crafted 7z entry like "../../x.sav" would escape the work folder ("zip-slip"). Skip it.
-                            guard let destUrl = FileManager.safeUnpackURL(base: R.Path.ZipWorkSpace, entryPath: path) else {
-                                continue
-                            }
-                            let dstPath = destUrl.path
-                            Log.debug("构建路径:\(dstPath)")
-                            if FileManager.default.fileExists(atPath: dstPath) {
-                                try FileManager.safeRemoveItem(at: destUrl)
-                            }
-                            if !FileManager.default.fileExists(atPath: dstPath.deletingLastPathComponent) {
-                                try FileManager.default.createDirectory(at: URL(fileURLWithPath: dstPath.deletingLastPathComponent), withIntermediateDirectories: true)
-                            }
-                            let _ = try decoder.extract(items: itemArray, to: Path(R.Path.ZipWorkSpace))
-                            Log.debug("解压成功!")
-                            sevenZipSnnerResults.append(destUrl)
-                        }
-                        results.append(contentsOf: sevenZipSnnerResults)
-                        importLog("7z done: \(url.lastPathComponent), \(sevenZipSnnerResults.count) file(s)")
-                    } catch {
-                        Log.debug("解压7z失败:\(error)")
-                        importLog("7z failed: \(url.lastPathComponent): \(error)")
-                        DispatchQueue.main.async {
-                            UIView.makeToast(message: R.string.localizable.sevenZipDecompressError())
-                        }
-                    }
-                    if sevenZipSnnerResults.isEmpty, !silentMode {
-                        DispatchQueue.main.async {
-                            UIView.makeToast(message: R.string.localizable.noSupportInZip(url.lastPathComponent))
-                        }
-                    }
-                } else if url.pathExtension.lowercased() == "zip" {
-                    //检查是不是PSP的PBP自制程序
-                    if let pbpUrl = handlePSPPBPGame(url: url) {
-                        results.append(pbpUrl)
-                    } else {
-                        needToHandleUrls.append(url)
-                    }
+                } else if fileExtension == "rar" {
+                    messages.append("\(url.lastPathComponent): .rar files can't be imported. Use .zip or .7z")
+                } else if fileExtension == "zip", let pbpUrl = handlePSPPBPGame(url: url) {
+                    results.append(pbpUrl)
+                } else if fileExtension == "zip", SSZipArchive.isFilePasswordProtected(atPath: url.path) {
+                    messages.append(R.string.localizable.notSupportPasswordZip(url.lastPathComponent))
+                } else {
+                    archives.append(url)
                 }
             }
             
-            if needToHandleUrls.count > 0 {
-                DispatchQueue.main.async {
-                    UIView.hideLoading()
-                    importLog("Asking what to do with \(needToHandleUrls.count) zip(s)")
-                    ZipHandlerView.show(urls: needToHandleUrls) { unzipUrls, noActionUrls in
-                        importLog("Zip answer: unpack \(unzipUrls.count), keep \(noActionUrls.count)")
-                        results.append(contentsOf: noActionUrls)
-                        if unzipUrls.count > 0 {
-                            if !silentMode {
-                                UIView.makeLoading()
-                            }
-                            
-                            DispatchQueue.global().async {
-                                for url in unzipUrls {
-                                    if FileType.zip.extensions.contains(url.pathExtension.lowercased()) {
-                                        var zipInnerResults = [URL]()
-                                        if url.pathExtension.lowercased() == "zip" {
-                                            
-                                            //街机ROM则不解压
-                                            if MAMEKit.isSupportTitle(fileName: url.lastPathComponent.deletingPathExtension) {
-                                                results.append(url)
-                                                continue
-                                            }
-                                            
-                                            //先检查zip里面有没有支持的文件类型
-                                            if SSZipArchive.isFilePasswordProtected(atPath: url.path) {
-                                                //加密文件先不处理
-                                                if !silentMode {
-                                                    DispatchQueue.main.async {
-                                                        UIView.makeToast(message: R.string.localizable.notSupportPasswordZip(url.lastPathComponent))
-                                                    }
-                                                }
-                                                continue
-                                            } else {
-                                                //未加密
-                                                if let archive = try? Archive(url: url, accessMode: .read, pathEncoding: nil) {
-                                                    for entry in archive {
-                                                        if entry.type == .file, let _ = FileType(fileExtension: entry.path.pathExtension) {
-                                                            if entry.path.lastPathComponent.hasPrefix(".") {
-                                                                //跳过隐藏文件夹
-                                                                continue
-                                                            }
-                                                            do {
-                                                                //QoL security: refuse a zip entry whose name escapes the work folder ("../", "zip-slip")
-                                                                guard let destUrl = FileManager.safeUnpackURL(base: R.Path.ZipWorkSpace, entryPath: entry.decodedPath) else {
-                                                                    continue
-                                                                }
-                                                                let dstPath = destUrl.path
-                                                                if FileManager.default.fileExists(atPath: dstPath) {
-                                                                    try FileManager.safeRemoveItem(at: destUrl)
-                                                                }
-                                                                _ = try archive.extract(entry, to: destUrl)
-                                                                zipInnerResults.append(destUrl)
-                                                            } catch {
-                                                                if !silentMode {
-                                                                    DispatchQueue.main.async {
-                                                                        UIView.makeToast(message: R.string.localizable.unzipFailed(entry.path.lastPathComponent))
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                    results.append(contentsOf: zipInnerResults)
-                                                } else {
-                                                    if !silentMode {
-                                                        DispatchQueue.main.async {
-                                                            UIView.makeToast(message: R.string.localizable.unzipFailed(url.lastPathComponent))
-                                                        }
-                                                    }
-                                                    continue
-                                                }
-                                            }
-                                        }
-                                        if zipInnerResults.isEmpty, !silentMode {
-                                            DispatchQueue.main.async {
-                                                UIView.makeToast(message: R.string.localizable.noSupportInZip(url.lastPathComponent))
-                                            }
-                                        }
-                                    }
-                                }
-                                DispatchQueue.main.async {
-                                    completion(results)
-                                    return
-                                }
-                            }
-                        } else {
-                            completion(results)
-                            return
-                        }
+            if !archives.isEmpty {
+                let workSpace = URL(fileURLWithPath: R.Path.ZipWorkSpace)
+                QoLUnpacker.removeOldFolders(in: workSpace)
+                importLog("Unpacking \(archives.count) archive(s)")
+                let start = Date()
+                let title = archives.count == 1 ? "Unpacking \(archives[0].lastPathComponent)" : "Unpacking \(archives.count) files"
+                func isArchive(_ path: String) -> Bool { ["zip", "7z"].contains(path.pathExtension.lowercased()) }
+                func unpack(_ archives: [URL], nested: Bool, progress: ((Double) -> Void)?) -> [QoLUnpacker.Outcome] {
+                    QoLUnpacker.unpack(archives, to: workSpace,
+                                       wanted: { isArchive($0) ? !nested : FileType(fileExtension: $0.pathExtension) != nil },
+                                       zipName: { $0.decodedPath },
+                                       target: { FileManager.safeUnpackURL(base: $0, entryPath: $1) },
+                                       progress: progress)
+                }
+                var outcomes = unpack(archives, nested: false, progress: { part in
+                    //Quick ones need no message
+                    guard !silentMode, part < 1, Date().timeIntervalSince(start) > 1 else { return }
+                    DispatchQueue.main.async {
+                        UIView.makeToast(message: "\(title): \(Int(part * 100))%", identifier: "QoLUnpacking")
+                    }
+                })
+                //An archive inside an archive (one level): its files take its place
+                for index in outcomes.indices {
+                    let inner = outcomes[index].files.filter { isArchive($0.path) }
+                    guard !inner.isEmpty else { continue }
+                    outcomes[index].files.removeAll { isArchive($0.path) }
+                    for outcome in unpack(inner, nested: true, progress: nil) {
+                        outcomes[index].files.append(contentsOf: outcome.files)
+                        outcomes[index].error = outcomes[index].error ?? outcome.error
+                    }
+                    inner.forEach { try? FileManager.safeRemoveItem(at: $0) }
+                }
+                for outcome in outcomes {
+                    let name = outcome.archive.lastPathComponent
+                    importLog("Unpacked \(name): \(outcome.files.count) file(s)" + (outcome.error.map { ", error: \($0)" } ?? ""))
+                    results.append(contentsOf: outcome.files)
+                    if outcome.error != nil {
+                        messages.append(R.string.localizable.unzipFailed(name))
+                    } else if outcome.files.isEmpty {
+                        messages.append(R.string.localizable.noSupportInZip(name))
                     }
                 }
-            } else {
-                DispatchQueue.main.async {
-                    completion(results)
-                    return
+                importLog(String(format: "Unpacking took %.1f s", Date().timeIntervalSince(start)))
+            }
+            
+            DispatchQueue.main.async {
+                UIView.hideToast(identifier: "QoLUnpacking")
+                if !silentMode, !messages.isEmpty {
+                    //One message for all of them, however many files were picked
+                    let shown = messages.prefix(4).joined(separator: "\n")
+                    UIView.makeToast(message: messages.count > 4 ? shown + "\n+\(messages.count - 4) more" : shown, duration: 6)
                 }
+                completion(results)
             }
         }
     }
