@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import UniformTypeIdentifiers
+import os
 import RealmSwift
 import ZipArchive
 import ZIPFoundation
@@ -163,9 +164,9 @@ extension FilesImporter {
         importLog("Start: \(urls.count) file(s): \(urls.map { $0.lastPathComponent }.joined(separator: ", "))")
         
         //Process the zip file.
-        handleZip(urls: urls, silentMode: silentMode) { unzipUrls in
-            importLog("Archives done: \(unzipUrls.count) file(s) to add")
-            var urls = urls.filter({ !FileType.zip.extensions.contains($0.pathExtension.lowercased()) }) + unzipUrls
+        handleZip(urls: urls, silentMode: silentMode) { unzipped in
+            importLog("Archives done: \(unzipped.games.count) game(s) added, \(unzipped.urls.count) file(s) to add")
+            var urls = urls.filter({ !FileType.zip.extensions.contains($0.pathExtension.lowercased()) }) + unzipped.urls
             //First, handle the cue and m3u.
             let (multiFileResultUrls, multiFileResultError, multiFileResultItems) = handleMultiFiles(urls: urls)
             let (m3uResultUrls, m3uResultError, m3uResultM3uItems, m3uResultMultiFileItems) = handleM3uFiles(urls: multiFileResultUrls, multiFileItems: multiFileResultItems)
@@ -175,12 +176,12 @@ extension FilesImporter {
             urls.removeAll { isNGage20PackageURL($0) }
             let group = DispatchGroup()
             var errors: [ImportError] = preErrors
-            var gameErrors = [ImportError]()
+            var gameErrors = unzipped.errors
             gameErrors.append(contentsOf: m3uResultError)
             gameErrors.append(contentsOf: multiFileResultError)
             var skinErrors: [ImportError] = []
             var gameSaveErrors: [ImportError] = []
-            var importGames: [(id: String, name: String)] = []
+            var importGames: [(id: String, name: String)] = unzipped.games
             var importSkins: [String] = []
             var importGameSaves: [(id: String, name: String)] = []
             let hasSymbianFirmware = !(LibretroCore.getSymbianDevices() ?? []).isEmpty
@@ -1017,29 +1018,66 @@ extension FilesImporter {
         }
     }
     
-    /// Unpacks every .zip and .7z among the files (see QoLUnpacker) and hands back what's in them, plus the archives
-    /// that are imported as they are. `completion` is always called once, on the main thread.
+    /// What `handleZip` found.
+    struct Unzipped {
+        /// Files that still have to be imported.
+        var urls = [URL]()
+        /// Games that were imported already, each as soon as its archive was unpacked.
+        var games = [(id: String, name: String)]()
+        var errors = [ImportError]()
+    }
+    
+    /// Games that are one file, whatever else is imported with them (no .cue/.m3u discs, nothing asked afterwards).
+    private static let singleFileGames: Set<String> = ["3ds", "cci", "cxi", "cia", "app", "3dsx", "nds", "ds", "gba", "gb", "gbc"]
+    
+    /// Whether this game is in the library with the very same content (name, size and CRC-32), so unpacking it is no use.
+    private static func isInLibrary(name: String, size: UInt64, crc: UInt32) -> Bool {
+        guard singleFileGames.contains(name.pathExtension.lowercased()) else { return false }
+        let realm = Database.realm
+        realm.refresh()
+        let title = name.deletingPathExtension, ext = name.pathExtension
+        for game in realm.objects(Game.self).where({ $0.name == title && $0.fileExtension == ext && !$0.isDeleted }) {
+            let url = game.romUrl
+            guard let onDisk = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.uint64Value,
+                  onDisk == size, QoLUnpacker.crc32(of: url) == crc else { continue }
+            return true
+        }
+        return false
+    }
+    
+    private static func freeSpace() -> UInt64? {
+        let values = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        guard let free = values?.volumeAvailableCapacityForImportantUsage, free > 0 else { return nil }
+        return UInt64(free)
+    }
+    
+    private static func sizeText(_ bytes: UInt64) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
+    }
+    
+    /// Unpacks every .zip and .7z among the files (see QoLUnpacker). Games are imported as soon as they're unpacked and their
+    /// unpacked copy is removed; the other files are handed back, with the archives that are imported as they are.
+    /// `completion` is always called once, on the main thread.
     /// QoL: upstream asked which .zip files to unpack, with none ticked; one left unticked became a "game" of an
     /// unknown system, and each of those opened a console question that couldn't be closed.
-    static func handleZip(urls: [URL], silentMode: Bool, completion: @escaping ([URL])->Void) {
+    static func handleZip(urls: [URL], silentMode: Bool, completion: @escaping (Unzipped)->Void) {
         if !silentMode {
             DispatchQueue.main.async { keepAwake(true) }
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            var results = [URL]()
+            var result = Unzipped()
             var archives = [URL]()
-            var messages = [String]()
             for url in urls {
                 let fileExtension = url.pathExtension.lowercased()
                 guard ["zip", "7z", "rar"].contains(fileExtension) else { continue }
                 if isNGage10Archive(url) {
-                    results.append(url)
+                    result.urls.append(url)
                 } else if fileExtension == "rar" {
-                    messages.append("\(url.lastPathComponent): .rar files can't be imported. Use .zip or .7z")
+                    result.errors.append(.archive(message: "\(url.lastPathComponent): .rar files can't be imported. Use .zip or .7z"))
                 } else if fileExtension == "zip", let pbpUrl = handlePSPPBPGame(url: url) {
-                    results.append(pbpUrl)
+                    result.urls.append(pbpUrl)
                 } else if fileExtension == "zip", SSZipArchive.isFilePasswordProtected(atPath: url.path) {
-                    messages.append(R.string.localizable.notSupportPasswordZip(url.lastPathComponent))
+                    result.errors.append(.archive(message: R.string.localizable.notSupportPasswordZip(url.lastPathComponent)))
                 } else {
                     archives.append(url)
                 }
@@ -1048,43 +1086,85 @@ extension FilesImporter {
             if !archives.isEmpty {
                 let workSpace = URL(fileURLWithPath: R.Path.ZipWorkSpace)
                 QoLUnpacker.removeOldFolders(in: workSpace)
-                importLog("Unpacking \(archives.count) archive(s)")
+                //Several cores per .7z. Two are unpacked at a time, so each may use up to a quarter of what iOS lets the app have
+                let memory = min(max(UInt64(os_proc_available_memory()) / 4, 256 << 20), 1536 << 20)
+                PLzmaSDK.setDecodeLimits(threads: ProcessInfo.processInfo.activeProcessorCount, memory: memory)
+                importLog("Unpacking \(archives.count) archive(s), \(freeSpace().map(sizeText) ?? "?") free, up to \(memory >> 20) MB memory each")
                 let start = Date()
                 let title = archives.count == 1 ? "Unpacking \(archives[0].lastPathComponent)" : "Unpacking \(archives.count) files"
+                let lock = NSLock() //for result, from the unpacker's threads
                 func isArchive(_ path: String) -> Bool { ["zip", "7z"].contains(path.pathExtension.lowercased()) }
+                
+                /// Imports an archive's games right away when there's nothing else in it.
+                func importNow(_ outcome: inout QoLUnpacker.Outcome) {
+                    guard !outcome.files.isEmpty,
+                          outcome.files.allSatisfy({ singleFileGames.contains($0.pathExtension.lowercased()) }) else { return }
+                    for file in outcome.files {
+                        let done = DispatchSemaphore(value: 0)
+                        importGame(url: file) { gameId, gameName, error in
+                            lock.lock()
+                            if let error { result.errors.append(error) }
+                            if let gameId, let gameName { result.games.append((gameId, gameName)) }
+                            lock.unlock()
+                            done.signal()
+                        }
+                        done.wait()
+                    }
+                    try? FileManager.safeRemoveItem(at: outcome.folder)
+                    outcome.files = []
+                    outcome.isUsed = true
+                }
+                
                 func unpack(_ archives: [URL], nested: Bool, progress: ((Double) -> Void)?) -> [QoLUnpacker.Outcome] {
                     QoLUnpacker.unpack(archives, to: workSpace,
                                        wanted: { isArchive($0) ? !nested : FileType(fileExtension: $0.pathExtension) != nil },
                                        zipName: { $0.decodedPath },
                                        target: { FileManager.safeUnpackURL(base: $0, entryPath: $1) },
-                                       progress: progress, log: { importLog($0) })
+                                       progress: progress,
+                                       exists: { isInLibrary(name: $0, size: $1, crc: $2) },
+                                       freeSpace: { freeSpace() },
+                                       finished: { importNow(&$0) },
+                                       log: { importLog($0) })
                 }
-                var outcomes = unpack(archives, nested: false, progress: { part in
+                
+                func collect(_ outcome: QoLUnpacker.Outcome) {
+                    let name = outcome.archive.lastPathComponent
+                    result.urls.append(contentsOf: outcome.files)
+                    for game in outcome.existing {
+                        discardRommPending(fileName: game)
+                        result.errors.append(.fileExist(fileName: game))
+                    }
+                    if case QoLUnpacker.UnpackError.noSpace(let needed, let free)? = outcome.error {
+                        result.errors.append(.archive(message: "\(name): not enough free space. It needs \(sizeText(needed)), and \(sizeText(free)) is free"))
+                    } else if outcome.error != nil {
+                        result.errors.append(.archive(message: R.string.localizable.unzipFailed(name)))
+                    } else if outcome.files.isEmpty, outcome.existing.isEmpty, !outcome.isUsed {
+                        result.errors.append(.archive(message: R.string.localizable.noSupportInZip(name)))
+                    }
+                }
+                
+                let outcomes = unpack(archives, nested: false, progress: { part in
                     //Quick ones need no message
                     guard !silentMode, part < 1, Date().timeIntervalSince(start) > 1 else { return }
+                    //Always 3 digits wide: the message keeps the size it starts with
+                    let percent = "\(Int(part * 100))"
+                    let padding = String(repeating: "\u{2007}", count: max(0, 3 - percent.count))
                     DispatchQueue.main.async {
-                        UIView.makeToast(message: "\(title): \(Int(part * 100))%", identifier: "QoLUnpacking")
+                        UIView.makeToast(message: "\(title): \(padding)\(percent)%", isRemovable: false, identifier: "QoLUnpacking")
                     }
                 })
-                //An archive inside an archive (one level): its files take its place
-                for index in outcomes.indices {
-                    let inner = outcomes[index].files.filter { isArchive($0.path) }
-                    guard !inner.isEmpty else { continue }
-                    outcomes[index].files.removeAll { isArchive($0.path) }
-                    for outcome in unpack(inner, nested: true, progress: nil) {
-                        outcomes[index].files.append(contentsOf: outcome.files)
-                        outcomes[index].error = outcomes[index].error ?? outcome.error
+                for var outcome in outcomes {
+                    //An archive inside an archive (one level): its files take its place
+                    let inner = outcome.files.filter { isArchive($0.path) }
+                    if !inner.isEmpty {
+                        outcome.files.removeAll { isArchive($0.path) }
+                        outcome.isUsed = true
+                        for innerOutcome in unpack(inner, nested: true, progress: nil) {
+                            collect(innerOutcome)
+                        }
+                        inner.forEach { try? FileManager.safeRemoveItem(at: $0) }
                     }
-                    inner.forEach { try? FileManager.safeRemoveItem(at: $0) }
-                }
-                for outcome in outcomes {
-                    let name = outcome.archive.lastPathComponent
-                    results.append(contentsOf: outcome.files)
-                    if outcome.error != nil {
-                        messages.append(R.string.localizable.unzipFailed(name))
-                    } else if outcome.files.isEmpty {
-                        messages.append(R.string.localizable.noSupportInZip(name))
-                    }
+                    collect(outcome)
                 }
                 importLog(String(format: "Unpacking took %.1f s", Date().timeIntervalSince(start)))
             }
@@ -1093,13 +1173,12 @@ extension FilesImporter {
                 UIView.hideToast(identifier: "QoLUnpacking")
                 if !silentMode {
                     keepAwake(false)
+                    //One that was still being put up stays on screen for good otherwise
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        if awakeCount == 0 { UIView.hideToast(identifier: "QoLUnpacking") }
+                    }
                 }
-                if !silentMode, !messages.isEmpty {
-                    //One message for all of them, however many files were picked
-                    let shown = messages.prefix(4).joined(separator: "\n")
-                    UIView.makeToast(message: messages.count > 4 ? shown + "\n+\(messages.count - 4) more" : shown, duration: 6)
-                }
-                completion(results)
+                completion(result)
             }
         }
     }

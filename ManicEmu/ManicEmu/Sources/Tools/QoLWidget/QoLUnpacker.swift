@@ -10,7 +10,11 @@
 //  - a .7z is gone through once;
 //  - only wanted files are written (no .txt and the like);
 //  - every archive gets its own folder, so two archives holding the same file name can't overwrite each other;
-//  - one bad archive doesn't stop the others.
+//  - one bad archive doesn't stop the others;
+//  - a game that's already there isn't unpacked at all (`exists`);
+//  - each archive's files are handed over as soon as they're ready (`finished`), so they can be used and removed:
+//    twelve 3DS games don't need room for all twelve at once;
+//  - an archive waits for room, and says so when there isn't any.
 //  No UI and no app types in here: CoreSource/tests/unpack/run.sh runs this file on Linux.
 //
 
@@ -25,10 +29,17 @@ enum QoLUnpacker {
         var files = [URL]()
         /// Set when the archive (or a file in it) couldn't be unpacked. Its good files are still in `files`.
         var error: Error? = nil
+        /// Names of the games left packed because `exists` said they're there already.
+        var existing = [String]()
+        /// For the caller: its files were dealt with in `finished`.
+        var isUsed = false
+        /// Where `files` are.
+        var folder: URL
     }
 
     enum UnpackError: Error {
         case notUnpacked(String)
+        case noSpace(needed: UInt64, free: UInt64)
     }
 
     /// Never games or saves, whatever system also uses the ending (readme, pictures, links, PC programs).
@@ -58,12 +69,18 @@ enum QoLUnpacker {
     /// - zipName: a zip entry's name in the right text encoding.
     /// - target: the safe place for an entry, nil when its name points outside its folder.
     /// - progress: 0...1 over all archives, from any thread.
+    /// - exists: whether a file with this name, size and CRC-32 is there already; such a file isn't unpacked.
+    /// - freeSpace: the phone's free bytes, nil when unknown.
+    /// - finished: gets each outcome as soon as it's ready, on a background thread; the next archive waits for it.
     /// - log: a line when an archive starts and ends, from any thread.
     static func unpack(_ archives: [URL], to base: URL,
                        wanted: @escaping (String) -> Bool,
                        zipName: @escaping (Entry) -> String = { $0.path },
                        target: @escaping (_ folder: String, _ entry: String) -> URL?,
                        progress: ((Double) -> Void)? = nil,
+                       exists: ((_ name: String, _ size: UInt64, _ crc: UInt32) -> Bool)? = nil,
+                       freeSpace: (() -> UInt64?)? = nil,
+                       finished: ((inout Outcome) -> Void)? = nil,
                        log: ((String) -> Void)? = nil) -> [Outcome] {
         guard !archives.isEmpty else { return [] }
         let sizes = archives.map { url -> Int64 in
@@ -71,6 +88,7 @@ enum QoLUnpacker {
         }
         let meter = Meter(sizes: sizes, report: progress)
         let results = Results(count: archives.count)
+        let room = Room(free: freeSpace)
         let queue = OperationQueue()
         queue.qualityOfService = .userInitiated
         queue.maxConcurrentOperationCount = workerCount(sizes: sizes)
@@ -80,21 +98,32 @@ enum QoLUnpacker {
                     let folder = base.appendingPathComponent(UUID().uuidString)
                     let start = Date()
                     log?("Unpack start: \(archive.lastPathComponent), \(sizes[index] / 1_000_000) MB")
-                    var outcome = Outcome(archive: archive)
+                    var outcome = Outcome(archive: archive, folder: folder)
                     let keep = { (path: String) in !isIgnored(path) && wanted(path) }
                     let step = { (part: Double) in meter.set(index, part) }
+                    var reserved: UInt64 = 0
+                    let reserve = { (bytes: UInt64) in
+                        try room.reserve(bytes)
+                        reserved = bytes
+                    }
                     do {
                         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                         if archive.pathExtension.lowercased() == "7z" {
-                            try unpack7z(archive, folder: folder, keep: keep, target: target, step: step, into: &outcome)
+                            try unpack7z(archive, folder: folder, keep: keep, target: target, exists: exists, reserve: reserve, step: step, into: &outcome)
                         } else {
-                            try unpackZip(archive, folder: folder, keep: keep, zipName: zipName, target: target, step: step, into: &outcome)
+                            try unpackZip(archive, folder: folder, keep: keep, zipName: zipName, target: target, exists: exists, reserve: reserve, step: step, into: &outcome)
                         }
                     } catch {
                         outcome.error = error
+                        //Full after all (something else took the room meanwhile)
+                        if case UnpackError.noSpace = error {} else if let free = freeSpace?(), reserved > 0, free < Room.margin {
+                            outcome.error = UnpackError.noSpace(needed: reserved, free: free)
+                        }
                     }
                     if outcome.files.isEmpty { try? FileManager.default.removeItem(at: folder) }
                     meter.set(index, 1)
+                    finished?(&outcome)
+                    room.release(reserved)
                     log?("Unpack end: \(archive.lastPathComponent), \(outcome.files.count) file(s), "
                          + String(format: "%.1f s", Date().timeIntervalSince(start)) + (outcome.error.map { ", error: \($0)" } ?? ""))
                     results.set(index, outcome)
@@ -119,7 +148,8 @@ enum QoLUnpacker {
     // MARK: - One archive
 
     private static func unpack7z(_ archive: URL, folder: URL, keep: (String) -> Bool,
-                                 target: (String, String) -> URL?, step: @escaping (Double) -> Void,
+                                 target: (String, String) -> URL?, exists: ((String, UInt64, UInt32) -> Bool)?,
+                                 reserve: (UInt64) throws -> Void, step: @escaping (Double) -> Void,
                                  into outcome: inout Outcome) throws {
         let listener = ProgressListener(step)
         let decoder = try Decoder(stream: InStream(path: Path(archive.path)), fileType: .sevenZ, delegate: listener)
@@ -132,10 +162,16 @@ enum QoLUnpacker {
             let path = try item.path().description
             //PLzma writes an item at its own path, so a name that points outside the folder is left out
             guard keep(path), let url = target(folder.path, path) else { continue }
+            //A CRC of 0 can mean "not stored": then it's unpacked, and the import compares the whole file
+            if let exists, item.crc32 != 0, exists(url.lastPathComponent, item.size, item.crc32) {
+                outcome.existing.append(url.lastPathComponent)
+                continue
+            }
             try items.add(item: item)
             targets.append((url, item.size))
         }
         guard !targets.isEmpty else { return }
+        try reserve(targets.reduce(0) { $0 &+ $1.size })
         var failure: Error? = nil
         do {
             //All of them in one go: file by file, a "solid" archive is unpacked from its start again each time
@@ -147,8 +183,7 @@ enum QoLUnpacker {
         }
         withExtendedLifetime(listener) {}
         if let failure {
-            //Which files are whole isn't known, so none is used
-            try? FileManager.default.removeItem(at: folder)
+            //Which files are whole isn't known, so none is used (`unpack` removes the folder)
             throw failure
         }
         for (url, size) in targets {
@@ -163,15 +198,22 @@ enum QoLUnpacker {
     }
 
     private static func unpackZip(_ archive: URL, folder: URL, keep: (String) -> Bool, zipName: (Entry) -> String,
-                                  target: (String, String) -> URL?, step: (Double) -> Void,
+                                  target: (String, String) -> URL?, exists: ((String, UInt64, UInt32) -> Bool)?,
+                                  reserve: (UInt64) throws -> Void, step: (Double) -> Void,
                                   into outcome: inout Outcome) throws {
         let zip = try Archive(url: archive, accessMode: .read, pathEncoding: nil)
         var entries = [(entry: Entry, url: URL)]()
         for entry in zip where entry.type == .file {
             let name = zipName(entry)
             guard keep(name), let url = target(folder.path, name) else { continue }
+            if let exists, entry.checksum != 0, exists(url.lastPathComponent, UInt64(entry.uncompressedSize), entry.checksum) {
+                outcome.existing.append(url.lastPathComponent)
+                continue
+            }
             entries.append((entry, url))
         }
+        guard !entries.isEmpty else { return }
+        try reserve(entries.reduce(0) { $0 &+ UInt64($1.entry.uncompressedSize) })
         let total = max(1, entries.reduce(Double(0)) { $0 + Double($1.entry.uncompressedSize) })
         var done = Double(0)
         for (entry, url) in entries {
@@ -196,7 +238,61 @@ enum QoLUnpacker {
         }
     }
 
+    /// A file's CRC-32, the same one .zip and .7z store. nil when it can't be read.
+    static func crc32(of url: URL) -> UInt32? {
+        guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        var crc = CRC32(0)
+        var failed = false, more = true
+        while more, !failed {
+            autoreleasepool {
+                do {
+                    if let data = try file.read(upToCount: 4 * 1024 * 1024), !data.isEmpty {
+                        crc = data.crc32(checksum: crc)
+                    } else {
+                        more = false
+                    }
+                } catch {
+                    failed = true
+                }
+            }
+        }
+        return failed ? nil : crc
+    }
+
     // MARK: - Helpers
+
+    /// Keeps the archives being unpacked from needing more room than there is, together.
+    private final class Room: @unchecked Sendable {
+        /// Left free for the rest of the phone.
+        static let margin: UInt64 = 300_000_000
+        private let condition = NSCondition()
+        private var reserved: UInt64 = 0
+        private let free: (() -> UInt64?)?
+        init(free: (() -> UInt64?)?) { self.free = free }
+
+        /// Waits until the others have finished when it doesn't fit next to them. Throws when it doesn't fit at all.
+        func reserve(_ bytes: UInt64) throws {
+            guard let free else { return }
+            condition.lock()
+            defer { condition.unlock() }
+            while let space = free() {
+                //What's reserved may partly be written already: then this waits a little too long, never too short
+                if space >= reserved &+ bytes &+ Self.margin { break }
+                if reserved == 0 { throw UnpackError.noSpace(needed: bytes &+ Self.margin, free: space) }
+                condition.wait()
+            }
+            reserved += bytes
+        }
+
+        func release(_ bytes: UInt64) {
+            guard bytes > 0, free != nil else { return }
+            condition.lock()
+            reserved -= bytes
+            condition.broadcast()
+            condition.unlock()
+        }
+    }
 
     private final class ProgressListener: DecoderDelegate {
         private let step: (Double) -> Void

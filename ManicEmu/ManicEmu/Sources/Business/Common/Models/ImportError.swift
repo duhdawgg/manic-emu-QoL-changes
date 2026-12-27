@@ -20,6 +20,8 @@ enum ImportError: Error, LocalizedError {
     case missingFile(errorFileName:String, missingFileName: String)
     case skinIdentifierConflict(identifier: String)
     case badMultiFile(fileName: String)
+    /// QoL: an archive that couldn't be unpacked, in plain words
+    case archive(message: String)
     
     case saveNoMatchGames(gameSaveUrl: URL)
     case saveAlreadyExist(gameSaveUrl: URL, game: Game)
@@ -85,6 +87,8 @@ enum ImportError: Error, LocalizedError {
             R.string.localizable.importMissingFile(errorFileName, missingFileName)
         case .skinIdentifierConflict(let identifier):
             R.string.localizable.skinIdentifierExist(identifier)
+        case .archive(let message):
+            message
         case .badMultiFile(let string):
             R.string.localizable.filesImporterErrorBadCue(string)
         }

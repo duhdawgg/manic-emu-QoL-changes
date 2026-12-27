@@ -20,11 +20,17 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 27, 2026", changes: [
+            "Big .7z files unpack faster: most of them now use all of the phone's cores.",
+            "Games you already have aren't unpacked again.",
+            "Each game shows up as soon as it's ready, and importing a lot of games needs far less free space. If there's too little, the app says how much is needed.",
+            "Import problems are listed once at the end, not in a big pop-up, and the progress stays up until it's done.",
+            "The screen stays on while files are unpacked, so auto-lock can't pause a big one halfway.",
+        ]),
+        Entry(build: 345, date: "Dec 27, 2026", changes: [
             "New unpacker for .zip and .7z: pick as many as you like. Several are unpacked at the same time, with the progress shown.",
             "Text files, readmes and pictures inside a .zip or .7z are ignored, and you're no longer asked which .zip files to unpack.",
             "A broken archive no longer gets in the way of the others: you're told which one it was.",
             "The games list refreshes once, not twice, when several games come in together.",
-            "The screen stays on while files are unpacked, so auto-lock can't pause a big one halfway.",
         ]),
         Entry(build: 341, date: "Dec 27, 2026", changes: [
             "Wi-Fi import now asks for a code: the app shows the name and a new code each time it starts, and you type them on the computer.",

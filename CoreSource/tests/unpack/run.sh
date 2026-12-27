@@ -1,14 +1,15 @@
 #!/bin/bash
 # Runs the app's QoLUnpacker.swift on Linux with the real 7z and zip libraries.
-# usage: CoreSource/tests/unpack/run.sh <folder holding PLzmaSDK and ZIPFoundation checkouts> [workdir]
-# (the pinned ones in Package.resolved). Needs a Linux Swift toolchain: SWIFT=/path/to/swift.
+# usage: CoreSource/tests/unpack/run.sh <folder holding a ZIPFoundation checkout> [workdir]
+# (the pinned one in Package.resolved; PLzmaSDK is ours, in Dependencies). Needs 7z (apt-get install 7zip) and a Linux Swift toolchain: SWIFT=/path/to/swift.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../../.." && pwd)"
 PKGS="$(cd "$1" && pwd)"; W="${2:-/tmp/unpack-test}"; SWIFT="${SWIFT:-swift}"
 SRC="$ROOT/ManicEmu/ManicEmu/Sources/Tools"
 mkdir -p "$W/Sources/unz" "$W/dep" "$W/files"
+[ -d "$W/dep/ZIPFoundation" ] || cp -r "$PKGS/ZIPFoundation" "$W/dep/"
+rm -rf "$W/dep/PLzmaSDK"; cp -rp "$ROOT/Dependencies/PLzmaSDK" "$W/dep/"
 for p in PLzmaSDK ZIPFoundation; do
-    [ -d "$W/dep/$p" ] || cp -r "$PKGS/$p" "$W/dep/"
     sed -i 's/swift-tools-version: *6\.[1-9]/swift-tools-version:6.0/' "$W/dep/$p/Package.swift"
 done
 cat > "$W/Package.swift" <<'P'
@@ -31,5 +32,10 @@ for i in (1, 2, 3):
     open(f, 'wb').write(b''.join(r.randbytes(24 << 10) + bytes(8 << 10) for _ in range(512)))
     if os.path.exists(f'files/game{i}.zip'): os.remove(f'files/game{i}.zip')
     subprocess.run(['zip', '-qj', f'files/game{i}.zip', f], check=True)
+if not os.path.exists('files/blocks.7z'):
+    r = random.Random(9); words = [r.randbytes(r.randint(3, 24)) for _ in range(4000)]
+    with open('files/blocks.gba', 'wb') as f:
+        for i in range(96): f.write(r.randbytes(1 << 20) if i % 2 else b''.join(r.choices(words, k=90000))[:1 << 20])
+    subprocess.run(['7z', 'a', '-mx=3', '-bso0', '-bsp0', 'files/blocks.7z', 'files/blocks.gba'], check=True)
 P
 .build/release/unz "$W/files"

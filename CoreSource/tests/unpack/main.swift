@@ -63,6 +63,51 @@ for (e, make) in [("7z", make7z), ("zip", makeZip)] {
     let many = try (0..<60).map { try make("m\($0).\(e)", [("g\($0).gba", rom), ("t.txt", rom2)]) }
     let mr = un(many); check(mr.count == 60 && mr.enumerated().allSatisfy { $0.element.files.first?.lastPathComponent == "g\($0.offset).gba" }, ".\(e): 60 archives at once, all there, in order")
 }
+// games that are there already, early hand-over, free space
+for (e, make) in [("7z", make7z), ("zip", makeZip)] {
+    let out = dir.appendingPathComponent("out"), l = NSLock()
+    let crcFile = w.appendingPathComponent("crc.gba"); try rom.write(to: crcFile)
+    let crc = QoLUnpacker.crc32(of: crcFile)!
+    func run(_ a: [URL], exists: ((String, UInt64, UInt32) -> Bool)? = nil, free: (() -> UInt64?)? = nil, finished: ((inout QoLUnpacker.Outcome) -> Void)? = nil) -> [QoLUnpacker.Outcome] {
+        QoLUnpacker.unpack(a, to: out, wanted: { $0.hasSuffix(".gba") }, target: { FileManager.safeUnpackURL(base: $0, entryPath: $1) }, exists: exists, freeSpace: free, finished: finished)
+    }
+    let known = try make("known.\(e)", [("a/have.gba", rom), ("a/new.gba", rom2)])
+    var r = run([known], exists: { $0 == "have.gba" && $1 == UInt64(rom.count) && $2 == crc })
+    check(r[0].existing == ["have.gba"] && r[0].files.map(\.lastPathComponent) == ["new.gba"] && r[0].error == nil && (try? Data(contentsOf: r[0].files[0])) == rom2, ".\(e): a game that's there already is skipped (name, size, CRC), the other one unpacked")
+    r = run([known], exists: { _, _, _ in true })
+    check(r[0].existing.count == 2 && r[0].files.isEmpty && r[0].error == nil && !fm.fileExists(atPath: r[0].folder.path), ".\(e): everything there already: nothing unpacked, nothing left behind")
+    // a "phone" with room for 2 of 8 games: each is handed over, used and removed
+    let list = try (0..<8).map { try make("s\($0).\(e)", [("s\($0).gba", rom)]) }
+    func used() -> UInt64 { UInt64(((fm.enumerator(at: out, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []).filter { $0.pathExtension == "gba" }.count * rom.count) }
+    let disk = 300_000_000 + UInt64(rom.count) * 5 / 2; var most: UInt64 = 0, handed = 0
+    try? fm.removeItem(at: out)
+    r = run(list, free: { disk - min(disk, used()) }, finished: { o in
+        l.lock(); most = max(most, used()); if (try? Data(contentsOf: o.files[0])) == rom { handed += 1 }; l.unlock()
+        Thread.sleep(forTimeInterval: 0.01); try? fm.removeItem(at: o.folder); o.files = []; o.isUsed = true
+    })
+    check(handed == 8 && r.allSatisfy { $0.error == nil && $0.isUsed } && most <= UInt64(rom.count) * 2, ".\(e): room for 2 games, 8 archives: all done, never more than 2 on disk")
+    r = run([list[0], list[1]], free: { 300_000_000 + 5 })
+    check(r.allSatisfy { if case QoLUnpacker.UnpackError.noSpace? = $0.error { return $0.files.isEmpty }; return false } && used() == 0, ".\(e): no room: says so, writes nothing")
+}
+// a .7z made by 7-Zip itself, in blocks: on several cores, on one core (too little memory) and damaged
+let blocks = dir.appendingPathComponent("blocks.7z")
+if fm.fileExists(atPath: blocks.path) {
+    let original = dir.appendingPathComponent("blocks.gba")
+    for (threads, memory) in [(1, 256), (4, 1024), (3, 64), (4, 1)] {
+        setDecodeLimits(threads: threads, memory: UInt64(memory) << 20)
+        let s = Date(); let r = un([blocks, blocks])
+        check(r.allSatisfy { $0.error == nil && $0.files.count == 1 && same($0.files[0], original) }, String(format: "7-Zip's .7z, %d thread(s), %d MB: identical (%.2f s for two)", threads, memory, Date().timeIntervalSince(s)))
+    }
+    setDecodeLimits(threads: 4, memory: 1 << 30)
+    var hurt = try Data(contentsOf: blocks)
+    for part in [3, 5, 9] {
+        var h = hurt; let at = h.count * part / 10; for i in 0..<64 { h[at + i] ^= 0x3C }
+        let u = w.appendingPathComponent("hurt.7z"); try h.write(to: u)
+        let r = un([u]); check(r[0].error != nil && r[0].files.isEmpty && !fm.fileExists(atPath: r[0].folder.path), "damaged at \(part * 10)%, several cores: reported, nothing kept")
+    }
+    hurt = hurt.prefix(hurt.count / 2); let u = w.appendingPathComponent("half.7z"); try hurt.write(to: u)
+    check(un([u])[0].error != nil, "half a .7z: reported")
+} else { check(false, "blocks.7z missing (apt-get install 7zip)") }
 check(un([]).isEmpty, "no archives: nothing")
 let old = dir.appendingPathComponent("out/\(UUID().uuidString)"); try fm.createDirectory(at: old, withIntermediateDirectories: true)
 try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-7200)], ofItemAtPath: old.path)
