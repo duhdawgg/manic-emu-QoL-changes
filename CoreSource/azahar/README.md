@@ -25,6 +25,12 @@ checkable.
   compares the git hash), so moving to a newer revision that does build would break every 3DS
   save state.
 
+**Checked again Dec 27 2026:** `Daiuno/dynarmic` master is now `a1ab1f3e`, so that part is public.
+Still missing: oaknut `ff54b248` (also `2eba6f31`, which the newer `manic` branch uses; not on Daiuno's,
+azahar-emu's or merryhime's GitHub) and the decryption changes (no `CtrIOFile` or `aes_keys.txt` in
+`src/core` of `manic`, `4583bbb2`). 37b58e2 is in the history of `manic`. The owner has a message to send
+to the developer asking for both.
+
 So the 3DS core stays as shipped. (Branch `claude/3ds-game-rate` first had a rebuild workflow and
 a patch exporting the frame count, commits 866f3dab and 747ea782; they were reverted after the
 CI checkout failed.) Async shader compilation, which needs a core change, is blocked the same way.
