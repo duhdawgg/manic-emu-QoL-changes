@@ -63,6 +63,12 @@ enum QoLDatabaseSafety {
     /// The file is readable but Realm can't open it: keep it aside and put the newest working copy in its place.
     static func setAsideAndRestoreBackup(config: Realm.Configuration) -> Bool {
         guard let fileURL = config.fileURL else { return false }
+        //A full phone also keeps Realm from opening a good library, and a copy couldn't be put in its place
+        if let free = (try? fileURL.deletingLastPathComponent()
+            .resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity, free < 50_000_000 {
+            log("The phone is full (\(free / 1_000_000) MB free): the library is left alone")
+            return false
+        }
         lock.lock()
         defer { lock.unlock() }
         let fm = FileManager.default

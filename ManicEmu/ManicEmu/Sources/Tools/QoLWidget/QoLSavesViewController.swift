@@ -206,7 +206,7 @@ extension QoLSavesViewController: UITableViewDataSource, UITableViewDelegate {
 
     func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         Section(rawValue: section) == .actions
-            ? "Auto Backup saves your saves, each game's newest save states and your game list when you close a game (at most every 30 minutes, the last 5 kept)."
+            ? "Auto Backup saves your saves, each game's newest save states and your game list when you close a game (at most every 30 minutes, the last 5 and the biggest are kept)."
             : nil
     }
 

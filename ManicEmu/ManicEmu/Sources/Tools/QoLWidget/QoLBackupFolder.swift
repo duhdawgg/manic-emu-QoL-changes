@@ -6,7 +6,7 @@
 //  is also copied to, picked in the Saves tab. Everything inside Manic, its own Backups folder included,
 //  is deleted with the app (uninstall, a reinstall under another App ID), so this copy is the one
 //  that survives. Kept as a security-scoped bookmark (UserDefaults QoLBackupFolderBookmark). Auto
-//  backups there are pruned to the newest `QoLAutoBackup.keep`, like the ones inside the app; other
+//  backups there are pruned (`QoLAutoBackup.pruneOld`), like the ones inside the app; other
 //  files in that folder are never touched.
 //
 
@@ -73,12 +73,7 @@ enum QoLBackupFolder {
                 }
                 return
             }
-            let autos = ((try? fileManager.contentsOfDirectory(atPath: folder.path)) ?? [])
-                .filter { $0.hasPrefix(QoLAutoBackup.filePrefix) && $0.hasSuffix(".zip") }
-                .sorted(by: >)
-            for old in autos.dropFirst(QoLAutoBackup.keep) {
-                try? fileManager.removeItem(at: folder.appendingPathComponent(old))
-            }
+            QoLAutoBackup.pruneOld(in: folder)
         }
     }
 

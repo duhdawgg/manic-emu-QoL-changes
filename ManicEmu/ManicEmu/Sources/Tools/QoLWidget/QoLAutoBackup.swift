@@ -80,14 +80,21 @@ enum QoLAutoBackup {
         }
     }
 
-    /// Keeps the newest `keep` auto backups (names sort by their time); manual ones are left alone.
-    private static func pruneOld() {
+    /// Keeps the newest `keep` auto backups (names sort by their time) and the biggest one: after the
+    /// library was lost, new backups are small, and five of them must not push out the last full one.
+    /// Manual ones are left alone. Also used for the folder outside the app (QoLBackupFolder).
+    static func pruneOld(in folder: URL = directory) {
         let fileManager = FileManager.default
-        let names = ((try? fileManager.contentsOfDirectory(atPath: directory.path)) ?? [])
+        let names = ((try? fileManager.contentsOfDirectory(atPath: folder.path)) ?? [])
             .filter { $0.hasPrefix(filePrefix) && $0.hasSuffix(".zip") }
             .sorted(by: >)
-        for old in names.dropFirst(keep) {
-            try? fileManager.removeItem(at: directory.appendingPathComponent(old))
+        guard names.count > keep else { return }
+        func size(_ name: String) -> Int {
+            (try? folder.appendingPathComponent(name).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        }
+        let biggest = names.max(by: { size($0) < size($1) })
+        for old in names.dropFirst(keep) where old != biggest {
+            try? fileManager.removeItem(at: folder.appendingPathComponent(old))
         }
     }
 }
