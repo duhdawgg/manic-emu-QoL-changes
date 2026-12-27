@@ -154,13 +154,15 @@ class SaveStateListView: BaseView {
                             FilesImporter.shared.presentImportController(supportedTypes: utypes, manualHandle: { [weak self] urls in
                                 guard let self else { return }
                                 let group = DispatchGroup()
-                                for url in urls {
+                                for (index, url) in urls.enumerated() {
                                     if let problem = QoLStateVersion.problem(state: url, romUrl: self.game.romUrl, gameType: self.game.gameType) {
                                         UIView.makeAlert(title: "Not Imported", detail: problem, cancelTitle: "OK")
                                         continue
                                     }
                                     group.enter()
-                                    let now = Date.now
+                                    //QoL: a millisecond apart. The name holds the time and must be unique: two files
+                                    //added in the same millisecond had the same one, which closed the app
+                                    let now = Date.now.addingTimeInterval(Double(index)*0.002)
                                     let state = GameSaveState()
                                     state.name = self.importedSaveStateName(url: url, timestamp: now)
                                     state.type = .manualSaveState
@@ -264,7 +266,7 @@ class SaveStateListView: BaseView {
                                 self.hideCompletion?(state)
                                 self.hasCallHideCompletion = true
                             } else {
-                                self.game.handleTapAction(forceQuick: true, in: self.hostingWindowScene)
+                                self.game.handleTapAction(forceQuick: true, saveState: state, in: self.hostingWindowScene)
                             }
                         })
                     } else {
