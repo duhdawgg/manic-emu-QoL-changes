@@ -390,6 +390,11 @@ public extension ControllerSkin
                 secondScreen.inputFrame = first.inputFrame
                 firstScreen.isTouchScreen = !first.isTouchScreen
                 secondScreen.isTouchScreen = !second.isTouchScreen
+                // QoL: each picture keeps its own shape in the slot it moves to (3DS screens are 5:3 and 4:3).
+                firstScreen.outputFrame = ControllerSkin.swappedOutputFrame(first.outputFrame, picture: firstScreen.inputFrame,
+                                                                            placement: first.placement, mappingSize: representation.aspectRatio)
+                secondScreen.outputFrame = ControllerSkin.swappedOutputFrame(second.outputFrame, picture: secondScreen.inputFrame,
+                                                                             placement: second.placement, mappingSize: representation.aspectRatio)
                 return [firstScreen, secondScreen]
             }
         }
@@ -397,6 +402,39 @@ public extension ControllerSkin
         return representation.screens
     }
     
+    /// QoL: a swapped screen's picture fitted (centred, same shape) inside the slot it moves into.
+    /// Slots that already have the picture's shape (DS: both 4:3) come back unchanged, so do frames that aren't
+    /// in skin points (`app` placement) or are missing.
+    static func swappedOutputFrame(_ slot: CGRect?, picture: CGRect?, placement: Placement, mappingSize: CGSize) -> CGRect?
+    {
+        guard placement == .controller, let slot, let picture,
+              picture.width > 0, picture.height > 0, mappingSize.width > 0, mappingSize.height > 0 else { return slot }
+
+        // outputFrame is stored relative to the skin's mapping size: work in skin points.
+        let box = CGRect(x: slot.minX * mappingSize.width, y: slot.minY * mappingSize.height,
+                         width: slot.width * mappingSize.width, height: slot.height * mappingSize.height)
+        guard box.width > 0, box.height > 0 else { return slot }
+
+        let pictureRatio = picture.width / picture.height
+        let boxRatio = box.width / box.height
+        guard abs(boxRatio / pictureRatio - 1) > 0.01 else { return slot }
+
+        var fitted = box
+        if boxRatio > pictureRatio
+        {
+            fitted.size.width = box.height * pictureRatio
+            fitted.origin.x = box.midX - fitted.width / 2
+        }
+        else
+        {
+            fitted.size.height = box.width / pictureRatio
+            fitted.origin.y = box.midY - fitted.height / 2
+        }
+
+        return CGRect(x: fitted.minX / mappingSize.width, y: fitted.minY / mappingSize.height,
+                      width: fitted.width / mappingSize.width, height: fitted.height / mappingSize.height)
+    }
+
     func aspectRatio(for traits: ControllerSkin.Traits) -> CGSize?
     {
         guard let representation = self.representation(for: traits) else { return nil }

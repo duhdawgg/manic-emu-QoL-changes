@@ -662,6 +662,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   Open) and auto saves not while paused; Quick Load's "kept" note only when true; Siri uses `ApplicationSceneDelegate.openGameLink` (switches games)
   and Continue Playing leaves the locked library alone; `switchToGame` waits while a spot is being saved; built-in cheats aren't added twice;
   `QoLHackCover.coverReplaced` when a cover is picked or removed; a full phone no longer gets a good library set aside.
+- **3DS screen swap keeps shapes (on `claude/any-mac`, not built; owner, Dec 27: "I want the swapping to be able to work on the 3DS skin"):**
+  swapping only swaps the screens' inputFrames, so on the 3DS the 5:3 top picture was squashed into the bottom's 4:3 slot and the bottom
+  stretched into the top's. `ControllerSkin.screens(for:)` now fits each picture, centred and in its own shape, inside the slot it moves to
+  (`ControllerSkin.swappedOutputFrame`, skin points, `controller` placement only); the touch item follows (it already takes the touch screen's
+  frame), and so do Azahar's layout and touch frame (`getFrames`). Same-shape slots (DS, 1% tolerance) are unchanged. Swift not compiled yet.
+  Skin side: Boro Sashiko 3DS v10 has a swap switch (`reverseScreens`, lit while swapped); in the official app swapping still squashes.
 - **Phone notifications:** the session's PushNotification reported "requested" 5 times (Dec 20 and 26) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 
