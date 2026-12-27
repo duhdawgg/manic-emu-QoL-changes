@@ -531,34 +531,73 @@ enum QoLBoxArts {
         return names
     }
 
+    /// The commit of each repo whose Named_Boxarts folder is exactly the bundled list. The newest version
+    /// ("master") keeps renaming files: by Dec 27 2026 almost 500 of our names were a 404 there, FireRed's
+    /// included. Change a list and its commit together (CoreSource/tests/covers/run.sh checks samples).
+    private static let revisions = [
+        "Nintendo_-_Game_Boy": "f033af49af2d9761d6821aff479bb0ba5feea5e3",
+        "Nintendo_-_Game_Boy_Advance": "23b8665408e767fd3220bfb83fd5ad8dfe1a9aa1",
+        "Nintendo_-_Game_Boy_Color": "2bd66c50dc849f73d8f1e2e6fb90030b417c5c13",
+        "Nintendo_-_Nintendo_3DS": "a1e242aca9d194ba7c168e38e14c637ff206189f",
+        "Nintendo_-_Nintendo_DS": "a119dcab8fa04c9974b9c229eda824318d923322",
+    ]
+
+    /// 94 names are only links to another file, and GitHub serves a link as text, not as the picture:
+    /// `<repo><TAB><name><TAB><the real file>`, keyed "<repo>/<name>". Nil when it can't be read.
+    private static var linkCache: [String: String]?
+    private static func links() -> [String: String]? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let linkCache { return linkCache }
+        guard let text = try? String(contentsOfFile: R.Path.Resource.appendingPathComponent("BoxArts/links.txt"), encoding: .utf8) else { return nil }
+        var result = [String: String]()
+        for line in text.components(separatedBy: "\n") {
+            let parts = line.components(separatedBy: "\t")
+            if parts.count == 3 { result["\(parts[0])/\(parts[1])"] = parts[2] }
+        }
+        linkCache = result
+        return result
+    }
+
     static func imageURL(repo: String, fileName: String) -> URL? {
-        URL(string: "\(imageRoot)/\(repo)/master/Named_Boxarts")?.appendingPathComponent(fileName)
+        let file = links()?["\(repo)/\(fileName)"] ?? fileName
+        return URL(string: "\(imageRoot)/\(repo)/\(revisions[repo] ?? "master")/Named_Boxarts")?.appendingPathComponent(file)
     }
 
     /// `https://thumbnails.libretro.com/<Folder>/Named_Boxarts/<file>` -> the same file on GitHub
-    /// (the repo is the folder name with `_` for spaces). Nil for any other link.
+    /// (the repo is the folder name with `_` for spaces); a GitHub link to "master" -> the pinned commit.
+    /// Nil for any other link, or while the bundled files aren't unpacked (tried again at the next launch).
     static func migratedURL(_ string: String) -> String? {
-        guard let url = URL(string: string), url.host?.lowercased() == "thumbnails.libretro.com" else { return nil }
-        let parts = url.pathComponents.filter { $0 != "/" }
+        guard let url = URL(string: string), links() != nil else { return nil }
+        var parts = url.pathComponents.filter { $0 != "/" }
+        if url.host?.lowercased() == "raw.githubusercontent.com" {
+            guard parts.count >= 5, parts[0] == "libretro-thumbnails", parts[2] == "master", revisions[parts[1]] != nil else { return nil }
+            parts = [parts[1]] + parts[3...]
+        } else if url.host?.lowercased() != "thumbnails.libretro.com" {
+            return nil
+        }
         guard parts.count >= 3, parts[1] == "Named_Boxarts" else { return nil }
         let repo = parts[0].replacingOccurrences(of: " ", with: "_")
         return imageURL(repo: repo, fileName: parts[2...].joined(separator: "/"))?.absoluteString
     }
 
-    /// Covers matched before the move point at thumbnails.libretro.com, which serves nothing now.
+    /// Covers matched before the move point at thumbnails.libretro.com, which serves nothing now, and those
+    /// matched up to build-299 at GitHub's "master", where files get renamed.
     /// Run at launch (`Database.setup`); does nothing once no game has such a link.
     static func migrateStoredCoverURLs() {
         let realm = Database.realm
-        let games = Array(realm.objects(Game.self).filter("onlineCoverUrl CONTAINS[c] %@", "thumbnails.libretro.com"))
+        let games = Array(realm.objects(Game.self).filter("onlineCoverUrl CONTAINS[c] %@ OR onlineCoverUrl CONTAINS[c] %@", "thumbnails.libretro.com", "/master/Named_Boxarts/"))
+            .compactMap { game -> (game: Game, url: String)? in
+                guard let old = game.onlineCoverUrl, let new = migratedURL(old) else { return nil }
+                return (game, new)
+            }
         guard !games.isEmpty else { return }
         try? realm.write {
-            for game in games {
-                if let old = game.onlineCoverUrl, let new = migratedURL(old) {
-                    game.onlineCoverUrl = new
-                }
+            for item in games {
+                item.game.onlineCoverUrl = item.url
             }
         }
-        Log.debug("[OnlineCover] moved \(games.count) cover links to GitHub")
+        Log.debug("[OnlineCover] moved \(games.count) cover links to the pinned GitHub files")
     }
 }
 
@@ -1008,7 +1047,7 @@ enum QoLHackCover {
     static func redrawAfterRename(game: Game) {
         guard game.gameCover != nil,
               let baseString = game.getExtra(key: baseURLKey) as? String,
-              let base = URL(string: baseString) else { return }
+              let base = URL(string: QoLBoxArts.migratedURL(baseString) ?? baseString) else { return }
         let gameID = game.id
         let name = game.displayName
         DispatchQueue.global(qos: .userInitiated).async {

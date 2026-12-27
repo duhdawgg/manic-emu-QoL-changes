@@ -31,10 +31,13 @@ if [ "${COVERS_ONLINE:-1}" = 1 ]; then
   for f in "Nintendo_-_Nintendo_3DS|Pokemon X (USA).png" "Nintendo_-_Nintendo_DS|Pokemon Mystery Dungeon - Blue Rescue Team (USA).png" \
            "Nintendo_-_Nintendo_DS|Call of Atlantis (Europe) (En,Fr,De,Es,It,Nl).png" "Nintendo_-_Game_Boy_Advance|Pokemon - FireRed Version (USA).png" \
            "Nintendo_-_Game_Boy_Color|Legend of Zelda, The - Link's Awakening DX (USA, Europe) (SGB Enhanced) (GB Compatible).png" \
-           "Nintendo_-_Game_Boy|Kirby's Dream Land (USA, Europe).png"; do
+           "Nintendo_-_Game_Boy|Kirby's Dream Land (USA, Europe).png" \
+           "Nintendo_-_Nintendo_3DS|$(awk -F'\t' '$1 ~ /3DS/ {print $3; exit}' "$ROOT/System.core/BoxArts/links.txt")"; do
     repo="${f%%|*}"; name="${f#*|}"
+    rev=$(sed -n "s/^ *\"$repo\": \"\([0-9a-f]\{40\}\)\",/\1/p" "$SWIFT")
+    [ -n "$rev" ] || { echo "FAIL: no pinned commit for $repo"; exit 1; }
     enc=$(python3 -I -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=\"!\$&'()*+,;=:@-._~\"))" "$name")
-    code=$(curl -s -o /dev/null -w "%{http_code}" "https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/Named_Boxarts/$enc" || true)
+    code=$(curl -s -o /dev/null -w "%{http_code}" "https://raw.githubusercontent.com/libretro-thumbnails/$repo/$rev/Named_Boxarts/$enc" || true)
     n=$((n+1)); [ "$code" = 200 ] && ok=$((ok+1)) || echo "  $code $repo/$name"
   done
   echo "$ok/$n covers served by GitHub"
