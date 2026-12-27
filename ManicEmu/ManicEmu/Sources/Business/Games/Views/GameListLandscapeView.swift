@@ -1705,7 +1705,8 @@ class GameListLandscapeView: BaseView {
     func scrollToLastGame() {
         guard games.count > 0 else { return }
         if isCarouselEnabled {
-            carouselLayout.setCurrentPage(games.count - 1, animated: true)
+            //QoL build: the last one shown (a filter or search shows fewer than all games)
+            carouselLayout.setCurrentPage(max(displayGames.count - 1, 0), animated: true)
         } else {
             let lastSection = listView.lastSection
             let itemCounts = collectionView(listView, numberOfItemsInSection: lastSection)

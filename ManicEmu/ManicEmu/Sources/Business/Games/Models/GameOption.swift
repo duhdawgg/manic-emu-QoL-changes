@@ -961,10 +961,13 @@ enum GameOption: Int, CaseIterable {
             return .switch(Settings.defalut.threeDSAdvancedSettingMode ? .on : .off)
             
         case .quickLoadState:
-            if let imageData = firstGame.gameSaveStates.last?.stateCover?.storedData() {
+            //QoL build: the state quick load really loads (PlayViewController.loadState): the newest
+            //by date that isn't deleted, not the last one in the list
+            let newestState = firstGame.gameSaveStates.where({ !$0.isDeleted }).sorted(by: \GameSaveState.date).last
+            if let imageData = newestState?.stateCover?.storedData() {
                 return .image(.image(UIImage(data: imageData)))
             } else {
-                return .chevron(firstGame.gameSaveStates.last?.date.dateTimeString(ofStyle: .short))
+                return .chevron(newestState?.date.dateTimeString(ofStyle: .short))
             }
             
         case .volume:
