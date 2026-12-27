@@ -12,10 +12,12 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 
 ## State (Dec 27 2026)
 - `main` = build-345 (SideStore 2.0.345, Dec 27: build-341 + our own .zip/.7z unpacker, `QoLUnpacker.swift`, and a games list
-  fix). Not tested by the owner yet. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
-- `claude/any-mac` = build-345 + the screen stays on while unpacking + a log line per archive; not built: needs the owner's OK.
-  **Open: importing 2+ zipped games "hangs"**: the owner's log shows build-341 stopping inside a big .7z, before any game is added
-  (slow, auto-lock or stuck: not known; `docs/BUG-HUNT.md`). Security tests: `CoreSource/tests/security/run.sh`.
+  fix). Owner: works, no hang; but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
+  `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
+- `claude/any-mac` = build-345 + faster unpacking (`Dependencies/PLzmaSDK` is now our local copy, see its `QOL.md`), games added one by
+  one as they're unpacked, free space check, screen stays on; not built: needs the owner's OK.
+  Security tests: `CoreSource/tests/security/run.sh`.
+- Later (owner's idea, not started): PS2 with a Bluetooth controller; first make sure controllers work well.
 - Waiting for the owner: tests of build-345, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 

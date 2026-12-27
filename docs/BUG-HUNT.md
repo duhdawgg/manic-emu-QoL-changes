@@ -97,6 +97,11 @@ stopped *inside a .7z*, before any game was added: 12 files stopped in Pokemon U
 lines. So it's the unpacking, not the import, list or covers. Not known: slow with no progress shown, paused by
 auto-lock (nothing kept the screen on), or really stuck. PLzma is built single-threaded (Z7_ST), so a 4 GB game is slow.
 Fixed after build-345 started (so not in it): screen kept on while unpacking, a log line per archive start/end.
+**Build-345 on the owner's phone (video, Dec 27):** no hang; 12 archives, 6 in. Majora's Mask and 5 .zip failed ("Failed to extract",
+bar 69% -> 88% at once) while one .zip worked: most likely a full phone, as everything stayed unpacked (~10 GB) to the end (not proven:
+`import-log.txt` has the error). Next build: each game is imported and its copy removed as soon as it's unpacked, free space is checked
+and waited for, games already in the library (name, size, CRC) aren't unpacked, errors go in the one sheet at the end, .7z on all cores
+(`Dependencies/PLzmaSDK/QOL.md`; 1 GB LZMA2: 6.0 -> 1.7 s on 4 cores here; LZMA (old) archives can't be split).
 
 ## Known, not fixed
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
