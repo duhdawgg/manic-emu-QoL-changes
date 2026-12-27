@@ -229,6 +229,8 @@ class FlexSkinSettingViewController: BaseViewController {
     
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        //QoL: only covered (the camera, for a background): the game must stay paused
+        guard isBeingDismissed || presentedViewController == nil else { return }
         FlexSkinSettingViewController.isShow = false
         didCompletion?(isModified)
     }
@@ -282,7 +284,10 @@ class FlexSkinSettingViewController: BaseViewController {
                     return
                 }
                 Log.debug("开始重置皮肤")
-                let archive = try Archive(url: skinPath, accessMode: .update)
+                //QoL: change a copy; if anything fails on the way, the skin itself stays as it was
+                let tempUrl = URL(fileURLWithPath: R.Path.Temp.appendingPathComponent(skinPath.lastPathComponent))
+                try FileManager.safeCopyItem(at: skinPath, to: tempUrl, shouldReplace: true)
+                let archive = try Archive(url: tempUrl, accessMode: .update)
                 
                 //获取备份数据
                 if let originalInfoEntry = archive["info_flex.json"] {
@@ -310,9 +315,6 @@ class FlexSkinSettingViewController: BaseViewController {
                         try archive.addEntry(with: "info.json", type: .file, uncompressedSize: Int64(resetInfoData.count)) { position, size in
                             return resetInfoData.subdata(in: Data.Index(position)..<Int(position)+size)
                         }
-                        
-                        let tempUrl = URL(fileURLWithPath: R.Path.Temp.appendingPathComponent(skinPath.lastPathComponent))
-                        try FileManager.safeCopyItem(at: skinPath, to: tempUrl)
                         
                         Skin.change { realm in
                             skin.skinData?.deleteAndClean(realm: realm)
@@ -404,7 +406,10 @@ class FlexSkinSettingViewController: BaseViewController {
                 self.isModified = isModified
                 
                 //开始修改皮肤
-                let archive = try Archive(url: skinPath, accessMode: .update)
+                //QoL: change a copy; if anything fails on the way, the skin itself stays as it was
+                let tempUrl = URL(fileURLWithPath: R.Path.Temp.appendingPathComponent(skinPath.lastPathComponent))
+                try FileManager.safeCopyItem(at: skinPath, to: tempUrl, shouldReplace: true)
+                let archive = try Archive(url: tempUrl, accessMode: .update)
                 
                 guard let infoEntry = archive["info.json"] else {
                     UIView.makeToast(message: "Modification failed, skin file error!")
@@ -541,9 +546,6 @@ class FlexSkinSettingViewController: BaseViewController {
                     return newInfoData.subdata(in: Data.Index(position)..<Int(position)+size)
                 }
                 
-                let tempUrl = URL(fileURLWithPath: R.Path.Temp.appendingPathComponent(skinPath.lastPathComponent))
-                try FileManager.safeCopyItem(at: skinPath, to: tempUrl)
-                
                 Skin.change { realm in
                     skin.skinData?.deleteAndClean(realm: realm)
                     skin.skinData = CreamAsset.create(objectID: skin.id, propName: "skinData", url: tempUrl)
@@ -554,10 +556,12 @@ class FlexSkinSettingViewController: BaseViewController {
                 completion?()
             } catch {
                 UIView.makeToast(message: "Modification failed, skin cannot be operated!")
+                completion?() //QoL: or the close button does nothing and the screen can't be left
             }
             
         } else {
             UIView.makeToast(message: "Modification failed—this skin cannot be modified!")
+            completion?()
         }
     }
     
@@ -707,21 +711,21 @@ extension FlexSkinSettingViewController {
     
     private func addBackground(image: UIImage) {
         //Default to adding to the game
+        var oldBackground: FlexBackgroundImage? = nil
         if let gameId,
            let result = Prefference.defalut.getPrefference(kind: .flexBackground,
                                                            storeKey: .orientationKey(gameId: gameId, isLandScape: isLandscapeTraits)),
            case let .flexBackground(background) = result {
-            try? FileManager.default.removeItem(at: background.imageUrl)
+            oldBackground = background
         }
         
+        //QoL: the highest number in use + 1. The last name in the alphabet ("9" after "10") gave a number
+        //already taken, and another game's background was replaced
         var currentIndex: Int = 0
         if let imageNames = try? FileManager.default.contentsOfDirectory(atPath: R.Path.Assets),
-           let lastName = imageNames.filter({ $0.hasPrefix("flex_background_")}).sorted(by: < ).last {
-            let regex = try! NSRegularExpression(pattern: "(\\d+)(?=\\.[^.]+$)")
-            if let match = regex.firstMatch(in: lastName, range: NSRange(lastName.startIndex..., in: lastName)),
-               let range = Range(match.range(at: 1), in: lastName), let index = Int(lastName[range]) {
-                currentIndex = index + 1
-            }
+           let lastIndex = imageNames.filter({ $0.hasPrefix("flex_background_") })
+            .compactMap({ Int($0.deletingPathExtension.components(separatedBy: "_").last ?? "") }).max() {
+            currentIndex = lastIndex + 1
         }
         
         if let data = image.jpegData(compressionQuality: 0.9) {
@@ -739,6 +743,10 @@ extension FlexSkinSettingViewController {
                                                      storeKey: storeKey,
                                                      storeValue: imageUrl.lastPathComponent)
                 background = FlexBackgroundImage(name: imageUrl.lastPathComponent, storeLevel: gameId == nil ? .gameType : .game)
+                //QoL: only once nothing uses the old picture (it can be the console's or everyone's too)
+                if let oldBackground, !Prefference.defalut.valueExists(kind: .flexBackground, value: oldBackground.name) {
+                    try? FileManager.default.removeItem(at: oldBackground.imageUrl)
+                }
             }
         }
     }

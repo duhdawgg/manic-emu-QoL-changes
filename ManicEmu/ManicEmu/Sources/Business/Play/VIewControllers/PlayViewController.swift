@@ -1337,7 +1337,8 @@ extension PlayViewController {
             return
         }
         
-        if let state = state ?? manicGame.gameSaveStates.last {
+        //QoL: the newest by date (imported and restored states are added last, whatever their date)
+        if let state = state ?? manicGame.gameSaveStates.where({ !$0.isDeleted }).sorted(by: \GameSaveState.date).last {
             if !anyVersion, let stateUrl = state.stateData?.filePath,
                let problem = QoLStateVersion.problem(state: stateUrl, romUrl: manicGame.romUrl, gameType: manicGame.gameType) {
                 askAboutStateVersion(state, problem: problem)
@@ -1463,6 +1464,10 @@ extension PlayViewController {
                         self.resumeEmulationAndHandleAudio()
                     }
                     topViewController(in: hostingWindowScene)?.present(vc, animated: true)
+                } else {
+                    //QoL: nothing to edit, so don't leave the game paused
+                    UIView.makeToast(message: R.string.localizable.flexSkinSettingError())
+                    resumeEmulationAndHandleAudio()
                 }
             }
             
