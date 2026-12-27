@@ -223,24 +223,24 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         QoLShortcuts.refreshGameNames()
     }
     
-    /// QoL build: a game link (widget, "Copy game link") or an icon quick action.
-    private func openGameLink(gameID: String) {
+    /// QoL build: a game link (widget, "Copy game link"), an icon quick action or Siri / Shortcuts.
+    static func openGameLink(gameID: String) {
         if PlayViewController.isGaming {
             //a game is running: close it properly first (starting the other one over it
             //would dismiss it without closing it); the same game is left as it is
             PlayViewController.switchToGame(id: gameID)
             return
         }
-        Self.launchGameID = gameID
+        launchGameID = gameID
         //starts it once the app can show it
-        Self.launchPendingGameWhenReady()
+        launchPendingGameWhenReady()
     }
     
     /// QoL build: long-press the app icon > one of the last games (`QoLWidgetWriter.updateQuickActions`).
     private func handleQuickAction(_ shortcutItem: UIApplicationShortcutItem) -> Bool {
         guard shortcutItem.type == QoLWidgetWriter.quickActionType,
               let gameID = shortcutItem.userInfo?["id"] as? String else { return false }
-        openGameLink(gameID: gameID)
+        Self.openGameLink(gameID: gameID)
         return true
     }
     
@@ -320,7 +320,7 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
                     } else if url.host == "widget" {
                         //QoL build: a widget with no game to show only opens the app
                     } else {
-                        openGameLink(gameID: url.lastPathComponent)
+                        Self.openGameLink(gameID: url.lastPathComponent)
                     }
                 }
             }

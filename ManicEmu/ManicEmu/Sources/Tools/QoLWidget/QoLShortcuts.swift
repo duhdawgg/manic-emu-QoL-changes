@@ -76,8 +76,7 @@ struct QoLPlayGameIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        ApplicationSceneDelegate.launchGameID = game.id
-        ApplicationSceneDelegate.launchPendingGameWhenReady()
+        ApplicationSceneDelegate.openGameLink(gameID: game.id) //also when another game is open
         return .result()
     }
 }
@@ -90,12 +89,16 @@ struct QoLContinuePlayingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        //A game is open: that's the last one played
+        guard !PlayViewController.isGaming else { return .result() }
+        //Before the phone's first unlock the library can't be read, and nothing else is touched
+        guard QoLDatabaseSafety.databaseFileReadable else { return .result() }
+        let shipped = Set(System.allCases.map { $0.gameType })
         if let last = Database.realm.objects(Game.self)
             .filter("isDeleted == false AND latestPlayDate != nil")
             .sorted(byKeyPath: "latestPlayDate", ascending: false)
-            .first {
-            ApplicationSceneDelegate.launchGameID = last.id
-            ApplicationSceneDelegate.launchPendingGameWhenReady()
+            .first(where: { shipped.contains($0.gameType) }) {
+            ApplicationSceneDelegate.openGameLink(gameID: last.id)
         }
         return .result()
     }

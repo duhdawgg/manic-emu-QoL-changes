@@ -4901,10 +4901,22 @@ extension PlayViewController {
     /// QoL build: a widget tap or game link while a game runs. The same game: nothing (the app
     /// just comes back to it). Another game: the running one is closed like the menu's Quit
     /// (Resume Games saves its spot first), then the tapped one starts.
-    static func switchToGame(id: String) {
-        guard let current = currentPlayViewController else { return }
+    static func switchToGame(id: String, attempt: Int = 0) {
+        guard let current = currentPlayViewController else {
+            //closed while this waited (below)
+            ApplicationSceneDelegate.launchGameID = id
+            ApplicationSceneDelegate.launchPendingGameWhenReady()
+            return
+        }
         guard !current.manicGame.isInvalidated, current.manicGame.id != id else { return }
-        guard !current.isSavingResumeState, current.onClosed == nil else { return }
+        guard current.onClosed == nil else { return }
+        guard !current.isSavingResumeState else {
+            //its spot is still being saved (just left, or closing; at most 4 s): the tap isn't lost
+            if attempt < 24 {
+                DispatchQueue.main.asyncAfter(delay: 0.25) { switchToGame(id: id, attempt: attempt + 1) }
+            }
+            return
+        }
         guard Database.realm.object(ofType: Game.self, forPrimaryKey: id) != nil else { return }
         current.onClosed = {
             //started like any game link: once the home screen is back, without the Continue? question
