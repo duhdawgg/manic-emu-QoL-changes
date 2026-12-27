@@ -11,14 +11,13 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - `docs/HISTORY.md`: the plain-language story.
 
 ## State (Dec 27 2026)
-- `main` = build-345 (SideStore 2.0.345, Dec 27: build-341 + our own .zip/.7z unpacker, `QoLUnpacker.swift`, and a games list
-  fix). Owner: works, no hang; but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
-  `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
-- `claude/any-mac` = build-345 + faster unpacking (`Dependencies/PLzmaSDK` is now our local copy, see its `QOL.md`), games added one by
-  one as they're unpacked, free space check, screen stays on; not built: needs the owner's OK.
-  Security tests: `CoreSource/tests/security/run.sh`.
+- `main` = `claude/any-mac` = build-350 (SideStore 2.0.350, Dec 27: build-345 + faster unpacking, `Dependencies/PLzmaSDK` is now our
+  local copy (its `QOL.md`), games added one by one as they're unpacked, free space check, screen stays on). Not tested by the owner yet.
+  Build-345 worked without the hang, but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
+  Security tests: `CoreSource/tests/security/run.sh`. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
+- The owner's controller: a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.
 - Later (owner's idea, not started): PS2 with a Bluetooth controller; first make sure controllers work well.
-- Waiting for the owner: tests of build-345, build-320 and build-299 (lists in `docs/NOTES.md`).
+- Waiting for the owner: tests of build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
 ## Systems
