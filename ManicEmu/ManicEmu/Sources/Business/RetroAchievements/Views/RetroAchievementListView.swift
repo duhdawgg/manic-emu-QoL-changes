@@ -234,6 +234,8 @@ extension RetroAchievementListView: UICollectionViewDataSource {
                                          enableForceHide: false, cancelAction: {
                             self.collectionView.reloadData()
                         }, confirmAction: {
+                            //QoL build: also hardcore itself, the switch that was tapped
+                            self.game.enableHarcore = value
                             self.game.enableAchievements = value
                             NotificationCenter.default.post(name: R.NotificationName.QuitGaming, object: nil)
                         })
