@@ -73,11 +73,16 @@ struct WFC: SmartCodable {
                         //如果服务器请求的server不包含PKMClassic 则加上
                         onlineWfcServers.popular = onlineWfcServers.popular + [WFC(name: "PKMClassic", dns: "178.62.43.212", url: "https://pkmnclassic.net", isSelect: false)]
                     }
-                    if let localWfcServers = WfcServers.deserialize(from: Settings.defalut.getExtraString(key: ExtraKey.wfc.rawValue)),
-                        onlineWfcServers.version != localWfcServers.version {
+                    //QoL build: the built-in list counts as the local one until a server is picked (the refresh did nothing before that)
+                    let localWfcServers = WfcServers.getWfcServers()
+                    if onlineWfcServers.version != localWfcServers.version {
                         
                         //如果本地已经有选中的服务 则需要将本地选中的服务迁移到刚刚请求到的新服务列表上
                         var markSelect = false
+                        //QoL build: only the choice made here counts, not the online list's own mark (two could be selected)
+                        for index in onlineWfcServers.popular.indices {
+                            onlineWfcServers.popular[index].isSelect = false
+                        }
                         if let localSelectWFC = localWfcServers.popular.first(where: { $0.isSelect == true }) {
                             for (index, onlineWFC) in onlineWfcServers.popular.enumerated() {
                                 if onlineWFC.url == localSelectWFC.url {
@@ -132,9 +137,21 @@ struct WFC: SmartCodable {
         return wfcServers.popular
     }
     
-    static func resetWFC() {
-//        UserDefaults.standard.removeObject(forKey: MelonDS.wfcIDUserDefaultsKey)
-//        UserDefaults.standard.removeObject(forKey: MelonDS.wfcFlagsUserDefaultsKey)
+    ///QoL build: this did nothing. melonDS DS keeps the DS's WFC identity (what friend codes are tied to) in
+    ///wfcsettings.bin and makes a new one when it's missing. The old file is kept as wfcsettings.old.bin.
+    ///Not for a running game, whose core still holds the old one (WFCSettingView checks). Returns whether it's reset.
+    static func resetWFC() -> Bool {
+        let settingsUrl = URL(fileURLWithPath: R.Path.System.appendingPathComponent("melonDS DS/wfcsettings.bin"))
+        guard FileManager.default.fileExists(atPath: settingsUrl.path) else { return true }
+        let oldUrl = settingsUrl.deletingLastPathComponent().appendingPathComponent("wfcsettings.old.bin")
+        do {
+            try FileManager.safeRemoveItem(at: oldUrl)
+            try FileManager.default.moveItem(at: settingsUrl, to: oldUrl)
+            return true
+        } catch {
+            Log.debug("WFC reset failed: \(error)")
+            return false
+        }
     }
     
     static func currentDNS() -> String {

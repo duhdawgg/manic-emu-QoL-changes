@@ -49,8 +49,14 @@ class WFCSettingView: BaseView {
                                  confirmTitle: R.string.localizable.confirmTitle(),
                                  confirmAction: { [weak self] in
                     guard let self else { return }
-                    WFC.resetWFC()
-                    UIView.makeToast(message: R.string.localizable.toastSuccess())
+                    //QoL build: this showed success without resetting anything
+                    if PlayViewController.isGaming {
+                        UIView.makeToast(message: "Close the game first, then reset.")
+                    } else if WFC.resetWFC() {
+                        UIView.makeToast(message: "WFC configuration reset")
+                    } else {
+                        UIView.makeToast(message: "Couldn't reset the WFC configuration")
+                    }
                 })
             }
         }
