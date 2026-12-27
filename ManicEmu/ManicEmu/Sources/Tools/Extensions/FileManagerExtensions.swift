@@ -23,10 +23,27 @@ extension FileManager {
     static func safeCopyItem(at srcURL: URL, to dstURL: URL, shouldReplace: Bool = false) throws {
         do {
             try completePath(url: dstURL)
-            if shouldReplace {
-                try safeRemoveItem(at: dstURL)
+            let manager = FileManager.default
+            if shouldReplace, manager.fileExists(atPath: dstURL.path) {
+                //QoL: copy first, then swap. The old file (often a save) was deleted before copying, so a
+                //failed copy (full phone, unreadable file) lost it; so did copying a file onto itself.
+                if srcURL.resolvingSymlinksInPath().standardizedFileURL.path == dstURL.resolvingSymlinksInPath().standardizedFileURL.path {
+                    return
+                }
+                let tempURL = dstURL.deletingLastPathComponent().appendingPathComponent(".manic-copy-\(UUID().uuidString)")
+                do {
+                    try manager.copyItem(at: srcURL, to: tempURL)
+                    try safeRemoveItem(at: dstURL)
+                    try manager.moveItem(at: tempURL, to: dstURL)
+                } catch {
+                    if manager.fileExists(atPath: dstURL.path) {
+                        try? safeRemoveItem(at: tempURL)
+                    }
+                    throw error
+                }
+                return
             }
-            try FileManager.default.copyItem(at: srcURL, to: dstURL)
+            try manager.copyItem(at: srcURL, to: dstURL)
         } catch {
             throw error
         }

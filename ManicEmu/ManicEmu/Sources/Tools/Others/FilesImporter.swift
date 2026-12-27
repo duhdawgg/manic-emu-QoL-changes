@@ -270,7 +270,10 @@ extension FilesImporter {
                                              detail: error.localizedDescription,
                                              confirmTitle: R.string.localizable.confirmTitle(),
                                              enableForceHide: false,
-                                             confirmAction: {
+                                             cancelAction: {
+                                //QoL: go on with the other files; Cancel ended the whole import without a word
+                                actionCompletion()
+                            }, confirmAction: {
                                 var url = url
                                 if game.gameType == .j2me,
                                     game.defaultCore == 0,
@@ -279,6 +282,9 @@ extension FilesImporter {
                                 }
                                 if (try? FileManager.safeCopyItem(at: url, to: game.gameSaveUrl, shouldReplace: true)) != nil {
                                     game.markSaveReplaced()
+                                    game.processNDSGameSave()
+                                } else {
+                                    UIView.makeToast(message: "The save couldn't be imported")
                                 }
                                 SyncManager.upload(localFilePath: game.gameSaveUrl.path)
                                 actionCompletion()
@@ -876,6 +882,7 @@ extension FilesImporter {
                         }
                         try FileManager.safeCopyItem(at: url, to: game.gameSaveUrl)
                         game.markSaveReplaced()
+                        game.processNDSGameSave()
                         SyncManager.upload(localFilePath: game.gameSaveUrl.path)
                         completion?(game.id, game.name, nil)
                         return
@@ -1056,7 +1063,7 @@ extension FilesImporter {
                             
                             DispatchQueue.global().async {
                                 for url in unzipUrls {
-                                    if FileType.zip.extensions.contains(url.pathExtension) {
+                                    if FileType.zip.extensions.contains(url.pathExtension.lowercased()) {
                                         var zipInnerResults = [URL]()
                                         if url.pathExtension.lowercased() == "zip" {
                                             
