@@ -1146,7 +1146,7 @@ extension ASListPageView: SectionIndexViewDataSource, SectionIndexViewDelegate {
         sectionIndexView.impact()
         collectionView.panGestureRecognizer.isEnabled = false
         let numberOfSections = collectionView.numberOfSections
-        if numberOfSections < section {
+        if section >= numberOfSections {
             return
         }
         if collectionView.numberOfItems(inSection: section) == 0 {

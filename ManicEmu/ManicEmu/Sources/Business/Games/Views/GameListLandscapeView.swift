@@ -534,16 +534,16 @@ class GameListLandscapeView: BaseView {
             case .title:
                 return sortOrder == .ascending ? game1.name < game2.name : game1.name > game2.name
             case .latestPlayed:
-                let time1 = (game1.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSinceNow
-                let time2 = (game2.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSinceNow
+                let time1 = (game1.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970
+                let time2 = (game2.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970
                 if time1 == time2 {
                     return sortOrder == .ascending ? game1.name < game2.name : game1.name > game2.name
                 }
                 return sortOrder == .ascending ? time1 < time2 : time1 > time2
             case .addTime:
                 return sortOrder == .ascending ?
-                game1.importDate.timeIntervalSinceNow > game2.importDate.timeIntervalSinceNow :
-                game1.importDate.timeIntervalSinceNow < game2.importDate.timeIntervalSinceNow
+                game1.importDate.timeIntervalSince1970 > game2.importDate.timeIntervalSince1970 :
+                game1.importDate.timeIntervalSince1970 < game2.importDate.timeIntervalSince1970
             case .playTime:
                 if game1.totalPlayDuration == game2.totalPlayDuration {
                     return sortOrder == .ascending ? game1.name < game2.name : game1.name > game2.name

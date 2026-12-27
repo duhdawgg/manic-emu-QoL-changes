@@ -371,7 +371,10 @@ class GameListView: BaseView {
         // 数据结果 [GameType: [Game]]
         let sortType = GameSortType(rawValue: Theme.defalut.getExtraInt(key: ExtraKey.gameSortType.rawValue) ?? 0) ?? .title
         let sortOrder = GameSortOrder(rawValue: Theme.defalut.getExtraInt(key: ExtraKey.gameSortOrder.rawValue) ?? 0) ?? .ascending
-        normalDatas = groupGames.mapValues { $0.sorted(by: {
+        //QoL: only systems this build has (an old library can hold others): a group without a place in
+        //sortDatasKeys closed the app at launch
+        let knownGameTypes = Set(sortableGameTypes())
+        normalDatas = groupGames.filter({ knownGameTypes.contains($0.key) }).mapValues { $0.sorted(by: {
             if $0.gameType == .ds {
                 //特殊处理NDS排序 总是保证Home Menu排在首位
                 let priority: [String: Int] = [ Game.DsHomeMenuPrimaryKey: 0, Game.DsiHomeMenuPrimaryKey: 1 ]
@@ -526,8 +529,8 @@ class GameListView: BaseView {
                 return game1.name > game2.name
             }
         case .latestPlayed:
-            let game1LatestPlayTime = (game1.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSinceNow
-            let game2LatestPlayTime = (game2.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSinceNow
+            let game1LatestPlayTime = (game1.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970
+            let game2LatestPlayTime = (game2.latestPlayDate ?? Date(timeIntervalSince1970: 0)).timeIntervalSince1970
             if sortOrder == .ascending {
                 if game1LatestPlayTime == game2LatestPlayTime {
                     return game1.name < game2.name
@@ -541,9 +544,9 @@ class GameListView: BaseView {
             }
         case .addTime:
             if sortOrder == .ascending {
-                return game1.importDate.timeIntervalSinceNow > game2.importDate.timeIntervalSinceNow
+                return game1.importDate.timeIntervalSince1970 > game2.importDate.timeIntervalSince1970
             } else {
-                return game1.importDate.timeIntervalSinceNow < game2.importDate.timeIntervalSinceNow
+                return game1.importDate.timeIntervalSince1970 < game2.importDate.timeIntervalSince1970
             }
         case .playTime:
             if sortOrder == .ascending {
@@ -706,7 +709,11 @@ class GameListView: BaseView {
                 guard let self = self else { return }
                 if let games = games {
                     //重新选中搜索前选中的item
-                    games.forEach { self.collectionView.selectItem(at: self.getIndexPath(for: $0), animated: false, scrollPosition: []) }
+                    games.forEach {
+                        if let indexPath = self.getIndexPath(for: $0) {
+                            self.collectionView.selectItem(at: indexPath, animated: false, scrollPosition: [])
+                        }
+                    }
                     var mode: SelectionType = .selectNone
                     if games.count == self.totalGamesCountForCurrentMode {
                         mode = .selectAll
@@ -733,7 +740,7 @@ class GameListView: BaseView {
         indexView.deselectCurrentItem()
         var willSelectedSection = indexView.selectedSection
         while willSelectedSection != 0,
-              willSelectedSection > collectionView.numberOfSections {
+              willSelectedSection >= collectionView.numberOfSections {
             willSelectedSection -= 1
         }
         indexView.selectItem(at: willSelectedSection)
@@ -842,10 +849,15 @@ class GameListView: BaseView {
 }
 
 extension GameListView: UICollectionViewDataSource {
-    private func sortDatasKeys() -> [GameType] {
+    private func sortableGameTypes() -> [GameType] {
         var predefinedOrder = System.allGameTypes
         predefinedOrder.append(.unknown)
         predefinedOrder.insertVirtualGameTypes()
+        return predefinedOrder
+    }
+    
+    private func sortDatasKeys() -> [GameType] {
+        let predefinedOrder = sortableGameTypes()
         let sortedKeys: [GameType] = predefinedOrder.filter { (isSearchMode ? searchDatas : normalDatas).keys.contains($0) }
         return sortedKeys
     }
@@ -868,6 +880,8 @@ extension GameListView: UICollectionViewDataSource {
     }
     
     private func getIndexPath(for game: Game) -> IndexPath? {
+        //QoL: a folded group shows no games; reloading one there (a cover that just arrived) closed the app
+        if foldedGameTypes[game.effectiveGameType] ?? false { return nil }
         if let results = (isSearchMode ? searchDatas : normalDatas)[game.effectiveGameType] {
             if let section = sortDatasKeys().firstIndex(of: game.effectiveGameType), let row = results.firstIndex(of: game) {
                 return IndexPath(row: row, section: section)
@@ -1272,7 +1286,7 @@ extension GameListView: SectionIndexViewDataSource, SectionIndexViewDelegate {
         sectionIndexView.impact()
         collectionView.panGestureRecognizer.isEnabled = false
         let numberOfSections = collectionView.numberOfSections
-        if numberOfSections < section {
+        if section >= numberOfSections {
             return
         }
         if collectionView.numberOfItems(inSection: section) == 0 {
