@@ -479,6 +479,10 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   match ("Fire Red" = "FireRed", "the"/"version" left out), a one-word box title never matches a longer name, scene
   numbers ("0001 - ") ignored, demos/prototypes last, USA > World > Europe on ties. Its Python twin and checks:
   `CoreSource/tests/covers/run.sh` (28 names, 6 covers fetched from GitHub; keep `match.py` the same as the Swift).
+  **Dec 27: links are pinned.** libretro-thumbnails keeps renaming files on master (495 of our names were a 404 there), so
+  `QoLBoxArts.revisions` holds, per repo, the commit whose Named_Boxarts is exactly our list. 94 names are git symlinks
+  (GitHub serves those as text): `System.core/BoxArts/links.txt` maps them to the real file. Saved "master" links are
+  moved at launch. New lists = new commits + new links.txt, together.
   Same branch: the skin parsing fix from upstream DeltaCore 003a87e (`ControllerSkin.parsedRepresentations`: an unknown
   key next to known display types no longer drops the skin's layouts).
 

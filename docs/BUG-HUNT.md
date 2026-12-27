@@ -30,7 +30,8 @@ commit, tick it here, push.
 `ASListPageView` (783-1634), `GameOption.swift` (440-1760), `SteamGridDBKit` (to 325)
 
 ## Left
-8. DeltaCore `ButtonsDynamicEffectView`, `SwitchView`, `TouchInputView`; ProHUD changes; melonDS DS changes; workflows
+Nothing: the whole list has been read once (Dec 27 2026), incl. DeltaCore's button views, our ProHUD change, our melonDS DS
+changes and both workflows. None of the fixes since build-299 has been compiled for iOS or tried on a phone.
 
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
 
