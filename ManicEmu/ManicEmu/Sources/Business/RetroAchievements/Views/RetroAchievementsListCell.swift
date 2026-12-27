@@ -133,23 +133,12 @@ class RetroAchievementsListCell: UICollectionViewCell {
             view.didSelectIndex = { [weak self] index in
                 guard let self = self else { return }
                 self.isHardcoreList = index == 0
-                self.datas = self.datas.sorted(by: {
-                    if self.isHardcoreList {
-                        if $0.hardcoreUnlocked {
-                            return true
-                        } else if $1.hardcoreUnlocked {
-                            return false
-                        }
-                        return false
-                    } else {
-                        if $0.softcoreUnlocked {
-                            return true
-                        } else if $1.softcoreUnlocked {
-                            return false
-                        }
-                        return false
-                    }
-                })
+                //Unlocked ones first, otherwise as they were
+                self.datas = self.datas.enumerated().sorted(by: {
+                    let first = self.isHardcoreList ? $0.element.hardcoreUnlocked : $0.element.softcoreUnlocked
+                    let second = self.isHardcoreList ? $1.element.hardcoreUnlocked : $1.element.softcoreUnlocked
+                    return first == second ? $0.offset < $1.offset : first
+                }).map({ $0.element })
             }
             return view
         }()
@@ -851,14 +840,8 @@ class RetroAchievementsListCell: UICollectionViewCell {
         let percentage = achievementCount == 0 ? 0.0 : (Double(unlockAchievementCount) / Double(achievementCount) * 100)
         progressLabel.text = String(format: "%.1f%%", percentage)
         progressView.progress = percentage
-        listView.datas = validAchievements.sorted(by: {
-            if $0.hardcoreUnlocked {
-                return true
-            } else if $1.hardcoreUnlocked {
-                return false
-            }
-            return false
-        })
+        //Unlocked ones first, otherwise as they were
+        listView.datas = validAchievements.filter({ $0.hardcoreUnlocked }) + validAchievements.filter({ !$0.hardcoreUnlocked })
         
         achievementsCountLabel.attributedText = {
             let matt = NSMutableAttributedString(string: R.string.localizable.totalAchievements(achievementCount), attributes: [.font: R.Font.Body(emphasis: true), .foregroundColor: R.Color.LabelPrimary])

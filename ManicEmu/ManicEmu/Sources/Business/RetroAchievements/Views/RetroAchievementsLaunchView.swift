@@ -27,6 +27,8 @@ class RetroAchievementsLaunchView: BaseView {
             guard let self else { return }
             if case let .jumpList(game, didClose) = self.loginedAction {
                 if self.showAsSheet {
+                    //QoL build: the list calls didClose when it closes; calling it here too resumed the game under the list
+                    self.isListTakingOver = true
                     self.hide()
                 }
                 RetroAchievementListView.show(game: game, didClose: didClose)
@@ -86,6 +88,7 @@ class RetroAchievementsLaunchView: BaseView {
     
     private let loginedAction: LoginedAction
     private let showClose: Bool
+    private var isListTakingOver = false
     
     required init?(parameters: Any...) {
         self.loginedAction = parameters.compactMap({ $0 as? LoginedAction }).first ?? .jumpProfile
@@ -190,7 +193,7 @@ extension RetroAchievementsLaunchView: ShowableView {
     }
     
     func didHide() {
-        if case .jumpList(_, let didClose) = loginedAction {
+        if !isListTakingOver, case .jumpList(_, let didClose) = loginedAction {
             didClose?()
         }
     }
