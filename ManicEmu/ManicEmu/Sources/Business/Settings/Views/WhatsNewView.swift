@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 26, 2026", changes: [
+        Entry(build: nil, date: "Dec 27, 2026", changes: [
             "The small messages at the top (like the What's New note) go away with a short swipe up or a tap. Before, you had to drag them all the way off the screen, and letting go too early started their timer over.",
             "With 120 Hz on, fast-forward now shows up to 120 frames a second at every speed. Starting a game already in fast-forward could leave it at 60, and 3x to 5x showed fewer than 120.",
             "120 Hz no longer gives up for the rest of a game after the phone got hot or was in Low Power Mode twice.",
@@ -35,6 +35,12 @@ enum QoLChangelog {
             "Time in the background no longer counts as play time, and auto saves no longer pile up copies of the same spot while a game is paused.",
             "Siri and Shortcuts can switch to another game while one is open, and a widget tap right after leaving a game is no longer lost.",
             "Renaming a ROM hack no longer draws over a cover you picked yourself.",
+            "Several save states can be imported at once, and Load without a chosen state takes the newest one by date.",
+            "Importing a save keeps your old one if the copy fails. Files with endings in capitals (.GBA, .ZIP) open too.",
+            "The skin layout editor can always be closed, keeps the skin safe if saving fails, and a new background no longer replaces another game's.",
+            "Fixed crashes in the game list, in some looks' settings, and when RetroAchievements reports a server error.",
+            "Skins: ticking a game under More Games gives it the skin you picked. It could take the game's skin away instead.",
+            "Restore Backup accepts backups that only hold your game list.",
         ]),
         Entry(build: 299, date: "Dec 26, 2026", changes: [
             "The + button on Games opens a short menu: Add Games, Import a Skin, Assign Skins, Wi-Fi Transfer, Paste and Patch a ROM.",
