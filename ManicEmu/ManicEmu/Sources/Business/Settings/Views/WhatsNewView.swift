@@ -20,6 +20,8 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 27, 2026", changes: [
+            "Wi-Fi import now asks for a code: the app shows the name and a new code each time it starts, and you type them on the computer.",
+            "After restoring a whole library, you sign in again (backups no longer keep your passwords).",
             "Importing several games at once no longer hangs: they're added one after another. Each step is written to Logs/import-log.txt (Files app, Manic EMU folder), so if it ever stops, the log shows where.",
             "Importing a game or save from a zip, 7z or rar is safer: a specially made archive can no longer write files outside its own folder.",
             "Importing a 3DS save keeps your old save if the new one can't be unpacked, and says so.",
