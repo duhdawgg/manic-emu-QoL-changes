@@ -432,6 +432,7 @@ class CheatCodeListView: BaseView {
                 realm.delete(selectedDatas)
             }
         }
+        selectedItems.removeAll() //QoL: they're gone
         if datas.count == 0, isEditMode {
             isEditMode = false
         }
