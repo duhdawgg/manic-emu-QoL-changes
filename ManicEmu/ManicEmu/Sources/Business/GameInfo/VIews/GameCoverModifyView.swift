@@ -144,6 +144,7 @@ class GameCoverModifyView: BaseView {
             switch kind {
             case .boxArt:
                 self.game.gameCover?.deleteAndClean(realm: realm)
+                QoLHackCover.coverReplaced(for: self.game)
                 self.game.gameCover = CreamAsset.create(objectID: self.game.id, propName: "gameCover", data: data)
                 self.game.onlineCoverUrl = nil
             case .icon:
@@ -166,6 +167,7 @@ class GameCoverModifyView: BaseView {
             switch kind {
             case .boxArt:
                 self.game.gameCover?.deleteAndClean(realm: realm)
+                QoLHackCover.coverReplaced(for: self.game)
                 self.game.gameCover = nil
                 self.game.onlineCoverUrl = nil
             case .icon:

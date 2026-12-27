@@ -240,6 +240,7 @@ class GameCoverScrapingView: BaseView {
                 guard let game = realm.object(ofType: Game.self, forPrimaryKey: id), !game.isDeleted else { continue }
                 if cover {
                     game.gameCover?.deleteAndClean(realm: realm)
+                    QoLHackCover.coverReplaced(for: game)
                     game.gameCover = nil
                     game.onlineCoverUrl = nil
                 }
@@ -617,6 +618,7 @@ private enum GameCoverScraper {
             guard let game = realm.object(ofType: Game.self, forPrimaryKey: gameID), !game.isDeleted else { return }
             if let coverData {
                 game.gameCover?.deleteAndClean(realm: realm)
+                QoLHackCover.coverReplaced(for: game)
                 game.gameCover = CreamAsset.create(objectID: game.id, propName: "gameCover", data: coverData)
                 game.onlineCoverUrl = nil
                 coverOK = true

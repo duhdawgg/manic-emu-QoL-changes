@@ -983,6 +983,14 @@ enum QoLHackCover {
         }
     }
 
+    /// The game gets another cover (picked, scraped) or none: a rename must not draw over it.
+    /// Inside a Realm write.
+    static func coverReplaced(for game: Game) {
+        guard var extras = try? game.extras?.jsonObject() as? [String: Any],
+              extras.removeValue(forKey: baseURLKey) != nil else { return }
+        game.extras = extras.jsonData()
+    }
+
     /// After a rename: a cover this drew gets the new name. Main thread (the game is the caller's).
     static func redrawAfterRename(game: Game) {
         guard game.gameCover != nil,
@@ -996,7 +1004,11 @@ enum QoLHackCover {
             DispatchQueue.main.async {
                 let realm = Database.realm
                 guard let game = realm.object(ofType: Game.self, forPrimaryKey: gameID),
-                      game.gameCover != nil, game.displayName == name else { return }
+                      game.displayName == name,
+                      let old = game.gameCover?.storedData().flatMap({ UIImage(data: $0)?.cgImage }),
+                      let new = UIImage(data: cover)?.cgImage,
+                      //another size: a cover picked before `coverReplaced` existed, not one drawn here
+                      old.width == new.width, old.height == new.height else { return }
                 try? realm.write {
                     game.gameCover?.deleteAndClean(realm: realm)
                     game.gameCover = CreamAsset.create(objectID: game.id, propName: "gameCover", data: cover)
