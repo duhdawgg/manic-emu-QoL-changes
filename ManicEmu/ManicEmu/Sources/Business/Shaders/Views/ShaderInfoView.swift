@@ -79,9 +79,15 @@ class ShaderInfoView: BaseView {
                     return
                 }
                 editShader.optimizeConfig()
-                try? FileManager.safeCopyItem(at: URL(fileURLWithPath: editShader.changingPath),
+                do {
+                    try FileManager.safeCopyItem(at: URL(fileURLWithPath: editShader.changingPath),
                                               to: URL(fileURLWithPath: editShader.customPath),
                                               shouldReplace: true)
+                } catch {
+                    UIView.makeAlert(detail: R.string.localizable.customShaderSaveFailed(),
+                                     cancelTitle: R.string.localizable.confirmTitle())
+                    return
+                }
                 UIView.makeToast(message: R.string.localizable.customShaderSaveSuccess(editShader.title))
                 didSavedShader?(editShader)
                 self.hide()
