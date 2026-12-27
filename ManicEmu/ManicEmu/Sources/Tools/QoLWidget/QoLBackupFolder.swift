@@ -55,7 +55,21 @@ enum QoLBackupFolder {
     /// Copies a finished backup zip into the chosen folder (background queue). Auto backups there keep the newest few.
     static func copy(_ zip: URL) {
         guard let folder = url else { return }
+        //time to finish when the app goes to the background meanwhile (else half a file could stay there)
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = UIApplication.shared.beginBackgroundTask(withName: "QoLBackupFolder") {
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
         DispatchQueue.global(qos: .utility).async {
+            defer {
+                DispatchQueue.main.async {
+                    if task != .invalid {
+                        UIApplication.shared.endBackgroundTask(task)
+                        task = .invalid
+                    }
+                }
+            }
             let access = folder.startAccessingSecurityScopedResource()
             defer { if access { folder.stopAccessingSecurityScopedResource() } }
             let fileManager = FileManager.default

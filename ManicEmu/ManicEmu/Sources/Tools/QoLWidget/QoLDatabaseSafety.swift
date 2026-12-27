@@ -76,10 +76,14 @@ enum QoLDatabaseSafety {
         let aside = URL(fileURLWithPath: R.Path.Document).appendingPathComponent("Library Problems/\(stamp)")
         do {
             try fm.createDirectory(at: aside, withIntermediateDirectories: true)
-            for suffix in ["", ".lock", ".note", ".management"] {
+            //the library itself first; Realm makes the others again, so they mustn't stop a restore halfway
+            if fm.fileExists(atPath: fileURL.path) {
+                try fm.moveItem(at: fileURL, to: aside.appendingPathComponent(fileURL.lastPathComponent))
+            }
+            for suffix in [".lock", ".note", ".management"] {
                 let url = URL(fileURLWithPath: fileURL.path + suffix)
                 if fm.fileExists(atPath: url.path) {
-                    try fm.moveItem(at: url, to: aside.appendingPathComponent(url.lastPathComponent))
+                    try? fm.moveItem(at: url, to: aside.appendingPathComponent(url.lastPathComponent))
                 }
             }
         } catch {
