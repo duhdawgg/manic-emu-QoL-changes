@@ -143,8 +143,8 @@ class SteamGridDBContentsView: BaseView {
         let options = SteamGridDBImageOptions(type: "game", id: sgdbGame.id, page: page)
         UIView.makeLoading()
         Task { @MainActor [weak self] in
-            guard let self else { return }
             defer { UIView.hideLoading() }
+            guard let self else { return }
             do {
                 let result: SteamGridDBImagePage
                 switch self.currentAssetType() {

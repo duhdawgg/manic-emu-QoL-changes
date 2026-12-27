@@ -393,8 +393,8 @@ class BIOSSelectionView: BaseView {
                         }
                     }
                     DispatchQueue.main.async { [weak self] in
-                        guard let self else { return }
                         UIView.hideLoading()
+                        guard let self else { return }
                         if matchs.count > 0 || mameMatchs.count > 0 {
                             UIView.makeToast(message: R.string.localizable.biosImportSuccess((matchs+mameMatchs).reduce("") { $0 + $1.fileName + "\n" }))
                             

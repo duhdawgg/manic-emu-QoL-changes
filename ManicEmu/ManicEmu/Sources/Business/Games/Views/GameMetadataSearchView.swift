@@ -98,8 +98,8 @@ class GameMetadataSearchView: BaseView {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let searched = GameMetadataKit.searchGameInfo(displayName: text)
             DispatchQueue.main.async {
-                guard let self else { return }
                 UIView.hideLoading()
+                guard let self else { return }
                 self.results = searched
                 self.updateContents()
                 self.listPageView.collectionView.scrollToTop()

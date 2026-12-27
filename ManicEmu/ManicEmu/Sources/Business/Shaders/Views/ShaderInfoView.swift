@@ -40,7 +40,10 @@ class ShaderInfoView: BaseView {
         
         UIView.makeLoading()
         DispatchQueue.main.asyncAfter(delay: 0.35, execute: { [weak self] in
-            guard let self else { return }
+            guard let self else {
+                UIView.hideLoading()
+                return
+            }
             if !PlayViewController.isGaming {
                 self.libretroEngine = LibretroCore.sharedInstance().start(withCustomSaveDir: nil)
                 LibretroCore.sharedInstance().pause()

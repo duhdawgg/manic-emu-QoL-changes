@@ -499,8 +499,8 @@ class RetroAchievementsProfileView: BaseView {
             UIView.makeLoading()
             URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
                 DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
                     UIView.hideLoading()
+                    guard let self else { return }
                     if let data,
                        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                        json["errors"] == nil {

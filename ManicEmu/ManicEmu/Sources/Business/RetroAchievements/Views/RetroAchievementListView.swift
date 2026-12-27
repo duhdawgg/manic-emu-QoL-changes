@@ -86,10 +86,10 @@ class RetroAchievementListView: BaseView {
         CheevosBridge.getCheevosGameInfo(gamePath,
                                          consoleId: game.retroAchievementsConsoleId,
                                          reuseInGameClient: PlayViewController.isGaming) { [weak self] result, cheevosGame in
-            guard let self else { return }
             if didShowLoading {
                 UIView.hideLoading()
             }
+            guard let self else { return }
             if let cheevosGame {
                 self.cheevosGame = cheevosGame
                 self.collectionView.reloadData()

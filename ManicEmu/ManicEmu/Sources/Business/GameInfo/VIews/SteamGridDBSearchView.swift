@@ -144,8 +144,8 @@ class SteamGridDBSearchView: BaseView {
     
     private func performSearch(query: String) {
         Task { @MainActor [weak self] in
-            guard let self else { return }
             defer { UIView.hideLoading() }
+            guard let self else { return }
             do {
                 let results = try await SteamGridDBKit.searchGame(apiKey: self.apiKey, query: query)
                 self.games = results

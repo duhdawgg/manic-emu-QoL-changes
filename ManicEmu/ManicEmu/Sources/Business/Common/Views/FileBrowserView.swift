@@ -377,8 +377,8 @@ class FileBrowserView: BaseView {
         if let provider = provider as? SMBServiceProvider {
             UIView.makeLoading()
             provider.download(paths: items.map({ $0.path })) { [weak self] urls, falures in
-                guard let self = self else { return }
                 UIView.hideLoading()
+                guard let self = self else { return }
                 self.isSelectedAll = false
                 var error = [ImportError]()
                 if !falures.isEmpty {

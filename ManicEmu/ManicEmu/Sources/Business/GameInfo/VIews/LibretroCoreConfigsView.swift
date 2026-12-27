@@ -85,7 +85,10 @@ class LibretroCoreConfigsView: BaseView {
         UIView.makeLoading()
         // Probing a core is slow; delay so the sheet animation can finish first.
         DispatchQueue.main.asyncAfter(delay: 0.35) { [weak self] in
-            guard let self else { return }
+            guard let self else {
+                UIView.hideLoading()
+                return
+            }
             LibretroCore.sharedInstance().workspace = R.Path.Libretro
             self.loadCoreOptions()
             self.listView.updatePage(self.getListPage())
@@ -522,7 +525,10 @@ class LibretroCoreConfigsView: BaseView {
         LibretroCore.sharedInstance().workspace = R.Path.Libretro
         UIView.makeLoading()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self else {
+                UIView.hideLoading()
+                return
+            }
             self.loadCoreOptions(resetOptFile: true)
             if PlayViewController.isGaming {
                 self.applyDisplayedConfigsToRunningCore()
