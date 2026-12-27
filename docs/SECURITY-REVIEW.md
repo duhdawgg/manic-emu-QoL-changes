@@ -101,3 +101,22 @@ hardening (stack protector, `_FORTIFY_SOURCE`) once the cost is measured.
 The shipped 3DS (Azahar) core can't be rebuilt from published source (missing `oaknut` revision and
 the decryption changes — see `CoreSource/azahar/README.md`), so holes inside it can't be patched; keep
 JIT and (where possible) networking off for 3DS hacks until the source is available.
+
+## Second review, merged Dec 27 2026 (not built yet)
+
+One commit per finding; tests: `CoreSource/tests/security/run.sh` (run it after touching any of this).
+It corrects three points above: the upload server (finding 5) and `processGames` did need fixing, and
+the ATS exception (finding 6) is gone because Baidu import was already removed.
+
+- **In-game web requests** (`net_socket_ssl_mbed.c`): certificates are now required (any was accepted, so
+  the RetroAchievements token could be taken on a hostile Wi-Fi); current CA list; Mbed TLS 2.28.10.
+- **Wi-Fi import** (`WebServer`): name `manic` + a new 8-digit code each start, own `/upload` handler with
+  cleaned file names (the library's one allowed `../` and deleted before checking).
+- **Backups** (`QoLDatabaseSafety.writeCopyWithoutSignIns`): no sign-ins in `library.realm`. A new setting
+  that holds a secret must be added there. Backups made before this still contain the password.
+- **Links**: `manicemu://` game lists from other emulators are ignored; `CreamAsset` refuses IDs with `/`;
+  deleting another emulator's game deletes no file. **Restore Backup** checks state names.
+- **Workflows**: actions and R.swift pinned to commits. **Cheat site**: whole host name compared.
+
+Check on the phone after the next build: achievements connect in a game, Wi-Fi import from a computer
+with the code, Back Up Saves then Restore Backup.
