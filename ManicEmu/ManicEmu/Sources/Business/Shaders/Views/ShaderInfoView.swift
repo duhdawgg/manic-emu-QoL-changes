@@ -158,9 +158,11 @@ class ShaderInfoView: BaseView {
             } else if indexPath.section == 3 {
                 let param = editShader.parameters[indexPath.row]
 
+                //QoL: headings in some looks are "parameters" with no steps; opening one closed the app
+                guard param.step > 0, param.maximum > param.minimum else { return }
                 let values = Array(stride(from: Double(param.minimum), through: Double(param.maximum), by: Double(param.step)))
                 let datas = values.map({ $0.roundedDecimal(scale: 4) }).map({ "\($0.stringValue(minFraction: 1, maxFraction: 4))" })
-                let selectedIndex = values.firstIndex(of: Double(param.current)) ?? 0
+                let selectedIndex = values.indices.min(by: { abs(values[$0] - Double(param.current)) < abs(values[$1] - Double(param.current)) }) ?? 0
                 
                 ASSheetView.show(.init(style: .picker(title: param.desc,
                                                       datas: datas,

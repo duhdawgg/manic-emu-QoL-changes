@@ -432,6 +432,8 @@ class ShaderListView: BaseView {
                     selectedShaders.forEach({
                         try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: $0.filePath))
                     })
+                    //QoL: the positions belong to the old list; the next look would end up ticked
+                    selectedItems.removeAll()
                     loadShader()
                 }
             }
@@ -744,19 +746,21 @@ class ShaderListView: BaseView {
     }
     
     private func loadShader(completion: (() -> Void)? = nil) {
-        if currentSource == .retroarch {
+        //QoL: the tab can change while the list is read
+        let source = currentSource
+        if source == .retroarch {
             UIView.makeLoading()
         }
         
         DispatchQueue.global().async { [weak self] in
             guard let self else { return }
-            let results = ShaderManager.getShaders(source: self.currentSource,
+            let results = ShaderManager.getShaders(source: source,
                                                    isGlsl: self.isGlsl,
                                                    includeOriginal: self.initType != .preview)
-            self.normalShaderData[currentSource] = results[currentSource]
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                if self.currentSource == .retroarch {
+                self.normalShaderData[source] = results[source]
+                if source == .retroarch {
                     UIView.hideLoading()
                 }
                 if self.isEditMode, self.currentShaderSections.count == 0 {
