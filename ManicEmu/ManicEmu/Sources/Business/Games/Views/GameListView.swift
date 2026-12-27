@@ -327,10 +327,11 @@ class GameListView: BaseView {
                         }
                     }
                     self.needToStopManufacturerFilter?()
-                }
-                
-                //如果被修改了则更新视图
-                if !modifications.isEmpty {
+                } else if !modifications.isEmpty {
+                    //如果被修改了则更新视图
+                    //QoL: only when nothing was added or removed: that reload shows the changes too. With several
+                    //games imported at once, a cover often arrives together with the next game, and asking for
+                    //single cells right after a full reload isn't safe.
                     let indexPaths = modifications.compactMap({ self.getIndexPath(for: self.games[$0]) })
                     self.collectionView.reloadItems(at: indexPaths)
                 }
