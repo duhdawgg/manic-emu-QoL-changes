@@ -88,13 +88,17 @@ extension GameOption {
                                              confirmTitle: R.string.localizable.confirmTitle(),
                                              enableForceHide: false,
                                              confirmAction: {
-                                try? FileManager.safeCopyItem(at: url, to: firstGame.gameSaveUrl, shouldReplace: true)
+                                if (try? FileManager.safeCopyItem(at: url, to: firstGame.gameSaveUrl, shouldReplace: true)) != nil {
+                                    firstGame.markSaveReplaced()
+                                }
                                 UIView.makeToast(message: R.string.localizable.importGameSaveSuccessTitle())
                                 firstGame.processNDSGameSave()
                                 SyncManager.upload(localFilePath: firstGame.gameSaveUrl.path)
                             })
                         } else {
-                            try? FileManager.safeCopyItem(at: url, to: firstGame.gameSaveUrl, shouldReplace: true)
+                            if (try? FileManager.safeCopyItem(at: url, to: firstGame.gameSaveUrl, shouldReplace: true)) != nil {
+                                firstGame.markSaveReplaced()
+                            }
                             UIView.makeToast(message: R.string.localizable.importGameSaveSuccessTitle())
                             firstGame.processNDSGameSave()
                             SyncManager.upload(localFilePath: firstGame.gameSaveUrl.path)

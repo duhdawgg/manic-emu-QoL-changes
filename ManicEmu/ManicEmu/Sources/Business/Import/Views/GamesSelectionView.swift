@@ -126,7 +126,9 @@ class GamesSelectionView: BaseView {
                        let fixedUrl = Database.fixJ2meJSSave(fileName: game.fileName, url: url) {
                         url = fixedUrl
                     }
-                    try? FileManager.safeCopyItem(at: url, to: game.gameSaveUrl, shouldReplace: true)
+                    if (try? FileManager.safeCopyItem(at: url, to: game.gameSaveUrl, shouldReplace: true)) != nil {
+                        game.markSaveReplaced()
+                    }
                     SyncManager.upload(localFilePath: game.gameSaveUrl.path)
                     UIView.makeToast(message: R.string.localizable.importGameSaveSuccessTitle())
                     completion?()

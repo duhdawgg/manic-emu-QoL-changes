@@ -767,6 +767,28 @@ class Game: Object, ObjectUpdatable {
         }
     }
     
+    /// QoL build: when the in-game save was last replaced from outside (Restore Backup, a save import), as
+    /// seconds since 1970. Resume Games must not load an older spot: it has the old save inside and would
+    /// put it back over the new one.
+    static let saveReplacedKey = "qolSaveReplacedAt"
+    
+    func markSaveReplaced() {
+        updateExtra(key: Self.saveReplacedKey, value: Date().timeIntervalSince1970)
+    }
+    
+    /// When the in-game save's file was last written (3DS: the newest file in its folder).
+    var saveFileDate: Date? {
+        let fileManager = FileManager.default
+        func date(_ path: String) -> Date? {
+            (try? fileManager.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+        }
+        let path = gameSaveUrl.path
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory) else { return nil }
+        guard isDirectory.boolValue else { return date(path) }
+        return (fileManager.subpaths(atPath: path) ?? []).compactMap({ date(path.appendingPathComponent($0)) }).max()
+    }
+    
     var hasGBASlotInsert: Bool {
         guard gameType == .ds else { return false }
         if FileManager.default.fileExists(atPath: romUrl.path + ".slot.gba") {

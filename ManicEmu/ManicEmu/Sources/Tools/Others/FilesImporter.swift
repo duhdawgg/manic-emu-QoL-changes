@@ -273,7 +273,9 @@ extension FilesImporter {
                                    let fixedUrl = Database.fixJ2meJSSave(fileName: game.fileName, url: url) {
                                     url = fixedUrl
                                 }
-                                try? FileManager.safeCopyItem(at: url, to: game.gameSaveUrl, shouldReplace: true)
+                                if (try? FileManager.safeCopyItem(at: url, to: game.gameSaveUrl, shouldReplace: true)) != nil {
+                                    game.markSaveReplaced()
+                                }
                                 SyncManager.upload(localFilePath: game.gameSaveUrl.path)
                                 actionCompletion()
                             })
@@ -869,6 +871,7 @@ extension FilesImporter {
                             url = fixedUrl
                         }
                         try FileManager.safeCopyItem(at: url, to: game.gameSaveUrl)
+                        game.markSaveReplaced()
                         SyncManager.upload(localFilePath: game.gameSaveUrl.path)
                         completion?(game.id, game.name, nil)
                         return
@@ -1162,15 +1165,34 @@ extension FilesImporter {
             }
             
             func extractSaveFiles(archive: ZIPFoundation.Archive) {
+                var titles = Set<String>()
                 for entry in archive {
                     if entry.type == .file && entry.path.hasPrefix("sdmc") {
                         let savePath = R.Path.ThreeDS.appendingPathComponent(entry.path)
                         if FileManager.default.fileExists(atPath: savePath) {
                             try? FileManager.default.removeItem(atPath: savePath)
                         }
-                        let _ = try? archive.extract(entry, to: URL(fileURLWithPath: savePath))
+                        if (try? archive.extract(entry, to: URL(fileURLWithPath: savePath))) != nil,
+                           let title = titleFolder(savePath) {
+                            titles.insert(title)
+                        }
                     }
                 }
+                //QoL: Resume Games mustn't put the old save back over the imported one
+                DispatchQueue.main.async {
+                    for game in Database.realm.objects(Game.self).where({ $0.gameType == ._3ds && !$0.isDeleted }) {
+                        if let title = titleFolder(game.gameSaveUrl.path), titles.contains(title) {
+                            game.markSaveReplaced()
+                        }
+                    }
+                }
+            }
+            
+            /// ".../title/00040000/00055D00/data/..." -> "00040000/00055d00"
+            func titleFolder(_ path: String) -> String? {
+                let parts = path.lowercased().components(separatedBy: "/").filter { !$0.isEmpty }
+                guard let index = parts.lastIndex(of: "title"), parts.count > index + 2 else { return nil }
+                return parts[index + 1] + "/" + parts[index + 2]
             }
             
             if isSaveExist {

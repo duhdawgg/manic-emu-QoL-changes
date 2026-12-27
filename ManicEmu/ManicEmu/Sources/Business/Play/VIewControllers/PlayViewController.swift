@@ -263,15 +263,20 @@ class PlayViewController: GameViewController {
                 }
                 func launchGameByDismissOtherVC() {
                     //Resume Games: offer the spot saved when the game last closed
-                    if saveState == nil, continueWithoutAsking, let resumeState = resumeState(for: game) {
+                    if saveState == nil, continueWithoutAsking, let resumeState = resumeState(for: game),
+                       !inGameSaveIsNewer(than: resumeState, for: game) {
                         //game link: straight on, no question
                         launchGame(saveState: resumeState)
                     } else if saveState == nil, let resumeState = resumeState(for: game) {
                         let formatter = DateFormatter()
                         formatter.dateStyle = .medium
                         formatter.timeStyle = .short
+                        var detail = "Continue from where you left off (\(formatter.string(from: resumeState.date))), or start fresh."
+                        if inGameSaveIsNewer(than: resumeState, for: game), let saved = game.saveFileDate {
+                            detail = "Your in-game save (\(formatter.string(from: saved))) is newer than the spot you left off (\(formatter.string(from: resumeState.date))). Continue goes back to the older spot and replaces that save. Start Fresh uses the newer save."
+                        }
                         UIView.makeAlert(title: "Continue?",
-                                         detail: "Continue from where you left off (\(formatter.string(from: resumeState.date))), or start fresh.",
+                                         detail: detail,
                                          cancelTitle: "Start Fresh",
                                          confirmTitle: "Continue",
                                          enableForceHide: false,
@@ -1162,13 +1167,13 @@ extension PlayViewController {
     private func calculatePlayTime() {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
+            //QoL: Keep Game Open keeps this timer going in the background, where nobody is playing
+            guard UIApplication.shared.applicationState == .active else { return }
             if let latestPlayDate =  manicGame.latestPlayDate {
                 Game.change { realm in
                     self.manicGame.latestPlayDuration = Date().timeIntervalSince1970ms - latestPlayDate.timeIntervalSince1970ms
                     self.manicGame.totalPlayDuration += Double(R.Numbers.AutoSaveGameDuration*1000)
                 }
-            //QoL: Keep Game Open keeps this timer going in the background, where nobody is playing
-            guard UIApplication.shared.applicationState == .active else { return }
                 //QoL: the same time per day, for the info page's week / 30 days line
                 QoLPlayStats.add(seconds: R.Numbers.AutoSaveGameDuration, gameId: self.manicGame.id)
                 Log.debug("记录游戏时间")
@@ -2730,10 +2735,20 @@ extension PlayViewController {
     private static func resumeState(for game: Game) -> GameSaveState? {
         guard resumeGamesEnabled, game.isLibretroType, game.supportSaveState, !game.safeMode else { return nil }
         if game.enableAchievements && game.enableHarcore { return nil }
+        //A save put in from outside (Restore Backup, a save import): older spots would undo it
+        let replacedAt = Date(timeIntervalSince1970: game.getExtraDouble(key: Game.saveReplacedKey) ?? 0)
         return game.gameSaveStates
-            .where({ $0.type == .autoSaveState && !$0.isDeleted })
+            .where({ $0.type == .autoSaveState && !$0.isDeleted && $0.date > replacedAt })
             .sorted(by: \GameSaveState.date, ascending: false)
             .first(where: { ($0.getExtraInt(key: ExtraKey.saveStateCore.rawValue) ?? game.defaultCore) == game.defaultCore })
+    }
+    
+    /// The in-game save was written well after the resume spot: the game stopped without saving its spot (a
+    /// crash, an empty battery), so continuing would also take the in-game save back. A normal quit writes
+    /// the save within seconds of the spot, so a minute apart means more was played.
+    private static func inGameSaveIsNewer(than state: GameSaveState, for game: Game) -> Bool {
+        guard let saved = game.saveFileDate else { return false }
+        return saved.timeIntervalSince(state.date) > 60
     }
     
     ///Settings > Look & Sound > HDR (offered on screens that can show HDR only).
@@ -2907,6 +2922,7 @@ extension PlayViewController {
         }
         //Keep the spot being left as an auto save first, so a long press by mistake can be undone
         //(game menu > Save States, the newest auto save)
+        let started = Date()
         saveState(type: .autoSaveState) { [weak self] in
             DispatchQueue.main.async {
                 guard let self, !newest.isInvalidated else { return }
@@ -2914,6 +2930,8 @@ extension PlayViewController {
                     .where({ $0.type == .autoSaveState && !$0.isDeleted && $0.date >= started }).isEmpty
                 let loadedBefore = self.lastLoadDate
                 self.loadState(newest)
+                //only say so when it did load and the spot was kept (loadState shows its own message)
+                guard kept, self.lastLoadDate != loadedBefore else { return }
                 UIView.makeToast(message: "Loaded your newest save. Where you were is kept as the newest auto save.",
                                  identifier: "qolQuickLoadUndo")
             }
@@ -2925,7 +2943,6 @@ extension PlayViewController {
         for orientation: UIInterfaceOrientation = UIDevice.currentOrientation
     ) -> String {
         switch orientation {
-        let started = Date()
         case .portrait:
             return "0"
         case .landscapeLeft:

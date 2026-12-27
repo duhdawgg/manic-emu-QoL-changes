@@ -273,7 +273,9 @@ enum QoLRestoreBackup {
             guard let game = matched[folder] else { continue }
             switch restoreSave(from: found.root.appendingPathComponent("Saves").appendingPathComponent(folder),
                                to: game, keepingOldIn: beforeRestore.appendingPathComponent(folder)) {
-            case .restored: savesRestored += 1
+            case .restored:
+                savesRestored += 1
+                game.markSaveReplaced() //Resume Games won't put the old save back
             case .same: savesSame += 1
             case .failed: savesFailed += 1
             }
@@ -322,6 +324,7 @@ enum QoLRestoreBackup {
             source = items.first(where: { !isDirectory($0) })
         }
         guard let source else { return .failed }
+        var keptOld: URL? = nil
         if fileManager.fileExists(atPath: target.path) {
             if sameContents(source, target) { return .same }
             do {
@@ -329,6 +332,7 @@ enum QoLRestoreBackup {
                 let kept = keep.appendingPathComponent(target.lastPathComponent)
                 try? fileManager.removeItem(at: kept)
                 try fileManager.moveItem(at: target, to: kept)
+                keptOld = kept
             } catch {
                 return .failed //the old save stays where it was
             }
@@ -338,6 +342,11 @@ enum QoLRestoreBackup {
             try fileManager.copyItem(at: source, to: target)
             return .restored
         } catch {
+            //e.g. the phone is full: put the old save back, or the game would have none
+            if let keptOld {
+                try? fileManager.removeItem(at: target)
+                try? fileManager.moveItem(at: keptOld, to: target)
+            }
             return .failed
         }
     }
