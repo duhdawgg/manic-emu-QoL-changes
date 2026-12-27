@@ -2909,7 +2909,10 @@ extension PlayViewController {
         //(game menu > Save States, the newest auto save)
         saveState(type: .autoSaveState) { [weak self] in
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, !newest.isInvalidated else { return }
+                let kept = !self.manicGame.gameSaveStates
+                    .where({ $0.type == .autoSaveState && !$0.isDeleted && $0.date >= started }).isEmpty
+                let loadedBefore = self.lastLoadDate
                 self.loadState(newest)
                 UIView.makeToast(message: "Loaded your newest save. Where you were is kept as the newest auto save.",
                                  identifier: "qolQuickLoadUndo")
@@ -2922,6 +2925,7 @@ extension PlayViewController {
         for orientation: UIInterfaceOrientation = UIDevice.currentOrientation
     ) -> String {
         switch orientation {
+        let started = Date()
         case .portrait:
             return "0"
         case .landscapeLeft:
