@@ -41,3 +41,12 @@ enum QoLUpload {
         (0..<8).map { _ in String(Int.random(in: 0...9)) }.joined()
     }
 }
+
+enum QoLSignIns {
+    /// A settings `extras` JSON without the given keys. Nil when it can't be read: then store nothing.
+    static func removing(_ keys: [String], from extras: Data) -> Data? {
+        guard var values = (try? JSONSerialization.jsonObject(with: extras)) as? [String: Any] else { return nil }
+        keys.forEach { values[$0] = nil }
+        return try? JSONSerialization.data(withJSONObject: values)
+    }
+}

@@ -292,7 +292,7 @@ extension ShareManager {
         //QoL: the game list itself too (library.realm), so Restore Backup can bring the whole library back
         let libraryCopy = URL(fileURLWithPath: R.Path.Temp).appendingPathComponent("QoLBackupLibrary-\(UUID().uuidString).realm")
         let realm = Database.realm
-        let hasLibraryCopy = realm.configuration.fileURL != nil && (try? realm.writeCopy(toFile: libraryCopy)) != nil
+        let hasLibraryCopy = realm.configuration.fileURL != nil && QoLDatabaseSafety.writeCopyWithoutSignIns(of: realm, to: libraryCopy)
         DispatchQueue.global(qos: qos).async {
             defer { try? FileManager.default.removeItem(at: libraryCopy) }
             let fileManager = FileManager.default

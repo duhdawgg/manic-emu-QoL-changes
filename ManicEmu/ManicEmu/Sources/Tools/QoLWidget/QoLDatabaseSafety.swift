@@ -103,6 +103,47 @@ enum QoLDatabaseSafety {
         return true
     }
 
+    // MARK: Library copy for a backup zip
+    
+    /// Backups get shared and copied to other folders, and the library holds sign-ins in plain text
+    /// (RetroAchievements name, password and token; the SteamGridDB key; old cloud and network services).
+    /// This copy has none of them. The second `writeCopy` matters: Realm keeps deleted values in the
+    /// file's free space, and a copy leaves that out. False (and no file) when any step fails.
+    static func writeCopyWithoutSignIns(of realm: Realm, to target: URL) -> Bool {
+        let work = target.appendingPathExtension("work")
+        defer {
+            for suffix in ["", ".lock", ".note", ".management"] {
+                try? FileManager.default.removeItem(atPath: work.path + suffix)
+            }
+        }
+        do {
+            try realm.writeCopy(toFile: work)
+            try autoreleasepool {
+                var config = realm.configuration
+                config.fileURL = work
+                let copy = try Realm(configuration: config)
+                try copy.write {
+                    for settings in copy.objects(Settings.self) {
+                        guard let extras = settings.extras else { continue }
+                        settings.extras = QoLSignIns.removing([ExtraKey.achievementsUser.rawValue,
+                                                               ExtraKey.steamGridDBAPIKey.rawValue], from: extras)
+                    }
+                    for service in copy.objects(ImportService.self) {
+                        service.token = nil
+                        service.refreshToken = nil
+                        service.password = nil
+                    }
+                }
+                try copy.writeCopy(toFile: target)
+            }
+            return true
+        } catch {
+            log("Library copy for the backup failed: \(error.localizedDescription)")
+            try? FileManager.default.removeItem(at: target)
+            return false
+        }
+    }
+    
     // MARK: Game list from a backup (Restore Backup, with an empty library)
     
     private static var pendingRestoreURL: URL { folder.appendingPathComponent("restore-pending.realm") }
