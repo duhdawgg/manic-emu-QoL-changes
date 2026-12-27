@@ -11,12 +11,12 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - `docs/HISTORY.md`: the plain-language story.
 
 ## State (Dec 27 2026)
-- `main` = build-341 (SideStore 2.0.341, Dec 27: build-320 + import one game at a time with `Logs/import-log.txt`,
-  the third bug pass, 3DS swap keeps screen shapes, the security fixes (end of `docs/SECURITY-REVIEW.md`; tests:
-  `CoreSource/tests/security/run.sh`). Not tested by the owner yet. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
-- `claude/any-mac` = build-341 + a new .zip/.7z unpacker and a games list fix, not built: needs the owner's OK. **Open: importing 2+ games
-  still hangs in build-341** (`docs/BUG-HUNT.md`, cause not proven; `Logs/import-log.txt` would show the step).
-- Waiting for the owner: tests of build-341, build-320 and build-299 (lists in `docs/NOTES.md`).
+- `main` = build-345 (SideStore 2.0.345, Dec 27: build-341 + our own .zip/.7z unpacker, `QoLUnpacker.swift`, and a games list
+  fix). Not tested by the owner yet. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
+- `claude/any-mac` = build-345 + the screen stays on while unpacking + a log line per archive; not built: needs the owner's OK.
+  **Open: importing 2+ zipped games "hangs"**: the owner's log shows build-341 stopping inside a big .7z, before any game is added
+  (slow, auto-lock or stuck: not known; `docs/BUG-HUNT.md`). Security tests: `CoreSource/tests/security/run.sh`.
+- Waiting for the owner: tests of build-345, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
 ## Systems
