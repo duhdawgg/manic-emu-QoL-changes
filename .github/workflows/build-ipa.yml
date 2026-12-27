@@ -25,6 +25,7 @@ jobs:
   # them doesn't start a build. A first line with both [melonds] and [build] is built by
   # build-melonds.yml once the new DS core is committed, so the IPA never ships the old core.
   check:
+    permissions: {}
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
     runs-on: ubuntu-latest
     outputs:
@@ -52,7 +53,9 @@ jobs:
     runs-on: ${{ github.event.inputs.mac || 'xcode-27' }}  # iOS 27 SDK code (UIHinge, UISceneAccessory) is left out on Xcode 26
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false  # the build runs other people's code; it doesn't need the repo's write token
 
       - name: Show Xcode
         run: |
@@ -67,13 +70,13 @@ jobs:
       # packages are exactly the versions in Package.resolved (a change there makes a new key, so
       # they're downloaded again). The app itself is still compiled from scratch every time.
       - name: Keep the R.swift tool between builds
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: /tmp/rswift-bin
           key: rswift-7.8.0-${{ runner.os }}-${{ runner.arch }}-v1
 
       - name: Keep the Swift packages between builds
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('ManicEmu/ManicEmu.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-v1
@@ -91,7 +94,10 @@ jobs:
           else
             echo "R.swift 7.8.0: building it"
             rm -rf /tmp/rswift /tmp/rswift-bin
-            git clone -q --depth 1 --branch 7.8.0 https://github.com/mac-cain13/R.swift /tmp/rswift
+            # tag 7.8.0, by commit: a tag can be moved to other code later
+            git init -q /tmp/rswift
+            git -C /tmp/rswift fetch -q --depth 1 https://github.com/mac-cain13/R.swift a9abc6b0afe0fc4a5a71e1d7d2872143dff2d2f1
+            git -C /tmp/rswift checkout -q FETCH_HEAD
             swift build -c release --package-path /tmp/rswift --product rswift 2>&1 | tail -3
             mkdir -p /tmp/rswift-bin
             cp /tmp/rswift/.build/release/rswift "$RSWIFT"
@@ -231,14 +237,14 @@ jobs:
 
       - name: Upload IPA
         if: steps.build.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: ManicEmu-QoL-unsigned-ipa
           path: ManicEmu-QoL-unsigned.ipa
 
       - name: Upload symbols (the binaries before stripping, for crash reports)
         if: steps.build.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: ManicEmu-QoL-symbols
           path: symbols

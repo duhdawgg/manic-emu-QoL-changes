@@ -25,6 +25,7 @@ jobs:
   # Tags only count in the commit's first line, so a description that merely mentions
   # them doesn't start a build.
   check:
+    permissions: {}
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[melonds')
     runs-on: ubuntu-latest
     outputs:
@@ -51,7 +52,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
 
       - name: Pick newest Xcode
         run: |
@@ -152,7 +153,7 @@ jobs:
 
       - name: Upload built core
         if: steps.build.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: melondsds-libretro-gl-${{ steps.opts.outputs.gl }}
           path: Cores/melondsds.libretro.framework/melondsds.libretro
