@@ -182,6 +182,10 @@ struct EmulatorInteractionKit {
             var games = [Game]()
             let realm = Database.realm
             for mg in fromGames {
+                if games.contains(where: { $0.id == mg.titleId }) {
+                    //QoL build: the same game twice in one list; adding both crashes the database
+                    continue
+                }
                 if let _ = realm.object(ofType: Game.self, forPrimaryKey: mg.titleId) {
                     Log.debug("External game already exists: \(mg.titleId) \(mg.titleName)")
                 } else {
