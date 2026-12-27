@@ -370,7 +370,8 @@ enum QoLRestoreBackup {
     /// Adds one state to the game. False: skipped (already there or unreadable).
     private static func addState(file: URL, info: QoLBackupManifest.State?, to game: Game) -> Bool {
         let name = info?.name ?? file.deletingPathExtension().lastPathComponent
-        guard !name.isEmpty, Database.realm.object(ofType: GameSaveState.self, forPrimaryKey: name) == nil else { return false }
+        //the name comes from the zip and becomes a file name: "./<another state>" would replace that state's file
+        guard QoLSafePath.isPlainName(name), Database.realm.object(ofType: GameSaveState.self, forPrimaryKey: name) == nil else { return false }
         let date: Date
         if let seconds = info?.date {
             date = Date(timeIntervalSince1970: seconds)
