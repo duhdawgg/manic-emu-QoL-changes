@@ -1016,9 +1016,13 @@ extension FilesImporter {
                             } else {
                                 continue
                             }
-                            let dstPath = R.Path.ZipWorkSpace.appendingPathComponent(path)
+                            //QoL security: PLzma extracts at the item's own path (usingItemsFullPath), so a
+                            //crafted 7z entry like "../../x.sav" would escape the work folder ("zip-slip"). Skip it.
+                            guard let destUrl = FileManager.safeUnpackURL(base: R.Path.ZipWorkSpace, entryPath: path) else {
+                                continue
+                            }
+                            let dstPath = destUrl.path
                             Log.debug("构建路径:\(dstPath)")
-                            let destUrl = URL(fileURLWithPath: dstPath)
                             if FileManager.default.fileExists(atPath: dstPath) {
                                 try FileManager.safeRemoveItem(at: destUrl)
                             }
@@ -1738,6 +1742,16 @@ extension FilesImporter {
             do {
                 let decoder = try Decoder(stream: InStream(path: Path(url.path)), fileType: .sevenZ)
                 _ = try decoder.open()
+                //QoL security: extract keeps each item's own path, so refuse the whole archive if any entry
+                //escapes the destination ("zip-slip"), rather than trusting the library to clamp it.
+                let itemCount = try decoder.count()
+                for index in 0..<itemCount {
+                    let itemPath = try decoder.item(at: index).path().description
+                    guard FileManager.safeUnpackURL(base: dest.path, entryPath: itemPath) != nil else {
+                        Log.debug("N-Gage 7z: entry escapes destination, refused: \(itemPath)")
+                        return false
+                    }
+                }
                 return try decoder.extract(to: Path(dest.path), itemsFullPath: true)
             } catch {
                 Log.debug("Failed to extract N-Gage 7z: \(error)")
@@ -1750,7 +1764,10 @@ extension FilesImporter {
                 for entry in try archive.entries() {
                     if entry.directory { continue }
                     let relative = entry.fileName.replacingOccurrences(of: "\\", with: "/")
-                    let fileURL = dest.appendingPathComponent(relative)
+                    //QoL security: skip a rar entry whose name escapes the destination ("zip-slip")
+                    guard let fileURL = FileManager.safeUnpackURL(base: dest.path, entryPath: relative) else {
+                        continue
+                    }
                     try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                     let data = try archive.extract(entry)
                     try data.write(to: fileURL)
