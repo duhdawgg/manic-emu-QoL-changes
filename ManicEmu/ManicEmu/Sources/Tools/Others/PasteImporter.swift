@@ -69,17 +69,16 @@ struct PasteImporter {
                             let dstUrl = URL(fileURLWithPath: R.Path.PasteWorkSpace.appendingPathComponent(fileName))
                             handleDataGroup.enter()
                             itemProvider.loadFileRepresentation(forTypeIdentifier: supportIdentifier) { url, error in
-                                if let url = url {
-                                    do {
-                                        try FileManager.safeCopyItem(at: url, to: dstUrl, shouldReplace: true)
-                                        //复制成功
+                                //QoL: called on a background thread, for several files at once. Without a file (iOS
+                                //couldn't hand it over) the group was never left and the spinner stayed forever
+                                let copied = url.map({ (try? FileManager.safeCopyItem(at: $0, to: dstUrl, shouldReplace: true)) != nil }) ?? false
+                                DispatchQueue.main.async {
+                                    if copied {
                                         urls.append(dstUrl)
-                                        handleDataGroup.leave()
-                                    } catch {
-                                        //复制失败
+                                    } else {
                                         errors.append(.badCopy(fileName: fileName))
-                                        handleDataGroup.leave()
                                     }
+                                    handleDataGroup.leave()
                                 }
                             }
                         }

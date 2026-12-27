@@ -88,6 +88,12 @@ class CloudDriveConnetor {
                             Log.debug("云服务:\(service.title) 获取用户信息成功 \(storeService.extras ?? "")")
                         case .failure(let userFailure):
                             Log.error("云服务:\(service.title) 获取用户信息失败 \(userFailure)")
+                            //QoL: the spinner stayed, without a word
+                            DispatchQueue.main.async {
+                                UIView.hideLoading()
+                                UIView.makeAlert(title: R.string.localizable.errorConnectCloudDrive(),
+                                                 detail: R.string.localizable.reasonConncetCloudDriveFail())
+                            }
                             self?.currentConnector = nil
                             return
                         }

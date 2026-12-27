@@ -448,16 +448,15 @@ extension ApplicationSceneDelegate: UIDropInteractionDelegate {
                         let dstUrl = URL(fileURLWithPath: R.Path.DropWorkSpace.appendingPathComponent(fileName))
                         dispatchGroup.enter()
                         itemProvider.loadFileRepresentation(forTypeIdentifier: supportIdentifier) { url, error in
-                            defer { dispatchGroup.leave() }
-                            if let url = url {
-                                do {
-                                    try FileManager.safeCopyItem(at: url, to: dstUrl, shouldReplace: true)
-                                    //复制成功
+                            //QoL: called on a background thread, for several files at once: the lists are filled on the main one
+                            let copied = url.map({ (try? FileManager.safeCopyItem(at: $0, to: dstUrl, shouldReplace: true)) != nil }) ?? false
+                            DispatchQueue.main.async {
+                                if copied {
                                     urls.append(dstUrl)
-                                } catch {
-                                    //复制失败
+                                } else {
                                     errors.append(.badCopy(fileName: fileName))
                                 }
+                                dispatchGroup.leave()
                             }
                         }
                     }
