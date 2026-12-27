@@ -11,26 +11,27 @@ commit, tick it here, push.
 ## Read in full
 - Play: `PlayViewController`, `AirPlayViewController`, `GameOptionPerform`, `GameOptionsView`, on-screen
   controls, controller/keyboard input, `ControllerSkin`, focus system core, `ExternalSceneDelegate`
-- Games: `GameListView`, `GameListLandscapeView` (330-1450), `GamesViewController`, `GamesSelectionView`
+- Games: `GameListView`, `GameListLandscapeView` , `GamesViewController`, `GamesSelectionView`
 - Game info: `SaveStateListView`, `GameInfoDetailView`, `GameCoverScrapingView`, `GameCoverModifyView`,
   `LibretroCoreConfigsView`, cheats, looks (`Shader*`), skins (`SkinSettingsView`, `FlexSkinSettingViewController`)
 - Data: `Game`, `Database`, `ResourcesKit`, `FilesImporter`, `ShareManager`, `Settings`, `Theme`, `Prefference`, `SpecialCoreOption`
 - App: scene/app delegates, `HomeViewController`, `SettingsListView`, `SettingItem`, `ControllersSettingView`, `GlobalCoreSwitchView`
 - QoL: widget writer, Live Activity, cool-down, play stats, restore backup, Saves tab, cheat list, Shortcuts, state version, keep-alive
-- Tools: web server, paste importer, downloads, cache, music, `ShaderManager`, `StringExtensions`, `OnlineCoverManager` (1-560)
+- Tools: web server, paste importer, downloads, cache, music, `ShaderManager`, `StringExtensions`, `OnlineCoverManager`, `ImageFetcher`, `NDSSaveConverter`,
+  `ZipHandlerView`, `EmulatorInteractionKit`, `ThreeDS`, `StikJITManager`
+- Screens: `HomeTabBar`, `JITSettingView`, `BIOSSelectionView`, `ThemeSettingView`, `GamesToolView`, RetroAchievements, WFC and
+  Pretendo, play history, `ShaderOrderView`, `ShaderPreviewView`, `LibretroCoverSearchView`
 - RetroArch fork: `LibretroCore.m`; `ui_cocoatouch.m` 395-600, 1040-1280, 1599-2610, 2664-3512 (mostly); every change of ours in
   `runloop.c`, `audio/`, `gfx/`, `save.c`, `task_save.c`, `file_stream.c`, `verbosity.c`
 - `QoLAutoBackup`, `QoLBackupFolder`, `QoLDatabaseSafety`, `QoLWidgetShared`, `ManicWidget` (1-420), `GameOptionTypes`, `GameShortCutView`
 
 ## Partly read
-`ThreeDS.swift` (1-900), `BIOSSelectionView` (to 417), `ThemeSettingView` (to 215), `ControllerMappingView` (to 620),
-`ASListPageView` (783-1634), `GameOption.swift` (440-700), `SteamGridDBKit` (to 325)
+`ControllerMappingView` (to 620),
+`ASListPageView` (783-1634), `GameOption.swift` (440-1760), `SteamGridDBKit` (to 325)
 
 ## Left
-4. `GameOption.swift` rest, `GamesToolView` 280-371, `GameListLandscapeView` rest
-5. Rest of the partly read files; `ASSheetView`; `HomeTabBar`; `JITSettingView`; `Tools/JIT` rest
-6. RetroAchievements, online play (WFC), history views, cover search views, `ShaderOrderView`, `ShaderPreviewView`
-7. `Tools/Extensions` rest, `ImageFetcher`, `NDSSaveConverter`, `ZipHandlerView`, `EmulatorInteractionKit`, `Constants`
+5. Rest of the partly read files; `ASSheetView` 1-560; `Tools/JIT` host coordinator
+7. `Tools/Extensions` rest, `Constants`
 8. DeltaCore `ButtonsDynamicEffectView`, `SwitchView`, `TouchInputView`; ProHUD changes; melonDS DS changes; workflows
 
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
