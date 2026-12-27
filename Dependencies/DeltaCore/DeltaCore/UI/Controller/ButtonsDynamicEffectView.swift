@@ -130,15 +130,20 @@ public class ButtonsDynamicEffectView: UIView {
     }
     
     private var previousActivateDate = Date()
+    /// QoL build: a quick second press isn't undone by the first one's delayed release (the button looked let go while held)
+    private var pressCounts = [String: Int]()
     func activateButtonEffect(input: AnyInput) {
         previousActivateDate = Date()
+        pressCounts[input.stringValue, default: 0] += 1
         findItemView(with: input)?.pressEffect(input)
     }
     
     func deactivateButtonEffect(input: AnyInput) {
         let elapsed = Date().timeIntervalSince1970 - previousActivateDate.timeIntervalSince1970
         if elapsed < 0.06 {
+            let pressCount = pressCounts[input.stringValue]
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: {
+                guard self.pressCounts[input.stringValue] == pressCount else { return }
                 self.findItemView(with: input)?.releaseEffect(input)
             })
         } else {
