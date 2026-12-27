@@ -41,6 +41,12 @@ enum QoLChangelog {
             "Fixed crashes in the game list, in some looks' settings, and when RetroAchievements reports a server error.",
             "Skins: ticking a game under More Games gives it the skin you picked. It could take the game's skin away instead.",
             "Restore Backup accepts backups that only hold your game list.",
+            "Covers: almost 500 had stopped loading (Pokemon FireRed, SoulSilver and Diamond among them) because the online cover library renamed its files. They load again, also for games that already had a cover.",
+            "Finding covers uses far less memory with big DS games, and no longer crashes if you delete a game meanwhile.",
+            "Nintendo WFC: Reset really resets now, and refreshing the server list works before you've picked one.",
+            "Importing 3DS system files says so when it fails. It used to report success.",
+            "The quick load button's preview shows the save state it will really load.",
+            "Achievements: turning on Hardcore during a game sticks, and the game stays paused while you look at the list right after logging in.",
         ]),
         Entry(build: 299, date: "Dec 26, 2026", changes: [
             "The + button on Games opens a short menu: Add Games, Import a Skin, Assign Skins, Wi-Fi Transfer, Paste and Patch a ROM.",

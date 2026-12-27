@@ -30,8 +30,6 @@ commit, tick it here, push.
 `ASListPageView` (783-1634), `GameOption.swift` (440-1760), `SteamGridDBKit` (to 325)
 
 ## Left
-5. Rest of the partly read files; `ASSheetView` 1-560; `Tools/JIT` host coordinator
-7. `Tools/Extensions` rest, `Constants`
 8. DeltaCore `ButtonsDynamicEffectView`, `SwitchView`, `TouchInputView`; ProHUD changes; melonDS DS changes; workflows
 
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
