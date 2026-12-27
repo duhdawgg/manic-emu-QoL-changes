@@ -46,6 +46,8 @@ class PlayViewController: GameViewController {
                 DispatchQueue.main.async { [weak self] in
                     guard let self,
                             !self.manicGame.isCitra3DS,
+                            //QoL: a paused game would only add copies of the same spot (and push out older ones)
+                            UIApplication.shared.applicationState == .active, !self.isPaused,
                             Settings.defalut.autoSaveState else { return }
                     self.saveState(type: .autoSaveState)
                 }
@@ -1165,6 +1167,8 @@ extension PlayViewController {
                     self.manicGame.latestPlayDuration = Date().timeIntervalSince1970ms - latestPlayDate.timeIntervalSince1970ms
                     self.manicGame.totalPlayDuration += Double(R.Numbers.AutoSaveGameDuration*1000)
                 }
+            //QoL: Keep Game Open keeps this timer going in the background, where nobody is playing
+            guard UIApplication.shared.applicationState == .active else { return }
                 //QoL: the same time per day, for the info page's week / 30 days line
                 QoLPlayStats.add(seconds: R.Numbers.AutoSaveGameDuration, gameId: self.manicGame.id)
                 Log.debug("记录游戏时间")
