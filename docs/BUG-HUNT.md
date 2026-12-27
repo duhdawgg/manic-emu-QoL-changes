@@ -2,7 +2,7 @@
 
 Owner, Dec 26-27 2026: "Keep checking until you've reviewed all of the code." Clear bugs get fixed on
 `claude/any-mac`, one commit per change (no build tag). Everything is from reading: Swift/ObjC is only
-syntax-checked, nothing compiled for iOS or tried on the phone yet. The first two rounds' fixes are in
+syntax-checked here; build-320 compiled it all, not tried on the phone yet. The first two rounds' fixes are in
 `docs/NOTES.md` ("Next patch"); the third round's are the commits after `45e86714`.
 
 **How to go on:** take the next item from "Left", read it in slices of 300-400 lines, fix, syntax-check,
@@ -31,7 +31,7 @@ commit, tick it here, push.
 
 ## Left
 Nothing: the whole list has been read once (Dec 27 2026), incl. DeltaCore's button views, our ProHUD change, our melonDS DS
-changes and both workflows. None of the fixes since build-299 has been compiled for iOS or tried on a phone.
+changes and both workflows. All of it is in build-320; not tried on a phone yet.
 
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
 

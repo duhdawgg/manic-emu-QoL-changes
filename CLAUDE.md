@@ -11,10 +11,9 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - `docs/HISTORY.md`: the plain-language story.
 
 ## State (Dec 27 2026)
-- `main` = build-299 (SideStore 2.0.299, not tested by the owner yet).
-- `claude/any-mac` = main + the next patch: three rounds of bug fixes, **not built, not compiled for
-  iOS, not approved to build**. Its What's New entry is the `build: nil` one.
-- Waiting for the owner: tests of build-299; whether GitHub app pings arrive at the next build.
+- `main` = build-320 (SideStore 2.0.320: build-299 + all bug hunt fixes, not tested by the owner yet).
+- `claude/any-mac` = the same as main; the next work goes there. The top What's New entry is still `build: nil` (it's 320's).
+- Waiting for the owner: tests of build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
 ## Systems
