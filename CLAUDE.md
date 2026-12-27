@@ -11,9 +11,11 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - `docs/HISTORY.md`: the plain-language story.
 
 ## State (Dec 27 2026)
-- `main` = `claude/any-mac` = build-341 (SideStore 2.0.341, Dec 27: build-320 + import one game at a time with `Logs/import-log.txt`,
+- `main` = build-341 (SideStore 2.0.341, Dec 27: build-320 + import one game at a time with `Logs/import-log.txt`,
   the third bug pass, 3DS swap keeps screen shapes, the security fixes (end of `docs/SECURITY-REVIEW.md`; tests:
   `CoreSource/tests/security/run.sh`). Not tested by the owner yet. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
+- `claude/any-mac` = build-341 + a new .zip/.7z unpacker and a games list fix, not built: needs the owner's OK. **Open: importing 2+ games
+  still hangs in build-341** (`docs/BUG-HUNT.md`, cause not proven; `Logs/import-log.txt` would show the step).
 - Waiting for the owner: tests of build-341, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
@@ -42,7 +44,7 @@ App code: `ManicEmu/ManicEmu/Sources`. RetroArch fork: `Dependencies/Libretro` (
 - Commits end with the attribution lines given in the session's system reminder.
 
 ## Checks on Linux
-- C code: `CoreSource/tests/<gl|fps|fsr|audio|core_stop|timing|refresh|texture_filter|variables|hdr|covers|cheats|autostates>/`
+- C code: `CoreSource/tests/<gl|fps|fsr|audio|core_stop|timing|refresh|texture_filter|variables|hdr|covers|cheats|autostates|unpack>/`
   (`run.sh` or `check.py`). Run the matching ones after touching that code. `timing` can fail when run in parallel.
 - Swift can only be syntax-checked here (`swiftc -frontend -parse`, any Linux Swift 6 toolchain); real
   compiling happens in the build. A failed build publishes nothing.

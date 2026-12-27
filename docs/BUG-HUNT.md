@@ -84,6 +84,13 @@ Fix tried (owner: "just fix it", cause still unproven): `importGame` now runs on
 7z/zip, each game start/done, all done) goes to `Documents/Logs/import-log.txt`. If it still hangs, that
 log shows the last step reached. Not built yet.
 
+**Build 341 (one game at a time) still hangs with 2 games** (owner; one game works), so that wasn't it. No import-log.txt seen yet.
+Next build: new unpacker `QoLUnpacker.swift` (owner's OK: "build that from scratch", ignore .txt, any number of files), test
+`CoreSource/tests/unpack/run.sh`. Measured on Linux with the app's own libraries: 7z 18-200 MB/s depending on the data, zip ~270;
+2-3 archives at a time; solid 7z in one pass. No deadlock seen in the 7z library. Also: no .zip tick list, `MAMEKit` no longer opens a
+missing MAME.db per archive, `GameListView` doesn't call reloadItems right after reloadData (only happened with 2+ games: a cover
+arriving with the next game). **The cause is still not proven.** Not read closely: `ASListPage`, Citra with several 3DS ROMs.
+
 ## Known, not fixed
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
 - Two pasted or dropped files with the same name overwrite each other. Minor.

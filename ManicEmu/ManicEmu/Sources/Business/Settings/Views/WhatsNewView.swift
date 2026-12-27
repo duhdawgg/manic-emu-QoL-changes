@@ -20,9 +20,15 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 27, 2026", changes: [
+            "New unpacker for .zip and .7z: pick as many as you like. Several are unpacked at the same time, with the progress shown.",
+            "Text files, readmes and pictures inside a .zip or .7z are ignored, and you're no longer asked which .zip files to unpack.",
+            "A broken archive no longer gets in the way of the others: you're told which one it was.",
+            "The games list refreshes once, not twice, when several games come in together.",
+        ]),
+        Entry(build: 341, date: "Dec 27, 2026", changes: [
             "Wi-Fi import now asks for a code: the app shows the name and a new code each time it starts, and you type them on the computer.",
             "After restoring a whole library, you sign in again (backups no longer keep your passwords).",
-            "Importing several games at once no longer hangs: they're added one after another. Each step is written to Logs/import-log.txt (Files app, Manic EMU folder), so if it ever stops, the log shows where.",
+            "Games imported together are added one after another. Each step is written to Logs/import-log.txt (Files app, Manic EMU folder), so if it ever stops, the log shows where.",
             "Importing a game or save from a zip, 7z or rar is safer: a specially made archive can no longer write files outside its own folder.",
             "Importing a 3DS save keeps your old save if the new one can't be unpacked, and says so.",
             "Putting a GBA game in the DS slot no longer leaves another GBA game's save there. That save is set aside, and you're told if the game couldn't be put in.",
