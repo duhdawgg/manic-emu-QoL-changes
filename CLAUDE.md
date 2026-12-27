@@ -11,12 +11,10 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - `docs/HISTORY.md`: the plain-language story.
 
 ## State (Dec 27 2026)
-- `main` = build-320 (SideStore 2.0.320: build-299 + all bug hunt fixes, not tested by the owner yet).
-- `claude/any-mac` = main + the third bug pass (`docs/BUG-HUNT.md`) + 3DS swap keeps screen shapes (`docs/NOTES.md`), not built: needs the owner's OK. The top What's New entry (`build: nil`) is for it.
-- **Security fixes merged into `claude/any-mac` Dec 27 (not built, never compiled in Xcode): pull before working.** What changed
-  and what to test: end of `docs/SECURITY-REVIEW.md`. Tests: `CoreSource/tests/security/run.sh`. The next What's New needs the
-  Wi-Fi import code and "sign in again after restoring a whole library". `ipa-signer`'s fixes wait on its `security-review` branch.
-- Waiting for the owner: tests of build-320 and build-299 (lists in `docs/NOTES.md`).
+- `main` = `claude/any-mac` = build-341 (SideStore 2.0.341, Dec 27: build-320 + import one game at a time with `Logs/import-log.txt`,
+  the third bug pass, 3DS swap keeps screen shapes, the security fixes (end of `docs/SECURITY-REVIEW.md`; tests:
+  `CoreSource/tests/security/run.sh`). Not tested by the owner yet. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
+- Waiting for the owner: tests of build-341, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
 ## Systems
