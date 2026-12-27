@@ -55,17 +55,21 @@ class FilesImporter: NSObject {
 
 extension FilesImporter: UIDocumentPickerDelegate {
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        if manualHandle != nil {
-            manualHandle?(urls)
-            manualHandle = nil
+        if let manualHandle {
+            //QoL: cleared first: the handler may open the next file picker with its own handler
+            self.manualHandle = nil
+            cancelHandle = nil
+            manualHandle(urls)
         } else {
             FilesImporter.importFiles(urls: urls, in: scene)
         }
     }
     
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        let cancelHandle = cancelHandle
+        self.cancelHandle = nil
+        manualHandle = nil
         cancelHandle?()
-        cancelHandle = nil
     }
 }
 

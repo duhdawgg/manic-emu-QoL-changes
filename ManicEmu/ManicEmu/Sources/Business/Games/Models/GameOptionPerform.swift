@@ -88,17 +88,21 @@ extension GameOption {
                                              confirmTitle: R.string.localizable.confirmTitle(),
                                              enableForceHide: false,
                                              confirmAction: {
-                                if (try? FileManager.safeCopyItem(at: url, to: firstGame.gameSaveUrl, shouldReplace: true)) != nil {
-                                    firstGame.markSaveReplaced()
+                                guard (try? FileManager.safeCopyItem(at: url, to: firstGame.gameSaveUrl, shouldReplace: true)) != nil else {
+                                    UIView.makeToast(message: "The save couldn't be imported")
+                                    return
                                 }
+                                firstGame.markSaveReplaced()
                                 UIView.makeToast(message: R.string.localizable.importGameSaveSuccessTitle())
                                 firstGame.processNDSGameSave()
                                 SyncManager.upload(localFilePath: firstGame.gameSaveUrl.path)
                             })
                         } else {
-                            if (try? FileManager.safeCopyItem(at: url, to: firstGame.gameSaveUrl, shouldReplace: true)) != nil {
-                                firstGame.markSaveReplaced()
+                            guard (try? FileManager.safeCopyItem(at: url, to: firstGame.gameSaveUrl, shouldReplace: true)) != nil else {
+                                UIView.makeToast(message: "The save couldn't be imported")
+                                return
                             }
+                            firstGame.markSaveReplaced()
                             UIView.makeToast(message: R.string.localizable.importGameSaveSuccessTitle())
                             firstGame.processNDSGameSave()
                             SyncManager.upload(localFilePath: firstGame.gameSaveUrl.path)
@@ -348,6 +352,8 @@ extension GameOption {
                         } else {
                             resumeEmulationIfNeed()
                         }
+                    }, cancelHandle: {
+                        resumeEmulationIfNeed() //QoL: the game stayed paused after Cancel
                     }, in: scene)
                 }, hideAction: { type in
                     if type != .confirm {
@@ -780,7 +786,10 @@ extension GameOption {
             hideSheetInGaming()
 
         case .quickLoadState:
-            if let state = firstGame.gameSaveStates.last(where: { $0.type == .manualSaveState }) {
+            //QoL: the newest by its date; restored or imported states come last in the list whatever their age
+            if let state = firstGame.gameSaveStates
+                .where({ $0.type == .manualSaveState && !$0.isDeleted })
+                .sorted(by: \GameSaveState.date, ascending: false).first {
                 PlayViewController.loadState(state)
                 hideSheetInGaming()
             } else {
@@ -1273,13 +1282,13 @@ extension GameOption {
                             Game.change(action: { _ in game.renderRightEye = index == 0 })
                         } else if self == .pspTexture {
                             game.updateExtra(key: ExtraKey.pspTexture.rawValue, value: index == 0)
-                        } else if self == .ndsSystemType {
+                        } else if self == .ndsMicrophone {
                             game.updateExtra(key: ExtraKey.microphone.rawValue, value: index == 0)
                         } else if self == .volume {
                             Game.change(action: { _ in game.volume = index == 0 })
                         } else if self == .swapScreen {
                             Game.change(action: { _ in game.swapScreen = index == 0 })
-                        } else if self == .ndsSystemType {
+                        } else if self == .hideControls {
                             game.forceFullSkin = index == 0
                             game.updateExtra(key: ExtraKey.forceFullSkin.rawValue, value: index == 0)
                         } else if self == .rewind {
@@ -1899,7 +1908,12 @@ extension GameOption {
                 Game.change { _ in games.forEach({ if $0.speed != .one { $0.speed = .one } }) }
             }
             if PlayViewController.isGaming {
-                PlayViewController.updateSlowMotion(speed: speed)
+                if speed != .off {
+                    //QoL: end a running fast-forward too (this sets the game's slow motion as well)
+                    PlayViewController.updateFastforward(speed: .one)
+                } else {
+                    PlayViewController.updateSlowMotion(speed: speed)
+                }
                 UIView.makeToast(message: speed == .off ? R.string.localizable.gameSettingFastForwardResume() : speed.title, identifier: "gameSpeed")
             }
         }
