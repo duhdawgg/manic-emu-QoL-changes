@@ -28,6 +28,13 @@ enum QoLChangelog {
             "Keep Game Open keeps working after headphones connect or disconnect, and tries to start again after a call.",
             "Changing a DS game's resolution no longer says \"Disconnect from Nintendo WFC\" when you weren't online.",
             "Closing a game right after changing its DS resolution can no longer load that game's spot into the next game.",
+            "A save you restored from a backup or imported stays. Before, Continue or a widget tap could load an older spot and put the old save back over it.",
+            "If a game stopped without saving its spot (a crash, an empty battery) and your in-game save is newer, Manic now says so and asks before continuing from the older spot. Widget taps ask too in that case.",
+            "Restore Backup puts your old save back if the new one can't be written, for example when the phone is full.",
+            "Auto Backup always keeps the biggest backup besides the last 5, so small new ones can't push out the last full one.",
+            "Time in the background no longer counts as play time, and auto saves no longer pile up copies of the same spot while a game is paused.",
+            "Siri and Shortcuts can switch to another game while one is open, and a widget tap right after leaving a game is no longer lost.",
+            "Renaming a ROM hack no longer draws over a cover you picked yourself.",
         ]),
         Entry(build: 299, date: "Dec 26, 2026", changes: [
             "The + button on Games opens a short menu: Add Games, Import a Skin, Assign Skins, Wi-Fi Transfer, Paste and Patch a ROM.",

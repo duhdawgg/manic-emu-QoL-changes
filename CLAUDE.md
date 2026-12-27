@@ -648,6 +648,14 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   the last game's state; Keep Game Open's engine wasn't restarted after a sound output change or a call (`QoLKeepAlive.watchForStops`).
   "Disconnect from Nintendo WFC" on every RES press (owner, Dec 26; seen on the phone): the DS core reports its WFC status anew after a reload
   (`lastWfcStatus` starts at -1 in `core.cpp`), and the app showed any "not connected" as a disconnect; now only after a connection.
+  Second bug hunt (owner, Dec 27: "Find more bugs."; saves, backups, widgets, Siri, covers, skins), also only from reading, not compiled:
+  a restored or imported save was overwritten by the older resume spot (now `Game.markSaveReplaced()`, extras `qolSaveReplacedAt`; `resumeState(for:)`
+  skips older auto states; **any new code that replaces a game's save must call it**); a resume spot over a minute older than the in-game save's file
+  (`Game.saveFileDate`; crash, dead battery) is always asked about, also for game links; `restoreSave` puts the old save back when the copy fails;
+  `QoLAutoBackup.pruneOld` also keeps the biggest one (inside and outside the app); play time and auto saves don't tick in the background (Keep Game
+  Open) and auto saves not while paused; Quick Load's "kept" note only when true; Siri uses `ApplicationSceneDelegate.openGameLink` (switches games)
+  and Continue Playing leaves the locked library alone; `switchToGame` waits while a spot is being saved; built-in cheats aren't added twice;
+  `QoLHackCover.coverReplaced` when a cover is picked or removed; a full phone no longer gets a good library set aside.
 - **Phone notifications:** the session's PushNotification reported "requested" 5 times (Dec 20 and 26) and the owner got none, with
   every permission on and out of the app. Suggested GitHub mobile app > Watch > Releases for build pings.
 
