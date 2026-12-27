@@ -44,8 +44,12 @@ hack is the worry. Found and fixed one real class of bug:
   settings (and plant files a core later reads). An entry only needed a recognized extension to pass.
   The 3DS save path's `hasPrefix("sdmc")` check did not help (`sdmc/../../x` passes it). Fix: one guard,
   `FileManager.safeUnpackURL(base:entryPath:)`, that resolves the path and skips any entry escaping its
-  folder; applied to the game inner-zip import, the 3DS save import and the PSP save import. Linux path test
-  `$S/slip.swift` (8 cases incl. the sdmc bypass and a sibling-prefix trick): all pass.
+  folder; applied to the game inner-zip import, the 3DS save import and the PSP save import. A later sweep
+  (Dec 27) found the same hole in three more sinks and fixed them the same way: the inner **7z** game import
+  and the N-Gage **7z** and **rar** extraction (PLzma's `extract(to:)` and the manual rar join both keep each
+  entry's own path, `usingItemsFullPath` defaulting true). The `.zip` N-Gage path uses `SSZipArchive`, which
+  sanitizes `..` itself. Linux path test `CoreSource/tests/zipslip` (8 cases incl. the sdmc bypass and a
+  sibling-prefix trick): all pass.
 - **Checked, left as is:** skin import unpacks entries in memory (`extract(entry){…}`) with named lookups,
   no disk path from entry names, so it's not zip-slippable (and still works). RomPatcher `WKWebView` loads
   only `127.0.0.1`/`localhost` and sends other links to Safari. `ZIPFoundation.unzipItem` (restore backup)
