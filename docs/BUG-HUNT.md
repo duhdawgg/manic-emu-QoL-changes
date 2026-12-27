@@ -35,6 +35,25 @@ changes and both workflows. All of it is in build-320; not tried on a phone yet.
 
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
 
+## Security pass (Dec 27 2026, after build-320; on `claude/any-mac`, unbuilt)
+Attack surface = a malicious file a user imports (ROM, save, skin, cheat, patch), since a hijacked ROM
+hack is the worry. Found and fixed one real class of bug:
+- **Zip-slip in archive import (fixed).** Zip entries were unpacked with `appendingPathComponent(entry.path)`
+  and extracted to that path, with no `..` check, so a crafted `.zip` with an entry like
+  `../../../Documents/<id>.sav` wrote **outside** the work folder and could clobber a save, the library or
+  settings (and plant files a core later reads). An entry only needed a recognized extension to pass.
+  The 3DS save path's `hasPrefix("sdmc")` check did not help (`sdmc/../../x` passes it). Fix: one guard,
+  `FileManager.safeUnpackURL(base:entryPath:)`, that resolves the path and skips any entry escaping its
+  folder; applied to the game inner-zip import, the 3DS save import and the PSP save import. Linux path test
+  `$S/slip.swift` (8 cases incl. the sdmc bypass and a sibling-prefix trick): all pass.
+- **Checked, left as is:** skin import unpacks entries in memory (`extract(entry){…}`) with named lookups,
+  no disk path from entry names, so it's not zip-slippable (and still works). RomPatcher `WKWebView` loads
+  only `127.0.0.1`/`localhost` and sends other links to Safari. `ZIPFoundation.unzipItem` (restore backup)
+  guards traversal itself. The upload web server (port 6969) is LAN-only, user-started, limited to known
+  extensions, into a wiped folder — out of scope for the ROM-hack threat.
+- **Can't fix by reading:** memory-safety bugs *inside* the cores (DS/3DS). The real defense there is the
+  fuzzing + hardening plan, not a code read.
+
 ## Known, not fixed
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
 - Two pasted or dropped files with the same name overwrite each other. Minor.

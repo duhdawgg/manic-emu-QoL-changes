@@ -92,6 +92,22 @@ extension FileManager {
         }
     }
     
+    /// QoL security: a safe place to unpack a zip entry under `base`. Returns nil when the entry's
+    /// name would escape `base` (a crafted archive with "../" or an absolute path, "zip-slip"), so a
+    /// malicious ROM/save zip can't overwrite files outside the folder it's meant to land in. A prefix
+    /// check like hasPrefix("sdmc") does NOT catch "sdmc/../../x", so callers must use this instead.
+    static func safeUnpackURL(base: String, entryPath: String) -> URL? {
+        let baseURL = URL(fileURLWithPath: base).standardizedFileURL
+        let candidate = baseURL.appendingPathComponent(entryPath).standardizedFileURL
+        // standardized resolves "..", so compare the cleaned paths.
+        var basePath = baseURL.path
+        if !basePath.hasSuffix("/") { basePath += "/" }
+        guard candidate.path == baseURL.path || candidate.path.hasPrefix(basePath) else {
+            return nil
+        }
+        return candidate
+    }
+
     static func safeMergeDirectories(srcURL: URL, dstURL: URL) throws {
         let fileManager = FileManager.default
         

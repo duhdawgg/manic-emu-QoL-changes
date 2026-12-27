@@ -1092,8 +1092,11 @@ extension FilesImporter {
                                                                 continue
                                                             }
                                                             do {
-                                                                let dstPath = R.Path.ZipWorkSpace.appendingPathComponent(entry.decodedPath)
-                                                                let destUrl = URL(fileURLWithPath: dstPath)
+                                                                //QoL security: refuse a zip entry whose name escapes the work folder ("../", "zip-slip")
+                                                                guard let destUrl = FileManager.safeUnpackURL(base: R.Path.ZipWorkSpace, entryPath: entry.decodedPath) else {
+                                                                    continue
+                                                                }
+                                                                let dstPath = destUrl.path
                                                                 if FileManager.default.fileExists(atPath: dstPath) {
                                                                     try FileManager.safeRemoveItem(at: destUrl)
                                                                 }
@@ -1184,9 +1187,14 @@ extension FilesImporter {
                 var files = [(unpacked: URL, savePath: String)]()
                 do {
                     for entry in archive where entry.type == .file && entry.path.hasPrefix("sdmc") {
-                        let unpacked = staging.appendingPathComponent(entry.path)
+                        //QoL security: hasPrefix("sdmc") still lets "sdmc/../../x" through, so resolve both
+                        //the staging path and the final save path and skip any entry that escapes its folder.
+                        guard let unpacked = FileManager.safeUnpackURL(base: staging.path, entryPath: entry.path),
+                              let savePath = FileManager.safeUnpackURL(base: R.Path.ThreeDS, entryPath: entry.path) else {
+                            continue
+                        }
                         _ = try archive.extract(entry, to: unpacked)
-                        files.append((unpacked, R.Path.ThreeDS.appendingPathComponent(entry.path)))
+                        files.append((unpacked, savePath.path))
                     }
                 } catch {
                     Log.debug("3DS save import: unpacking failed, nothing was replaced: \(error)")
@@ -1280,11 +1288,15 @@ extension FilesImporter {
                 for entry in archive {
                     if entry.type == .file {
                         let realPath = entry.path.components(separatedBy: "/")[1...].reduce("") { $0 + "/" + $1 }
-                        let savePath = R.Path.PSPSave.appendingPathComponent(realPath)
+                        //QoL security: refuse a zip entry that escapes the save folder ("../", "zip-slip")
+                        guard let destUrl = FileManager.safeUnpackURL(base: R.Path.PSPSave, entryPath: realPath) else {
+                            continue
+                        }
+                        let savePath = destUrl.path
                         if FileManager.default.fileExists(atPath: savePath) {
                             try? FileManager.default.removeItem(atPath: savePath)
                         }
-                        let _ = try? archive.extract(entry, to: URL(fileURLWithPath: savePath))
+                        let _ = try? archive.extract(entry, to: destUrl)
                     }
                 }
             }

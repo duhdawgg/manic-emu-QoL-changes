@@ -20,6 +20,7 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 27, 2026", changes: [
+            "Importing a game or save from a zip is safer: a specially made zip can no longer write files outside its own folder.",
             "Importing a 3DS save keeps your old save if the new one can't be unpacked, and says so.",
             "Putting a GBA game in the DS slot no longer leaves another GBA game's save there. That save is set aside, and you're told if the game couldn't be put in.",
             "The loading spinner no longer stays forever when a pasted file can't be read, a cloud drive's account can't be loaded, or its screen was closed meanwhile.",
