@@ -808,7 +808,7 @@ static void startGameLog(void) {
     obj.points = (NSInteger)a->points;
     obj.unlockTime = (a->unlock_time ? [NSDate dateWithTimeIntervalSince1970:a->unlock_time] : nil);
     obj.state = (NSInteger)a->state;
-    obj.category = (NSInteger)a->state;
+    obj.category = (NSInteger)a->category;
     obj.bucket = (NSInteger)a->bucket;
     obj.unlocked = (a->unlocked != 0);
     obj.rarity = (CGFloat)a->rarity;
@@ -819,7 +819,7 @@ static void startGameLog(void) {
         obj.unlockedBadgeUrl = [NSString stringWithCString:url1 encoding:NSUTF8StringEncoding];
     }
     char url2[256];
-    if (rc_client_achievement_get_image_url(a, RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED, url2, sizeof(url2)) == RC_OK) {
+    if (rc_client_achievement_get_image_url(a, RC_CLIENT_ACHIEVEMENT_STATE_ACTIVE, url2, sizeof(url2)) == RC_OK) {
         obj.activeBadgeUrl = [NSString stringWithCString:url2 encoding:NSUTF8StringEncoding];
     }
     return obj;
@@ -873,8 +873,10 @@ static void cheevosDidTrigger(uint32_t type, void* object1, void* object2) {
         //发生错误
         if (object1) {
             rc_client_server_error_t *error = (rc_client_server_error_t *)object1;
+            // Manic QoL: copied now; the error is gone by the time the main thread runs the block
+            NSString *message = (error->error_message ? [NSString stringWithUTF8String:error->error_message] : nil) ?: @"RetroAchievements Server Error";
             dispatch_async(dispatch_get_main_queue(), ^{
-                [[NSNotificationCenter defaultCenter] postNotificationName:RetroAchievementsNotification object:error->error_message ? [NSString stringWithUTF8String:error->error_message] : @"RetroAchievements Server Error"];
+                [[NSNotificationCenter defaultCenter] postNotificationName:RetroAchievementsNotification object:message];
             });
         }
     } else if (type == RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_SHOW) {
