@@ -328,7 +328,7 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
         
         DispatchQueue.global().async {
             let allSupportExtentions = FileType.allSupportFileExtension()
-            let fileUrls = URLContexts.map({ $0.url }).filter { $0.scheme == "file" && allSupportExtentions.contains([$0.pathExtension]) }
+            let fileUrls = URLContexts.map({ $0.url }).filter { $0.scheme == "file" && allSupportExtentions.contains($0.pathExtension.lowercased()) }
             if fileUrls.count > 0 {
                 //先复制到本地 确保后续操作有足够权限
                 var newFileUrls = [URL]()

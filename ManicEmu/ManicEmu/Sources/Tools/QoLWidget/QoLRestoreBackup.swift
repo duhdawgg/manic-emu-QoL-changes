@@ -135,7 +135,9 @@ enum QoLRestoreBackup {
         for root in candidates {
             let saves = subfolders(root.appendingPathComponent("Saves"), depth: 2)
             let states = subfolders(root.appendingPathComponent("States"), depth: 2)
-            guard !saves.isEmpty || !states.isEmpty else { continue }
+            //a backup of games without any save yet still has the game list
+            let hasLibrary = fileManager.fileExists(atPath: root.appendingPathComponent(libraryFileName).path)
+            guard !saves.isEmpty || !states.isEmpty || hasLibrary else { continue }
             let manifest = (try? Data(contentsOf: root.appendingPathComponent(QoLBackupManifest.fileName)))
                 .flatMap { try? JSONDecoder().decode(QoLBackupManifest.self, from: $0) }
             return Found(root: root, manifest: manifest, saveFolders: saves, stateFolders: states)

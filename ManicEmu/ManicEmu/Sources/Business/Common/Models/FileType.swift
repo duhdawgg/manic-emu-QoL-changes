@@ -22,7 +22,7 @@ enum FileType {
             self = .gameSave
         } else if FileType.game.extensions.contains(fileExtension.lowercased()) {
             self = .game
-        } else if FileType.zip.extensions.contains(fileExtension) {
+        } else if FileType.zip.extensions.contains(fileExtension.lowercased()) {
             self = .zip
         } else {
             return nil

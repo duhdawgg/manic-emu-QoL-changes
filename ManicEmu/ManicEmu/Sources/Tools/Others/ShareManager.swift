@@ -385,6 +385,8 @@ extension ShareManager {
         } else if result.count > 1 {
             let mergeResultName = "3DS Saves"
             let mergeResultPath = R.Path.ShareWorkSpace.appendingPathComponent(mergeResultName)
+            //QoL: a folder left from an earlier share kept its old saves in the new zip
+            try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: mergeResultPath))
             try? FileManager.default.createDirectory(atPath: mergeResultPath, withIntermediateDirectories: true)
             for url in result {
                 do {
