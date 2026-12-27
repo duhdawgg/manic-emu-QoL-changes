@@ -79,6 +79,10 @@ Info.plist type lists match upstream; `QoLBoxArts` locks don't nest; library-saf
 by reading. Import steps only go to `Log.debug` (not to any file), so a hang leaves no trace. Next: ask
 which system the Zeldas are, whether it's an endless spinner or a frozen screen, and whether 3 unpacked
 ROMs (or 3 plain .zip) at once also hang; option: log each import step to `Documents/Logs`.
+Fix tried (owner: "just fix it", cause still unproven): `importGame` now runs on one serial queue
+(`importGameQueue`), so games are added one after another instead of all at once; each step (start,
+7z/zip, each game start/done, all done) goes to `Documents/Logs/import-log.txt`. If it still hangs, that
+log shows the last step reached. Not built yet.
 
 ## Known, not fixed
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.

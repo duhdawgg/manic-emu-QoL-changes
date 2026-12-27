@@ -80,6 +80,34 @@ extension FilesImporter {
     static var processingHashes = Set<String>()
     private static let stateLock = NSLock()
     
+    //QoL: games are added one at a time (owner, Dec 27: importing 2+ games at once hung). Upstream started
+    //every game on its own thread at once (hashing, copying, database writes and Citra all in parallel).
+    private static let importGameQueue = DispatchQueue(label: "QoL.importGame", qos: .userInitiated)
+    private static let importLogQueue = DispatchQueue(label: "QoL.importLog", qos: .utility)
+    
+    /// QoL: each import step goes to Documents/Logs/import-log.txt (Files > Manic EMU > Logs), so a hang shows where it stopped.
+    static func importLog(_ text: String) {
+        Log.debug("[Import] \(text)")
+        let line = "\(Date()) \(text)\n"
+        importLogQueue.async {
+            let folder = URL(fileURLWithPath: R.Path.Document).appendingPathComponent("Logs")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("import-log.txt")
+            guard let data = line.data(using: .utf8) else { return }
+            //Kept small: started over past 1 MB
+            if let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue, size > 1_000_000 {
+                try? FileManager.default.removeItem(at: url)
+            }
+            if let handle = try? FileHandle(forWritingTo: url) {
+                defer { try? handle.close() }
+                _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: data)
+            } else {
+                try? data.write(to: url)
+            }
+        }
+    }
+    
     private static func tryBeginProcessing(_ hash: String) -> Bool {
         stateLock.lock()
         defer { stateLock.unlock() }
@@ -124,9 +152,11 @@ extension FilesImporter {
         if !silentMode {
             UIView.makeLoading()
         }
+        importLog("Start: \(urls.count) file(s): \(urls.map { $0.lastPathComponent }.joined(separator: ", "))")
         
         //Process the zip file.
         handleZip(urls: urls, silentMode: silentMode) { unzipUrls in
+            importLog("Archives done: \(unzipUrls.count) file(s) to add")
             var urls = urls.filter({ !FileType.zip.extensions.contains($0.pathExtension.lowercased()) }) + unzipUrls
             //First, handle the cue and m3u.
             let (multiFileResultUrls, multiFileResultError, multiFileResultItems) = handleMultiFiles(urls: urls)
@@ -227,6 +257,7 @@ extension FilesImporter {
                 }
             }
             group.notify(queue: .main) {
+                importLog("All files done: \(importGames.count) game(s), \(gameErrors.count + errors.count) error(s)")
                 clearProcessingState()
                 
                 UIView.hideLoading()
@@ -477,8 +508,14 @@ extension FilesImporter {
         }
     }
     
-    private static func importGame(url: URL, items: [URL] = [], completion: ((_ gameId: String?, _ gameName: String?, _ error: ImportError?)->Void)?) {
-        DispatchQueue.global(qos: .userInitiated).async {
+    private static func importGame(url: URL, items: [URL] = [], completion finished: ((_ gameId: String?, _ gameName: String?, _ error: ImportError?)->Void)?) {
+        let fileName = url.lastPathComponent
+        let completion: ((_ gameId: String?, _ gameName: String?, _ error: ImportError?)->Void)? = { gameId, gameName, error in
+            importLog("Game done: \(fileName)" + (error.map { " (error: \($0.localizedDescription))" } ?? ""))
+            finished?(gameId, gameName, error)
+        }
+        importGameQueue.async {
+            importLog("Game start: \(fileName)")
             if isSymbianImportURL(url) {
                 importSymbianGame(url: url, completion: completion)
                 return
@@ -995,6 +1032,7 @@ extension FilesImporter {
                     var sevenZipSnnerResults = [URL]()
                     do {
                         Log.debug("开始解压7z")
+                        importLog("7z unpack: \(url.lastPathComponent)")
                         let archivePath = try Path(url.path)
                         let archivePathInStream = try InStream(path: archivePath)
                         let decoder = try Decoder(stream: archivePathInStream, fileType: .sevenZ)
@@ -1034,8 +1072,10 @@ extension FilesImporter {
                             sevenZipSnnerResults.append(destUrl)
                         }
                         results.append(contentsOf: sevenZipSnnerResults)
+                        importLog("7z done: \(url.lastPathComponent), \(sevenZipSnnerResults.count) file(s)")
                     } catch {
                         Log.debug("解压7z失败:\(error)")
+                        importLog("7z failed: \(url.lastPathComponent): \(error)")
                         DispatchQueue.main.async {
                             UIView.makeToast(message: R.string.localizable.sevenZipDecompressError())
                         }
@@ -1058,7 +1098,9 @@ extension FilesImporter {
             if needToHandleUrls.count > 0 {
                 DispatchQueue.main.async {
                     UIView.hideLoading()
+                    importLog("Asking what to do with \(needToHandleUrls.count) zip(s)")
                     ZipHandlerView.show(urls: needToHandleUrls) { unzipUrls, noActionUrls in
+                        importLog("Zip answer: unpack \(unzipUrls.count), keep \(noActionUrls.count)")
                         results.append(contentsOf: noActionUrls)
                         if unzipUrls.count > 0 {
                             if !silentMode {
