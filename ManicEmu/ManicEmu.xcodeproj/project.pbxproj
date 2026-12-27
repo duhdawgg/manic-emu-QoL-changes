@@ -14058,7 +14058,7 @@
 				5717445C2DA264FF007CCE25 /* XCRemoteSwiftPackageReference "zstd" */,
 				571BB9382DA44D6B00830134 /* XCRemoteSwiftPackageReference "SwiftSDL2" */,
 				575A39CA2DCCFA6B00B28FC2 /* XCRemoteSwiftPackageReference "SwiftSoup" */,
-				570A27FE2DCF03CF001249C6 /* XCRemoteSwiftPackageReference "PLzmaSDK" */,
+				5A1D6E7000000000000001C0 /* XCLocalSwiftPackageReference "../Dependencies/PLzmaSDK" */,
 				5706B0BC2DFDE4570066122E /* XCRemoteSwiftPackageReference "BlurUIKit" */,
 				57B5923A2FD072C3003C4235 /* XCRemoteSwiftPackageReference "SnapKit" */,
 				57B5923E2FD07394003C4235 /* XCRemoteSwiftPackageReference "SwifterSwift" */,
@@ -17589,6 +17589,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Dependencies/DeltaCore;
 		};
+		5A1D6E7000000000000001C0 /* XCLocalSwiftPackageReference "../Dependencies/PLzmaSDK" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Dependencies/PLzmaSDK;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -17598,14 +17602,6 @@
 			requirement = {
 				kind = exactVersion;
 				version = 1.1.1;
-			};
-		};
-		570A27FE2DCF03CF001249C6 /* XCRemoteSwiftPackageReference "PLzmaSDK" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Daiuno/PLzmaSDK.git";
-			requirement = {
-				branch = master;
-				kind = branch;
 			};
 		};
 		5713306A2D91AFE00043C28A /* XCRemoteSwiftPackageReference "XCGLogger" */ = {
@@ -18042,7 +18038,6 @@
 		};
 		570A27FF2DCF03CF001249C6 /* PLzmaSDK */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 570A27FE2DCF03CF001249C6 /* XCRemoteSwiftPackageReference "PLzmaSDK" */;
 			productName = PLzmaSDK;
 		};
 		5713306B2D91AFE00043C28A /* ObjcExceptionBridging */ = {

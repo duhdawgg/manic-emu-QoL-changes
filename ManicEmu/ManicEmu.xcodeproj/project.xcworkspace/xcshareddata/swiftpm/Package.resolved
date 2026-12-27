@@ -379,15 +379,6 @@
       }
     },
     {
-      "identity" : "plzmasdk",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Daiuno/PLzmaSDK.git",
-      "state" : {
-        "branch" : "master",
-        "revision" : "bf5378f2256fec18799f98efb74a1ff6dcec07a6"
-      }
-    },
-    {
       "identity" : "r.swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mac-cain13/R.swift",
