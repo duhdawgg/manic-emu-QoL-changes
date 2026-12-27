@@ -149,10 +149,7 @@ class PlayHistoryView: BaseView {
     ///构造符合UI展示的数据源
     private func updateDatas(games: Results<Game>) {
         let datas = games.sorted {
-            if let date1 = $0.latestPlayDate, let date2 = $1.latestPlayDate {
-                return date1 > date2
-            }
-            return true
+            ($0.latestPlayDate ?? .distantPast) > ($1.latestPlayDate ?? .distantPast)
         }
         histories = datas
         favouriteGame = games.sorted(by: { $0.totalPlayDuration > $1.totalPlayDuration }).first
