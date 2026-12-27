@@ -1815,7 +1815,8 @@ extension PlayViewController {
                     if cheatsTxt.isEmpty  {
                         try? FileManager.safeRemoveItem(at: URL(fileURLWithPath: cheatFilePath))
                     } else {
-                        try? cheatsTxt.write(toFile: cheatFilePath, atomically: true, encoding: .utf8)
+                        //QoL: also makes the cheats folder if it isn't there yet
+                        try? cheatsTxt.writeWithCompletePath(to: cheatFilePath)
                         UIView.makeToast(message: R.string.localizable.gameCheatActivateSuccess(String.successMessage(from: enableCheats)))
                     }
                 }

@@ -407,11 +407,11 @@ class CheatCodeListView: BaseView {
         return  cheats.sorted(by: {
             switch sortType {
             case .nameAscending:
-                return $0.name <= $1.name
+                return $0.name < $1.name
             case .nameDescending:
                 return $0.name > $1.name
             case .dateAscending:
-                return $0.id <= $1.id
+                return $0.id < $1.id
             case .dateDescending:
                 return $0.id > $1.id
             case .status:
