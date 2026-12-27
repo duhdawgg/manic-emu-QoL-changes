@@ -72,6 +72,13 @@ and `importSave` calls its completion; cover matching is off the main thread (~0
 ZipHandlerView sheet, `needToHandleUrls`); 3DS ROMs hashed/read by Citra on several threads at once;
 `markSaveReplaced` (a Realm write) called from a background thread in `importSave`. Next: ask the owner
 which systems/files (zips? 3DS?) and get a game log (`Documents/Logs`) from a hang.
+Owner's case: three Zelda games, each in a .7z. Checked since: the 7z unpack in `handleZip` is upstream's
+code plus only the zip-slip guard (no new exit; completion always runs); 7z needs no ZipHandlerView;
+Info.plist type lists match upstream; `QoLBoxArts` locks don't nest; library-safety `Database.realm` and
+`backUp` don't block imports; PlatformSelectionView isn't reached for .gb/.gbc/.gba. Still no cause found
+by reading. Import steps only go to `Log.debug` (not to any file), so a hang leaves no trace. Next: ask
+which system the Zeldas are, whether it's an endless spinner or a frozen screen, and whether 3 unpacked
+ROMs (or 3 plain .zip) at once also hang; option: log each import step to `Documents/Logs`.
 
 ## Known, not fixed
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
