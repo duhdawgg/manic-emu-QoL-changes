@@ -307,16 +307,12 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
                     Log.debug("OAuth鉴权回调")
                     OAuthSwift.handle(url: url)
                 } else if scheme == R.Strings.ManicScheme {
-                    if let host = url.host, host == R.Strings.MeloNXScheme {
-                        EmulatorInteractionKit.processGames(type: .meloNX, callbackUrl: url)
-                    } else if let host = url.host, host == R.Strings.XeniOSScheme {
-                        EmulatorInteractionKit.processGames(type: .xeniOS, callbackUrl: url)
-                    } else if let host = url.host, host == R.Strings.DukeXScheme {
-                        EmulatorInteractionKit.processGames(type: .dukeX, callbackUrl: url)
-                    } else if let host = url.host, host == R.Strings.ARMSX2Scheme {
-                        EmulatorInteractionKit.processGames(type: .armsx2, callbackUrl: url)
-                    } else if let host = url.host, host == R.Strings.MeloCafeScheme {
-                        EmulatorInteractionKit.processGames(type: .melocafe, callbackUrl: url)
+                    //QoL build: game lists sent back by other emulators (melonx, xenios, dukex, armsx2, melocafe)
+                    //aren't taken any more. Nothing here asks for them, and any web page could open such a link
+                    //to add made-up games with file names of its choice.
+                    if let host = url.host, [R.Strings.MeloNXScheme, R.Strings.XeniOSScheme, R.Strings.DukeXScheme,
+                                             R.Strings.ARMSX2Scheme, R.Strings.MeloCafeScheme].contains(host) {
+                        Log.debug("Ignored a game list link from \(host)")
                     } else if url.host == "widget" {
                         //QoL build: a widget with no game to show only opens the app
                     } else {

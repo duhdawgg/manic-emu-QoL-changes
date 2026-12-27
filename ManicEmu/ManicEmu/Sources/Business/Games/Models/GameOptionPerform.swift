@@ -136,6 +136,9 @@ extension GameOption {
                                 if !game.ngageRelativeFiles.isEmpty {
                                     game.uninstallFromSymbianStorage()
                                 }
+                            } else if game.gameType.externalType {
+                                //QoL: a game of another emulator has no file here; its name came from outside
+                                //and may point at one of Manic's own files
                             } else if !game.isUrlGame, game.isRomExtsts {
                                 if game.gameType == ._3ds, game.fileExtension.lowercased() == "app", let range = game.romUrl.path.range(of: "/content/") {
                                     let gamePath = String(game.romUrl.path[...range.lowerBound])
@@ -169,7 +172,7 @@ extension GameOption {
                                 game.deleteJ2meSaves()
                             } else if game.gameType == .dos {
                                 game.deleteDosFiles()
-                            } else {
+                            } else if !game.gameType.externalType {
                                 if game.isSaveExtsts {
                                     if game.gameType == .psp, let code = game.gameCodeForPSP {
                                         // PSP saves may span multiple folders.

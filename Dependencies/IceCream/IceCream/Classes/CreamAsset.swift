@@ -75,6 +75,12 @@ public class CreamAsset: Object {
                                  shouldOverwrite: true)
     }
 
+    /// Manic QoL: the ID becomes a file name, so one with "/" in it (from a link or a backup) would
+    /// write, or first delete, a file outside the asset folder or of another object.
+    static func isSafeID(_ objectID: String) -> Bool {
+        !objectID.isEmpty && !objectID.contains("/") && !objectID.contains("\0")
+    }
+
     // MARK: - Factory methods
     
     /// Creates a new CreamAsset for the given object id with Data
@@ -86,6 +92,7 @@ public class CreamAsset: Object {
     ///   - shouldOverwrite: Whether to try and save the file even if an existing file exists for the same object ID.
     /// - Returns: A CreamAsset if it was successful
     public static func create(objectID: String, propName: String, data: Data, shouldOverwrite: Bool = true) -> CreamAsset? {
+        guard isSafeID(objectID) else { return nil }
         let creamAsset = CreamAsset(objectID: objectID,
                                     propName: propName)
         do {
@@ -136,6 +143,7 @@ public class CreamAsset: Object {
     ///   - shouldOverwrite: Whether to try and save the file even if an existing file exists for the same object.
     /// - Returns: The CreamAsset if creates successful
     public static func create(objectID: String, propName: String, url: URL, shouldOverwrite: Bool = true) -> CreamAsset? {
+        guard isSafeID(objectID) else { return nil }
         let creamAsset = CreamAsset(objectID: objectID, propName: propName)
         if shouldOverwrite {
             do {
