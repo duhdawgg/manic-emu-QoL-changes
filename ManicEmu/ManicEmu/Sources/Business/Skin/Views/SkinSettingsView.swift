@@ -309,8 +309,10 @@ class SkinSettingsView: BaseView {
                                     let game = games[index]
                                     let storeKey = Prefference.StoreKey.orientationKey(gameId: game.id, isLandScape: !self.isPortraitSkinPage)
                                     let isSelected: Bool
-                                    if let _ = Prefference.defalut.getPrefference(kind: .skin,
-                                                                                  storeKey: storeKey)?.skinValue?.skinId {
+                                    //QoL: only when it's this skin. A game with another skin of its own shows
+                                    //unticked, and ticking it removed that skin instead of setting this one
+                                    if Prefference.defalut.getPrefference(kind: .skin,
+                                                                          storeKey: storeKey)?.skinValue?.skinId == selectedSkin.id {
                                         //unselected
                                         Prefference.defalut.deletePrefference(kind: .skin,
                                                                               storeKey: storeKey)
@@ -558,6 +560,9 @@ class SkinSettingsView: BaseView {
     private func updateDatas() {
         portraitSkins.removeAll()
         landscapeSkins.removeAll()
+        //QoL: worked out again below. An old position could lie past the end of the new list
+        portraitUsingIndex = nil
+        landscapeUsingIndex = nil
         //添加皮肤
         let reuseSkinGameType = self.gameType.reuseSkinGameType
         let skins = allSkins.filter({
