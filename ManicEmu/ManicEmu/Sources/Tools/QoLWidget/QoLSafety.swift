@@ -50,3 +50,11 @@ enum QoLSignIns {
         return try? JSONSerialization.data(withJSONObject: values)
     }
 }
+
+enum QoLSite {
+    /// True for https pages of `domain` and its subdomains, not for "gamehacking.org.example.com".
+    static func isPage(_ url: URL?, of domain: String) -> Bool {
+        guard let url, url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
+        return host == domain || host.hasSuffix("." + domain)
+    }
+}

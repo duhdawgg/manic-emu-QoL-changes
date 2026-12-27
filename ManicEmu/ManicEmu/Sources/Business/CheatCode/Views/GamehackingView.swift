@@ -342,7 +342,7 @@ class GamehackingView: BaseView {
     }
     
     private static func isGameDetailPageURL(_ url: URL?) -> Bool {
-        guard let url, url.host?.contains("gamehacking.org") == true else { return false }
+        guard let url, QoLSite.isPage(url, of: "gamehacking.org") else { return false }
         let path = url.path
         guard path.hasPrefix("/game/") else { return false }
         let gameID = path.dropFirst("/game/".count)
