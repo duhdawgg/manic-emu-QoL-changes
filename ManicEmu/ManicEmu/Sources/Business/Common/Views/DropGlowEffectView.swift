@@ -41,41 +41,25 @@ struct GlowEffect: View {
     var body: some View {
         ZStack {
             EffectNoBlur(gradientStops: gradientStops, width: 6)
-                .onAppear {
-                    // Start a timer to update the gradient stops every second
-                    Timer.scheduledTimer(withTimeInterval: 0.9, repeats: true) { _ in
-                        withAnimation(.easeInOut(duration: 1.0)) {
-                            gradientStops = GlowEffect.generateGradientStops()
-                        }
-                    }
-                }
+                .task { await keepChanging(every: 0.9, duration: 1.0) }
             Effect(gradientStops: gradientStops, width: 9, blur: 4)
-                .onAppear {
-                    // Start a timer to update the gradient stops every second
-                    Timer.scheduledTimer(withTimeInterval: 1.1, repeats: true) { _ in
-                        withAnimation(.easeInOut(duration: 1.2)) {
-                            gradientStops = GlowEffect.generateGradientStops()
-                        }
-                    }
-                }
+                .task { await keepChanging(every: 1.1, duration: 1.2) }
             Effect(gradientStops: gradientStops, width: 11, blur: 12)
-                .onAppear {
-                    // Start a timer to update the gradient stops every second
-                    Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
-                        withAnimation(.easeInOut(duration: 1.6)) {
-                            gradientStops = GlowEffect.generateGradientStops()
-                        }
-                    }
-                }
+                .task { await keepChanging(every: 1.5, duration: 1.6) }
             Effect(gradientStops: gradientStops, width: 15, blur: 15)
-                .onAppear {
-                    // Start a timer to update the gradient stops every second
-                    Timer.scheduledTimer(withTimeInterval: 1.9, repeats: true) { _ in
-                        withAnimation(.easeInOut(duration: 2.0)) {
-                            gradientStops = GlowEffect.generateGradientStops()
-                        }
-                    }
-                }
+                .task { await keepChanging(every: 1.9, duration: 2.0) }
+        }
+    }
+    
+    /// QoL: ends with the view (these were timers that kept running for good after every drag)
+    @MainActor
+    private func keepChanging(every seconds: Double, duration: Double) async {
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: duration)) {
+                gradientStops = GlowEffect.generateGradientStops()
+            }
         }
     }
     
@@ -111,7 +95,11 @@ class AnimatedGradient: ObservableObject {
     @Published var gradientStops: [Gradient.Stop] = AnimatedGradient.generateGradientStops()
 
     func startAnimation() {
-        Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
+        Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
             withAnimation(.easeInOut(duration: 1.6)) {
                 self.gradientStops = AnimatedGradient.generateGradientStops()
             }
