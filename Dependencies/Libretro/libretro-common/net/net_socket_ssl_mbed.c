@@ -160,7 +160,9 @@ int ssl_socket_connect(void *state_data,
                MBEDTLS_SSL_PRESET_DEFAULT) != 0)
       return -1;
 
-   mbedtls_ssl_conf_authmode(&state->conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
+   /* Manic QoL: was VERIFY_OPTIONAL with the result ignored, so any certificate was accepted and
+    * anyone on the same network could read the RetroAchievements token. */
+   mbedtls_ssl_conf_authmode(&state->conf, MBEDTLS_SSL_VERIFY_REQUIRED);
    mbedtls_ssl_conf_ca_chain(&state->conf, &state->ca, NULL);
    mbedtls_ssl_conf_rng(&state->conf, mbedtls_ctr_drbg_random, &state->ctr_drbg);
    mbedtls_ssl_conf_dbg(&state->conf, ssl_debug, stderr);
@@ -181,11 +183,9 @@ int ssl_socket_connect(void *state_data,
          return -1;
    }
 
+   /* Never hand back a connection whose certificate didn't check out */
    if ((flags = mbedtls_ssl_get_verify_result(&state->ctx)) != 0)
-   {
-      char vrfy_buf[512];
-      mbedtls_x509_crt_verify_info(vrfy_buf, sizeof(vrfy_buf), "  ! ", flags);
-   }
+      return -1;
 
    return state->net_ctx.fd;
 }
