@@ -248,6 +248,11 @@ final class StikJITHostCoordinator {
                 return
             }
             if openExternalDebugger() {
+                //QoL build: nothing calls back from here, so let later requests through (they waited forever)
+                DispatchQueue.main.async { [weak self] in
+                    self?.acquireBusy = false
+                    self?.startNextAcquire()
+                }
                 return
             }
             completion(false, R.string.localizable.notInstall("StikDebug"))
