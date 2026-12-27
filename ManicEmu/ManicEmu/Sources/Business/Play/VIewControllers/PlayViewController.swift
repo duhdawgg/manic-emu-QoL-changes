@@ -136,6 +136,9 @@ class PlayViewController: GameViewController {
     private var isWFCConnect = false
     ///是否处于硬核模式
     private var isHardcoreMode = false
+    ///QoL: loadConfig has run. It can wait for JIT (up to a minute when a game is opened right after
+    ///another one closed); the core must not start before it, or it runs with the last game's options.
+    private var isConfigLoaded = false
     ///是否是首次设置GB的调色盘
     private var isFirstTimeSetGBPalette = true;
     ///DS (melonDS DS): the renderer the running core was started with ("software" or "opengl").
@@ -500,6 +503,10 @@ class PlayViewController: GameViewController {
         notificationTokens.append(center.addObserver(forName: .externalGameControllerDidDisconnect, object: nil, queue: .main) { [weak self] notification in
             guard let self else { return }
             //手柄断开连接
+            //QoL: what was held when the controller went away would stay pressed in the game
+            if let controller = notification.object as? any GameController {
+                self.releaseHeldInputs(of: controller)
+            }
             if ExternalGameControllerManager.shared.connectedControllers.count == 0 {
                 self.manicGame.forceFullSkin = false
                 self.updateSkin()
@@ -524,21 +531,26 @@ class PlayViewController: GameViewController {
         })
         notificationTokens.append(center.addObserver(forName: UIScene.didDisconnectNotification, object: nil, queue: .main) { [weak self] notification in
             //投屏结束
-            self?.updateAirPlay()
+            //QoL: after the TV scene's delegate has cleaned up, whichever of the two iOS tells first
+            DispatchQueue.main.async { [weak self] in self?.updateAirPlay() }
         })
         notificationTokens.append(center.addObserver(forName: UIScene.willDeactivateNotification, object: nil, queue: .main) { [weak self] notification in
             //进入后台
             guard let self = self else { return }
             //QoL: iOS may close the app later while it's in the background, so keep the spot now,
             //while the game is still on screen (its picture is read from the GPU, not allowed in the background)
-            self.saveResumeStateOnLeaving()
+            if Self.isPhoneScene(notification) {
+                self.saveResumeStateOnLeaving()
+            }
             self.pauseEmulationIfNeed()
         })
-        notificationTokens.append(center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+        notificationTokens.append(center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { notification in
             //QoL: Settings > Gameplay > Keep Game Open (QoLKeepAlive)
+            guard Self.isPhoneScene(notification) else { return }
             QoLKeepAlive.appEnteredBackground()
         })
-        notificationTokens.append(center.addObserver(forName: UIScene.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+        notificationTokens.append(center.addObserver(forName: UIScene.willEnterForegroundNotification, object: nil, queue: .main) { notification in
+            guard Self.isPhoneScene(notification) else { return }
             QoLKeepAlive.appWillEnterForeground()
         })
         notificationTokens.append(center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] notification in
@@ -786,6 +798,10 @@ class PlayViewController: GameViewController {
             if self.manicGame.gameType == .psp {
                 LibretroCore.sharedInstance().updateRunningCoreConfigs(["ppsspp_cheats": "enabled"], flush: false)
             }
+            //QoL: what hardcore mode had kept off, without having to restart the game
+            self.updateQuickSaveButton()
+            self.updateCheatCodes()
+            self.updateRewind()
         }))
         notificationTokens.append(center.addObserver(forName: R.NotificationName.TurnOffAlwaysShowProgress, object: nil, queue: .main, using: {
             //关闭进度常驻
@@ -895,11 +911,22 @@ class PlayViewController: GameViewController {
         LibretroCore.sharedInstance().forbitJIT = manicGame.safeMode
 #if SIDE_LOAD
         StikJITHostCoordinator.shared.acquireIfNeeded(game: manicGame) { [weak self] in
-            guard let self else { return }
+            guard let self, !self.isConfigLoaded else { return }
+            self.isConfigLoaded = true
             self.loadConfig()
             self.updateSkin()
         }
+        if !isConfigLoaded, StikJITManager.shared.jitLaunchMode == .externalDebugger {
+            //The external debugger normally starts the app again, and nothing calls back here
+            DispatchQueue.main.asyncAfter(delay: 3) { [weak self] in
+                guard let self, !self.isConfigLoaded else { return }
+                self.isConfigLoaded = true
+                self.loadConfig()
+                self.updateSkin()
+            }
+        }
 #else
+        isConfigLoaded = true
         loadConfig()
         updateSkin()
 #endif
@@ -1669,16 +1696,20 @@ extension PlayViewController {
     
     /// Release mapped core / function keys so pause does not leave a stuck input.
     private func releaseHeldExternalCoreInputs() {
-        guard let emulatorCore else { return }
         for controller in ExternalGameControllerManager.shared.connectedControllers {
-            let held = controller.activatedInputs
-            for (physicalInput, _) in held {
-                if let mapped = controller.mappedInput(for: physicalInput, receiver: emulatorCore) {
-                    emulatorCore.gameController(controller, didDeactivate: mapped)
-                }
-                if let mapped = controller.mappedInput(for: physicalInput, receiver: self) {
-                    gameController(controller, didDeactivate: mapped)
-                }
+            releaseHeldInputs(of: controller)
+        }
+    }
+    
+    private func releaseHeldInputs(of controller: any GameController) {
+        guard let emulatorCore else { return }
+        let held = controller.activatedInputs
+        for (physicalInput, _) in held {
+            if let mapped = controller.mappedInput(for: physicalInput, receiver: emulatorCore) {
+                emulatorCore.gameController(controller, didDeactivate: mapped)
+            }
+            if let mapped = controller.mappedInput(for: physicalInput, receiver: self) {
+                gameController(controller, didDeactivate: mapped)
             }
         }
     }
@@ -3107,7 +3138,8 @@ extension PlayViewController {
                 updateNDSCursor()
             }
         } else {
-            if let _ = ExternalSceneDelegate.airPlayViewController, let gameMetalView {
+            //QoL: by where the picture is; the TV's view controller may be gone already
+            if let gameMetalView, gameMetalView.superview !== view {
                 gameMetalView.removeFromSuperview()
                 view.insertSubview(gameMetalView, belowSubview: controllerView)
                 updateLibretroViews()
@@ -3244,9 +3276,10 @@ extension PlayViewController {
                 }
             }
             updateDualScreenViews()
-        } else {
+        } else if isConfigLoaded {
             DispatchQueue.main.asyncAfter(delay: 0.35) { [weak self] in
-                guard let self = self else { return }
+                //QoL: updateSkin can come twice within the 0.35 s; start the game once
+                guard let self = self, self.gameMetalView == nil else { return }
                 
                 //为了适配PSKM GB GBC GBA的存档路径进行特别处理
                 var customSaveDir: String? = nil
@@ -3545,7 +3578,9 @@ extension PlayViewController {
         let shaderPath = shaderRelativePath(dsRenderMode: dsRenderMode)
         let isOriginalShader = shaderPath == nil
         
-        if ExternalSceneDelegate.isAirPlaying {
+        //QoL: only with the picture on the TV. With the AirPlay setting off the phone is mirrored: the
+        //game stays on the phone, and the TV layout (its size is 0 then) would leave the screens black
+        if isGameViewOnTV {
             guard let hostingWindow else { return }
             let layoutType = Settings.defalut.airPlayLayout
             var layout: String = ""
@@ -3773,6 +3808,11 @@ extension PlayViewController {
     
     ///Whether the game view is on the TV (updateAirPlay puts it there when AirPlay is on in the
     ///settings).
+    ///QoL: scene notifications also come from the TV's scene (AirPlay), which can stop on its own
+    private static func isPhoneScene(_ notification: Notification) -> Bool {
+        (notification.object as? UIScene)?.session.role == .windowApplication
+    }
+    
     private var isGameViewOnTV: Bool {
         guard let airPlayViewController = ExternalSceneDelegate.airPlayViewController, let gameMetalView else { return false }
         return gameMetalView.isDescendant(of: airPlayViewController.view)
@@ -4024,6 +4064,11 @@ extension PlayViewController {
                                 }
                             }
                         }
+                    }
+                }, cancelHandle: { [weak self] in
+                    //QoL: opened by a skin button or shortcut, the game stayed paused after Cancel
+                    if !GameOptionsView.hasShownInstance {
+                        self?.resumeEmulationAndHandleAudio()
                     }
                 }, in: hostingWindowScene)
             } else {
@@ -4545,7 +4590,7 @@ extension PlayViewController {
     private func updateNDSCursor() {
         guard manicGame.gameType == .ds else { return }
         if manicGame.defaultCore == 0 {
-            if ExternalGameControllerManager.shared.connectedControllers.count > 0 || ExternalSceneDelegate.isAirPlaying {
+            if ExternalGameControllerManager.shared.connectedControllers.count > 0 || isGameViewOnTV {
                 //如果ds模式下连接上外置控制器，支持右摇杆控制光标移动 L3确定
                 LibretroCore.sharedInstance().updateRunningCoreConfigs(["melonds_show_cursor": "always"], flush: false)
             } else {
