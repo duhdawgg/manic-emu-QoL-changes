@@ -674,9 +674,11 @@ extension GameOption {
                                                     showGames: games,
                                                     completion: { selectedGame in
                                 if let selectedGame, selectedGame.isRomExtsts {
-                                    try? FileManager.safeCopyItem(at: selectedGame.romUrl, to: URL(fileURLWithPath: firstGame.romUrl.path + ".slot.gba"), shouldReplace: true)
-                                    try? FileManager.safeCopyItem(at: selectedGame.gameSaveUrl, to: URL(fileURLWithPath: firstGame.romUrl.path + ".slot.sav"), shouldReplace: true)
-                                    UIView.makeToast(message: R.string.localizable.alertImportFilesSuccess())
+                                    let saveUrl = selectedGame.gameSaveUrl
+                                    let inserted = Self.insertGBASlot(rom: selectedGame.romUrl,
+                                                                      save: FileManager.default.fileExists(atPath: saveUrl.path) ? saveUrl : nil,
+                                                                      into: firstGame)
+                                    UIView.makeToast(message: inserted ? R.string.localizable.alertImportFilesSuccess() : "The GBA game couldn't be put in the slot")
                                 }
                             })
                         } else {
@@ -729,11 +731,10 @@ extension GameOption {
                                         }
                                     }
                                 }
-                                try? FileManager.safeCopyItem(at: URL(fileURLWithPath: romPath), to: URL(fileURLWithPath: firstGame.romUrl.path + ".slot.gba"), shouldReplace: true)
-                                if !savePath.isEmpty {
-                                    try? FileManager.safeCopyItem(at: URL(fileURLWithPath: savePath), to: URL(fileURLWithPath: firstGame.romUrl.path + ".slot.sav"), shouldReplace: true)
-                                }
-                                UIView.makeToast(message: R.string.localizable.alertImportFilesSuccess())
+                                let inserted = Self.insertGBASlot(rom: URL(fileURLWithPath: romPath),
+                                                                  save: savePath.isEmpty ? nil : URL(fileURLWithPath: savePath),
+                                                                  into: firstGame)
+                                UIView.makeToast(message: inserted ? R.string.localizable.alertImportFilesSuccess() : "The GBA game couldn't be put in the slot")
                             }, in: scene)
                         }
                         
@@ -1678,6 +1679,28 @@ extension GameOption {
         if PlayViewController.isBatterySaverGame { return ", but Battery Saver keeps this game at 60 Hz" }
         if QoLCoolDown.isCooling { return " once the phone has cooled down" }
         return ""
+    }
+    
+    /// QoL: puts a GBA game (and its save) in a DS game's GBA slot. Without a save of its own, another game's
+    /// save from before must not stay beside it: that one is kept as ".slot.old.sav". Returns whether it worked.
+    private static func insertGBASlot(rom: URL, save: URL?, into game: Game) -> Bool {
+        let fileManager = FileManager.default
+        let slotRom = URL(fileURLWithPath: game.romUrl.path + ".slot.gba")
+        let slotSave = URL(fileURLWithPath: game.romUrl.path + ".slot.sav")
+        do {
+            if save == nil, fileManager.fileExists(atPath: slotSave.path),
+               !fileManager.contentsEqual(atPath: rom.path, andPath: slotRom.path) {
+                try FileManager.safeMoveItem(at: slotSave, to: URL(fileURLWithPath: game.romUrl.path + ".slot.old.sav"), shouldReplace: true)
+            }
+            if let save {
+                try FileManager.safeCopyItem(at: save, to: slotSave, shouldReplace: true)
+            }
+            try FileManager.safeCopyItem(at: rom, to: slotRom, shouldReplace: true)
+            return true
+        } catch {
+            Log.debug("GBA slot: \(error)")
+            return false
+        }
     }
     
     private func performFastForward(games: [Game],
