@@ -475,9 +475,15 @@ class BIOSSelectionView: BaseView {
             }
             
             let nandPath = R.Path.ThreeDS.appendingPathComponent("nand")
-            try? FileManager.safeReplaceDirectory(at: URL(fileURLWithPath: tempNandPath), to: URL(fileURLWithPath: nandPath))
-            
-            try? FileManager.default.removeItem(atPath: unZipPath)
+            //QoL build: a zip without system files, or a copy that fails, used to count as imported
+            defer { try? FileManager.default.removeItem(atPath: unZipPath) }
+            guard ["title", "data"].contains(where: { FileManager.default.fileExists(atPath: tempNandPath.appendingPathComponent($0)) }) else { return false }
+            do {
+                try FileManager.safeReplaceDirectory(at: URL(fileURLWithPath: tempNandPath), to: URL(fileURLWithPath: nandPath))
+            } catch {
+                Log.debug("3DS NAND import failed: \(error)")
+                return false
+            }
             
             import3DSHomeMenu(at: nandPath)
    
