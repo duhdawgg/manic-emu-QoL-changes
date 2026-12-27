@@ -39,7 +39,7 @@ Skipped on purpose (can't be reached in this build): removed systems' code, iClo
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`); drop and
   paste imports add to arrays from background threads. Minor.
 - `WebServer`: starting right after stopping can be ignored. Minor.
-- A second quit in the half second while a game closes: check `isClosing`. Is `importSave` offered in the in-game menu?
 - Covers and icons are saved as JPEG, so see-through icons lose their transparency.
 - Left as is: resume spot on leaving at most every 30 s; sessions under 2 minutes count no play time;
   settings of deleted games stay stored.
+- Second pass (Dec 27): the whole unbuilt patch reread, no new bug. A second quit while a game closes does no harm; save import isn't in the in-game menu.
