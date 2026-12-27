@@ -71,7 +71,7 @@ struct NDSSaveConverter {
         outputData.append(contentsOf: cookieBytes)
         
         do {
-            try outputData.write(to: saveUrl)
+            try outputData.write(to: saveUrl, options: .atomic) //QoL build: never half a save
             return true
         } catch {
             return false
@@ -115,7 +115,7 @@ struct NDSSaveConverter {
         let trimmedData = saveData.prefix(savDataSize)
         
         do {
-            try trimmedData.write(to: saveUrl)
+            try trimmedData.write(to: saveUrl, options: .atomic) //QoL build: never half a save
             return true
         } catch {
             return false
