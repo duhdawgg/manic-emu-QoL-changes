@@ -825,22 +825,30 @@ enum QoLHackCover {
         defer { try? handle.close() }
         var crc: UInt32 = 0xFFFFFFFF
         let table = crcTable
-        while true {
-            let chunk: Data
-            do {
-                guard let data = try handle.read(upToCount: 4 * 1024 * 1024), !data.isEmpty else { break }
-                chunk = data
-            } catch {
-                return nil
-            }
-            chunk.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
-                table.withUnsafeBufferPointer { t in
-                    for byte in buffer {
-                        crc = t[Int((crc ^ UInt32(byte)) & 0xFF)] ^ (crc >> 8)
+        //A pool per chunk: without it every chunk stayed in memory until the end (up to 512 MB for a DS game)
+        var failed = false
+        while !failed {
+            let more = autoreleasepool { () -> Bool in
+                let chunk: Data
+                do {
+                    guard let data = try handle.read(upToCount: 4 * 1024 * 1024), !data.isEmpty else { return false }
+                    chunk = data
+                } catch {
+                    failed = true
+                    return false
+                }
+                chunk.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+                    table.withUnsafeBufferPointer { t in
+                        for byte in buffer {
+                            crc = t[Int((crc ^ UInt32(byte)) & 0xFF)] ^ (crc >> 8)
+                        }
                     }
                 }
+                return true
             }
+            if !more { break }
         }
+        guard !failed else { return nil }
         return String(format: "%08X", crc ^ 0xFFFFFFFF)
     }
 
@@ -949,7 +957,11 @@ enum QoLHackCover {
             let names = entries.filter { $0.crc == crc }.map(\.name)
             if !names.isEmpty, let box = boxURL(forNames: names, repo: repo) {
                 Log.debug("[OnlineCover] \(displayName): retail dump \(crc) -> \(box.lastPathComponent)")
-                try? realm.write { game.onlineCoverUrl = box.absoluteString }
+                try? realm.write {
+                    //Checked again in the write: the game may be gone, or have a cover, since the check began
+                    guard !game.isInvalidated, game.gameCover == nil, game.onlineCoverUrl == nil else { return }
+                    game.onlineCoverUrl = box.absoluteString
+                }
                 return
             }
         }
@@ -974,8 +986,9 @@ enum QoLHackCover {
         guard let data = download(base), let image = UIImage(data: data),
               let cover = render(base: image, title: displayName) else { return }
         Log.debug("[OnlineCover] \(displayName): ROM hack of \(base.lastPathComponent)")
-        guard !game.isInvalidated, game.gameCover == nil, game.onlineCoverUrl == nil else { return }
         try? realm.write {
+            //Checked in the write: the game may be gone, or have a cover, since the check began
+            guard !game.isInvalidated, game.gameCover == nil, game.onlineCoverUrl == nil else { return }
             game.gameCover = CreamAsset.create(objectID: game.id, propName: "gameCover", data: cover)
             var extras = (try? game.extras?.jsonObject() as? [String: Any]) ?? [String: Any]()
             extras[baseURLKey] = base.absoluteString
