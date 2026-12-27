@@ -91,6 +91,13 @@ Next build: new unpacker `QoLUnpacker.swift` (owner's OK: "build that from scrat
 missing MAME.db per archive, `GameListView` doesn't call reloadItems right after reloadData (only happened with 2+ games: a cover
 arriving with the next game). **The cause is still not proven.** Not read closely: `ASListPage`, Citra with several 3DS ROMs.
 
+**Owner's import-log.txt from build-341 (Dec 27):** single unpacked games import in 0-2 s. Both multi-game tries
+stopped *inside a .7z*, before any game was added: 12 files stopped in Pokemon Ultra Sun.7z (next try 32 s later);
+3 Zeldas: Ocarina 7 s, Link Between Worlds 14 s, then Majora's Mask never logged done (next try 68 s later). No error
+lines. So it's the unpacking, not the import, list or covers. Not known: slow with no progress shown, paused by
+auto-lock (nothing kept the screen on), or really stuck. PLzma is built single-threaded (Z7_ST), so a 4 GB game is slow.
+Fixed after build-345 started (so not in it): screen kept on while unpacking, a log line per archive start/end.
+
 ## Known, not fixed
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
 - Two pasted or dropped files with the same name overwrite each other. Minor.

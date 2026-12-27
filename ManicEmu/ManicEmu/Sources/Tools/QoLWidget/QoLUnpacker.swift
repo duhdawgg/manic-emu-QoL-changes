@@ -58,11 +58,13 @@ enum QoLUnpacker {
     /// - zipName: a zip entry's name in the right text encoding.
     /// - target: the safe place for an entry, nil when its name points outside its folder.
     /// - progress: 0...1 over all archives, from any thread.
+    /// - log: a line when an archive starts and ends, from any thread.
     static func unpack(_ archives: [URL], to base: URL,
                        wanted: @escaping (String) -> Bool,
                        zipName: @escaping (Entry) -> String = { $0.path },
                        target: @escaping (_ folder: String, _ entry: String) -> URL?,
-                       progress: ((Double) -> Void)? = nil) -> [Outcome] {
+                       progress: ((Double) -> Void)? = nil,
+                       log: ((String) -> Void)? = nil) -> [Outcome] {
         guard !archives.isEmpty else { return [] }
         let sizes = archives.map { url -> Int64 in
             ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value ?? 0
@@ -76,6 +78,8 @@ enum QoLUnpacker {
             queue.addOperation {
                 autoreleasepool {
                     let folder = base.appendingPathComponent(UUID().uuidString)
+                    let start = Date()
+                    log?("Unpack start: \(archive.lastPathComponent), \(sizes[index] / 1_000_000) MB")
                     var outcome = Outcome(archive: archive)
                     let keep = { (path: String) in !isIgnored(path) && wanted(path) }
                     let step = { (part: Double) in meter.set(index, part) }
@@ -91,6 +95,8 @@ enum QoLUnpacker {
                     }
                     if outcome.files.isEmpty { try? FileManager.default.removeItem(at: folder) }
                     meter.set(index, 1)
+                    log?("Unpack end: \(archive.lastPathComponent), \(outcome.files.count) file(s), "
+                         + String(format: "%.1f s", Date().timeIntervalSince(start)) + (outcome.error.map { ", error: \($0)" } ?? ""))
                     results.set(index, outcome)
                 }
             }

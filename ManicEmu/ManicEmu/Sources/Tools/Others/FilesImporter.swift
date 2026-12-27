@@ -108,6 +108,14 @@ extension FilesImporter {
         }
     }
     
+    //QoL: a 3DS .7z can take longer to unpack than the auto-lock time, and iOS pauses the app once the screen
+    //locks. Main thread only; counted, as a second import can start before the first is done.
+    private static var awakeCount = 0
+    private static func keepAwake(_ on: Bool) {
+        awakeCount += on ? 1 : -1
+        UIApplication.shared.isIdleTimerDisabled = awakeCount > 0
+    }
+    
     private static func tryBeginProcessing(_ hash: String) -> Bool {
         stateLock.lock()
         defer { stateLock.unlock() }
@@ -1014,6 +1022,9 @@ extension FilesImporter {
     /// QoL: upstream asked which .zip files to unpack, with none ticked; one left unticked became a "game" of an
     /// unknown system, and each of those opened a console question that couldn't be closed.
     static func handleZip(urls: [URL], silentMode: Bool, completion: @escaping ([URL])->Void) {
+        if !silentMode {
+            DispatchQueue.main.async { keepAwake(true) }
+        }
         DispatchQueue.global(qos: .userInitiated).async {
             var results = [URL]()
             var archives = [URL]()
@@ -1046,7 +1057,7 @@ extension FilesImporter {
                                        wanted: { isArchive($0) ? !nested : FileType(fileExtension: $0.pathExtension) != nil },
                                        zipName: { $0.decodedPath },
                                        target: { FileManager.safeUnpackURL(base: $0, entryPath: $1) },
-                                       progress: progress)
+                                       progress: progress, log: { importLog($0) })
                 }
                 var outcomes = unpack(archives, nested: false, progress: { part in
                     //Quick ones need no message
@@ -1068,7 +1079,6 @@ extension FilesImporter {
                 }
                 for outcome in outcomes {
                     let name = outcome.archive.lastPathComponent
-                    importLog("Unpacked \(name): \(outcome.files.count) file(s)" + (outcome.error.map { ", error: \($0)" } ?? ""))
                     results.append(contentsOf: outcome.files)
                     if outcome.error != nil {
                         messages.append(R.string.localizable.unzipFailed(name))
@@ -1081,6 +1091,9 @@ extension FilesImporter {
             
             DispatchQueue.main.async {
                 UIView.hideToast(identifier: "QoLUnpacking")
+                if !silentMode {
+                    keepAwake(false)
+                }
                 if !silentMode, !messages.isEmpty {
                     //One message for all of them, however many files were picked
                     let shown = messages.prefix(4).joined(separator: "\n")
