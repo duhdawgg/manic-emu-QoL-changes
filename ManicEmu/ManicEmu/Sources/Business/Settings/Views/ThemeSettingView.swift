@@ -254,7 +254,9 @@ extension ThemeSettingView: UICollectionViewDataSource {
                 let visible = settings.getPlatformVisible(platform: platform)
                 settings.setPlatformVisible(platform: platform, visible: !visible)
                 UIView.makeToast(message: !visible ? R.string.localizable.showPlatform(platform) : R.string.localizable.hidePlatform(platform))
-                self.collectionView.reloadItems(at: [indexPath])
+                //QoL: the row it's in now: dragging the list into another order moves it without a new setData
+                guard let row = self.platformOrder.firstIndex(of: platform) else { return }
+                self.collectionView.reloadItems(at: [IndexPath(row: row, section: indexPath.section)])
             }
             return cell
         case .manufacturerOrder:
