@@ -26,6 +26,7 @@ enum QoLChangelog {
             "The loading spinner no longer stays forever when a pasted file can't be read, a cloud drive's account can't be loaded, or its screen was closed meanwhile.",
             "Searching looks while the list is still loading can no longer close the app.",
             "After dragging consoles into another order, the eye button updates the right one.",
+            "Swapping the 3DS screens keeps each picture in its own shape. Before, the top screen was squashed and the bottom one stretched.",
         ]),
         Entry(build: 320, date: "Dec 27, 2026", changes: [
             "The small messages at the top (like the What's New note) go away with a short swipe up or a tap. Before, you had to drag them all the way off the screen, and letting go too early started their timer over.",
