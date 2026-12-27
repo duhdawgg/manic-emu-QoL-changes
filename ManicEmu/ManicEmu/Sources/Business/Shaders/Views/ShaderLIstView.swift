@@ -758,11 +758,11 @@ class ShaderListView: BaseView {
                                                    isGlsl: self.isGlsl,
                                                    includeOriginal: self.initType != .preview)
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.normalShaderData[source] = results[source]
                 if source == .retroarch {
                     UIView.hideLoading()
                 }
+                guard let self else { return }
+                self.normalShaderData[source] = results[source]
                 if self.isEditMode, self.currentShaderSections.count == 0 {
                     self.isEditMode = false
                 } else {
@@ -941,13 +941,14 @@ class ShaderListView: BaseView {
         isSearch = true
         if !searchWord.isEmpty {
             UIView.makeLoading()
+            //QoL: read and changed on the main thread only (the list on screen uses the same data)
+            let shaderData = normalShaderData
             DispatchQueue.global().async { [weak self] in
-                guard let self else { return }
                 let fuse = Fuse()
                 let pattern = fuse.createPattern(from: searchWord)
                 
                 var result = ShaderListData()
-                self.normalShaderData.forEach { source, list in
+                shaderData.forEach { source, list in
                     var listResult = [(String, [Shader])]()
                     list.forEach { item in
                         var shadersResult = [Shader]()
@@ -964,10 +965,12 @@ class ShaderListView: BaseView {
                         result[source] = listResult
                     }
                 }
-                self.searchShaderData = result
+                let found = result
                 DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
                     UIView.hideLoading()
+                    //an older search finishing late doesn't replace the current one
+                    guard let self, self.isSearch, self.searchView.text?.trimmed == searchWord else { return }
+                    self.searchShaderData = found
                     self.updateContents()
                 }
             }
