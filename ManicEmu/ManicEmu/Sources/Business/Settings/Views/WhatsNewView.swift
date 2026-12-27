@@ -20,6 +20,13 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 27, 2026", changes: [
+            "Importing a 3DS save keeps your old save if the new one can't be unpacked, and says so.",
+            "Putting a GBA game in the DS slot no longer leaves another GBA game's save there. That save is set aside, and you're told if the game couldn't be put in.",
+            "The loading spinner no longer stays forever when a pasted file can't be read, a cloud drive's account can't be loaded, or its screen was closed meanwhile.",
+            "Searching looks while the list is still loading can no longer close the app.",
+            "After dragging consoles into another order, the eye button updates the right one.",
+        ]),
+        Entry(build: 320, date: "Dec 27, 2026", changes: [
             "The small messages at the top (like the What's New note) go away with a short swipe up or a tap. Before, you had to drag them all the way off the screen, and letting go too early started their timer over.",
             "With 120 Hz on, fast-forward now shows up to 120 frames a second at every speed. Starting a game already in fast-forward could leave it at 60, and 3x to 5x showed fewer than 120.",
             "120 Hz no longer gives up for the rest of a game after the phone got hot or was in Low Power Mode twice.",

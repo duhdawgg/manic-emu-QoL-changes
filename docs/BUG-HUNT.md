@@ -36,10 +36,14 @@ changes and both workflows. All of it is in build-320; not tried on a phone yet.
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
 
 ## Known, not fixed
-- Files opened from another app never release their access (`stopAccessingSecurityScopedResource`); drop and
-  paste imports add to arrays from background threads. Minor.
+- Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
+- Two pasted or dropped files with the same name overwrite each other. Minor.
 - `WebServer`: starting right after stopping can be ignored. Minor.
 - Covers and icons are saved as JPEG, so see-through icons lose their transparency.
 - Left as is: resume spot on leaving at most every 30 s; sessions under 2 minutes count no play time;
   settings of deleted games stay stored.
 - Second pass (Dec 27): the whole unbuilt patch reread, no new bug. A second quit while a game closes does no harm; save import isn't in the in-game menu.
+- Third pass (Dec 27, after build-320; commits `56e3530f..`, unbuilt, only syntax-checked): build-320's compiler
+  warnings, delete-then-write spots, every `DispatchGroup`, every `makeLoading` (it has no time limit, so each path
+  must hide it), screen data changed off the main thread, list index and partial list updates. Judged fine: the
+  JITSession "weak reference" warning, widget version warning, game and skin list indexes (hardened earlier).

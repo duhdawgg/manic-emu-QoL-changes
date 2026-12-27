@@ -137,7 +137,11 @@ class SteamGridDBSearchView: BaseView {
             performSearch(query: text)
         } else {
             OnlineCoverManager.translateGameName(text, gameID: game.id) { [weak self] translated in
-                self?.performSearch(query: translated)
+                guard let self else {
+                    DispatchQueue.main.async { UIView.hideLoading() }
+                    return
+                }
+                self.performSearch(query: translated)
             }
         }
     }
