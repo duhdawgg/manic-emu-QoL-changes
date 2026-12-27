@@ -11,10 +11,27 @@ extension FileManager {
     static func safeMoveItem(at srcURL: URL, to dstURL: URL, shouldReplace: Bool = false) throws {
         do {
             try completePath(url: dstURL)
-            if shouldReplace {
-                try safeRemoveItem(at: dstURL)
+            let manager = FileManager.default
+            if shouldReplace, manager.fileExists(atPath: dstURL.path) {
+                //QoL: the old file (often a save) goes aside first and comes back if the move fails; it was
+                //deleted before, also when there was nothing to move in its place
+                if srcURL.resolvingSymlinksInPath().standardizedFileURL.path == dstURL.resolvingSymlinksInPath().standardizedFileURL.path {
+                    return
+                }
+                let oldURL = dstURL.deletingLastPathComponent().appendingPathComponent(".manic-old-\(UUID().uuidString)")
+                try manager.moveItem(at: dstURL, to: oldURL)
+                do {
+                    try manager.moveItem(at: srcURL, to: dstURL)
+                } catch {
+                    //a move from another volume can leave half a file
+                    try? safeRemoveItem(at: dstURL)
+                    try? manager.moveItem(at: oldURL, to: dstURL)
+                    throw error
+                }
+                try? safeRemoveItem(at: oldURL)
+                return
             }
-            try FileManager.default.moveItem(at: srcURL, to: dstURL)
+            try manager.moveItem(at: srcURL, to: dstURL)
         } catch {
             throw error
         }

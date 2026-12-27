@@ -1175,18 +1175,34 @@ extension FilesImporter {
                 }
             }
             
-            func extractSaveFiles(archive: ZIPFoundation.Archive) {
+            /// Returns whether every file was imported.
+            func extractSaveFiles(archive: ZIPFoundation.Archive) -> Bool {
+                //QoL: unpack everything first, then replace. The old save was deleted before unpacking, so a
+                //damaged zip or a full phone lost it, and it still said the import worked
+                let staging = URL(fileURLWithPath: R.Path.ZipWorkSpace.appendingPathComponent("3DSSave-\(UUID().uuidString)"))
+                defer { try? FileManager.safeRemoveItem(at: staging) }
+                var files = [(unpacked: URL, savePath: String)]()
+                do {
+                    for entry in archive where entry.type == .file && entry.path.hasPrefix("sdmc") {
+                        let unpacked = staging.appendingPathComponent(entry.path)
+                        _ = try archive.extract(entry, to: unpacked)
+                        files.append((unpacked, R.Path.ThreeDS.appendingPathComponent(entry.path)))
+                    }
+                } catch {
+                    Log.debug("3DS save import: unpacking failed, nothing was replaced: \(error)")
+                    return false
+                }
+                var allReplaced = true
                 var titles = Set<String>()
-                for entry in archive {
-                    if entry.type == .file && entry.path.hasPrefix("sdmc") {
-                        let savePath = R.Path.ThreeDS.appendingPathComponent(entry.path)
-                        if FileManager.default.fileExists(atPath: savePath) {
-                            try? FileManager.default.removeItem(atPath: savePath)
-                        }
-                        if (try? archive.extract(entry, to: URL(fileURLWithPath: savePath))) != nil,
-                           let title = titleFolder(savePath) {
+                for file in files {
+                    do {
+                        try FileManager.safeMoveItem(at: file.unpacked, to: URL(fileURLWithPath: file.savePath), shouldReplace: true)
+                        if let title = titleFolder(file.savePath) {
                             titles.insert(title)
                         }
+                    } catch {
+                        Log.debug("3DS save import: \(file.savePath) not replaced: \(error)")
+                        allReplaced = false
                     }
                 }
                 //QoL: Resume Games mustn't put the old save back over the imported one
@@ -1197,6 +1213,7 @@ extension FilesImporter {
                         }
                     }
                 }
+                return allReplaced
             }
             
             /// ".../title/00040000/00055D00/data/..." -> "00040000/00055d00"
@@ -1215,8 +1232,8 @@ extension FilesImporter {
                                      confirmTitle: R.string.localizable.confirmTitle(),
                                      enableForceHide: false,
                                      confirmAction: {
-                        if let archive = try? Archive(url: url, accessMode: .read, pathEncoding: nil) {
-                            extractSaveFiles(archive: archive)
+                        if let archive = try? Archive(url: url, accessMode: .read, pathEncoding: nil),
+                           extractSaveFiles(archive: archive) {
                             UIView.makeToast(message: R.string.localizable.importGameSaveSuccessTitle(), identifier: "importGameSaveSuccessTitle")
                         } else {
                             UIView.makeToast(message: R.string.localizable.threeDSImportSaveFailed(url.lastPathComponent))
@@ -1227,9 +1244,13 @@ extension FilesImporter {
                 }
             } else {
                 //直接解压
-                extractSaveFiles(archive: archive)
+                let imported = extractSaveFiles(archive: archive)
                 DispatchQueue.main.async {
-                    UIView.makeToast(message: R.string.localizable.importGameSaveSuccessTitle(), identifier: "importGameSaveSuccessTitle")
+                    if imported {
+                        UIView.makeToast(message: R.string.localizable.importGameSaveSuccessTitle(), identifier: "importGameSaveSuccessTitle")
+                    } else {
+                        UIView.makeToast(message: R.string.localizable.threeDSImportSaveFailed(url.lastPathComponent))
+                    }
                 }
                 completion?()
             }
