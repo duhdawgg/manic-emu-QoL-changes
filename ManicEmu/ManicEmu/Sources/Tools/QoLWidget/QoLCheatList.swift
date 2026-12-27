@@ -110,7 +110,7 @@ enum QoLCheatList {
               let game = Database.realm.object(ofType: Game.self, forPrimaryKey: gameID) else { return }
         let formats = Array(game.gameType.manicEmuCore?.supportedCheatFormats ?? [])
             .sorted { $0.name < $1.name }
-        let existing = Set(game.gameCheats.filter { !$0.isDeleted }.map { $0.code })
+        var existing = Set(game.gameCheats.filter { !$0.isDeleted }.map { $0.code })
         var added = 0
         Game.change { _ in
             for cheat in cheats {
@@ -121,7 +121,7 @@ enum QoLCheatList {
                     code = detected.formatString
                     type = detected.cheatFormat.type.rawValue
                 }
-                guard !existing.contains(code) else { continue }
+                guard existing.insert(code).inserted else { continue }
                 let gameCheat = GameCheat()
                 gameCheat.name = cheat.name
                 gameCheat.code = code
