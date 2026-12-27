@@ -1,7 +1,7 @@
 # Project history: builds, skins, signing
 
 A plain-language record of what was built, what was learned, and what to watch out for. The
-technical handoff notes (file names, code details, tests) are in `CLAUDE.md`; this file is the
+technical handoff notes (file names, code details, tests) are in `docs/NOTES.md`; this file is the
 short story of the project for the owner and the next session.
 
 Last updated: Dec 13 2026.

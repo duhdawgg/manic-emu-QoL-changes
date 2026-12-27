@@ -18,17 +18,16 @@ commit, tick it here, push.
 - App: scene/app delegates, `HomeViewController`, `SettingsListView`, `SettingItem`, `ControllersSettingView`, `GlobalCoreSwitchView`
 - QoL: widget writer, Live Activity, cool-down, play stats, restore backup, Saves tab, cheat list, Shortcuts, state version, keep-alive
 - Tools: web server, paste importer, downloads, cache, music, `ShaderManager`, `StringExtensions`, `OnlineCoverManager` (1-560)
-- RetroArch fork: `LibretroCore.m` 1-1500; `ui_cocoatouch.m` 1264-1280, 1599-2610, 2664-3512 (mostly)
+- RetroArch fork: `LibretroCore.m`; `ui_cocoatouch.m` 395-600, 1040-1280, 1599-2610, 2664-3512 (mostly); every change of ours in
+  `runloop.c`, `audio/`, `gfx/`, `save.c`, `task_save.c`, `file_stream.c`, `verbosity.c`
+- `QoLAutoBackup`, `QoLBackupFolder`, `QoLDatabaseSafety`, `QoLWidgetShared`, `ManicWidget` (1-420), `GameOptionTypes`, `GameShortCutView`
 
 ## Partly read
 `ThreeDS.swift` (1-900), `BIOSSelectionView` (to 417), `ThemeSettingView` (to 215), `ControllerMappingView` (to 620),
 `ASListPageView` (783-1634), `GameOption.swift` (440-700), `SteamGridDBKit` (to 325)
 
 ## Left
-1. `LibretroCore.m` 1500-2328 (netplay); `ui_cocoatouch.m` 400-600, 1069-1160 (120 Hz, draw loop)
-2. Our changes in `runloop.c`, `video_driver.c`, `audio_driver.c`, `audio_ff_stretch.h`, `coreaudio3.m`, `vulkan.c`, `save.c`, `task_save.c`
-3. `QoLAutoBackup`, `QoLBackupFolder`, `QoLDatabaseSafety`, `QoLWidgetShared`, `ManicWidget.swift` (second read)
-4. `GameOption.swift` rest, `GameOptionTypes`, `GamesToolView`, `GameShortCutView`, `GameListLandscapeView` rest
+4. `GameOption.swift` rest, `GamesToolView` 280-371, `GameListLandscapeView` rest
 5. Rest of the partly read files; `ASSheetView`; `HomeTabBar`; `JITSettingView`; `Tools/JIT` rest
 6. RetroAchievements, online play (WFC), history views, cover search views, `ShaderOrderView`, `ShaderPreviewView`
 7. `Tools/Extensions` rest, `ImageFetcher`, `NDSSaveConverter`, `ZipHandlerView`, `EmulatorInteractionKit`, `Constants`
