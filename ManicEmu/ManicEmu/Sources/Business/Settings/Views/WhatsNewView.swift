@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 31, 2026", changes: [
+        Entry(build: 356, date: "Dec 31, 2026", changes: [
             "The game menu has drop-downs now: Saves & Cheats, Visual, Performance, Controls & Sound, Game and Menu. Tap one to open it; it stays open the next time.",
             "In portrait, the game menu drops down from the top and ends halfway down the screen, so a clip-on controller doesn't cover it. What you open from it does the same. Swipe up or tap below it to close.",
             "HDR is in the game menu, under Visual: on or off, brightness, and Vivid or Natural colors, separately for 3DS, DS, GBA, GBC and GB.",
