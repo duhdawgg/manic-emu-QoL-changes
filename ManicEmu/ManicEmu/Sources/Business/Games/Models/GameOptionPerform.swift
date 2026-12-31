@@ -453,6 +453,27 @@ extension GameOption {
             UIView.makeToast(message: on ? "Sharper Motion on" + Self.why60Hz : "Sharper Motion off", identifier: "sharperMotionToggle")
             hideSheetInGaming()
             
+        case .hdrToggle:
+            //For the game's system; the running game follows at once (HDRChange)
+            let on = !QoLHDR.isOn(for: firstGame.gameType)
+            QoLHDR.setOn(on, for: firstGame.gameType)
+            accessoryChange?()
+            UIView.makeToast(message: on ? "HDR on" : "HDR off", identifier: "hdrToggle")
+            hideSheetInGaming()
+            
+        case .hdrBrightness:
+            QoLHDR.setNits(QoLHDR.nextNits(for: firstGame.gameType), for: firstGame.gameType)
+            accessoryChange?()
+            UIView.makeToast(message: "HDR Brightness: \(QoLHDR.brightnessName(for: firstGame.gameType))", identifier: "hdrBrightness")
+            hideSheetInGaming()
+            
+        case .hdrColors:
+            let vivid = !QoLHDR.isVivid(for: firstGame.gameType)
+            QoLHDR.setVivid(vivid, for: firstGame.gameType)
+            accessoryChange?()
+            UIView.makeToast(message: vivid ? "HDR Colors: Vivid" : "HDR Colors: Natural", identifier: "hdrColors")
+            hideSheetInGaming()
+            
         case .textureFilterToggle:
             let filter = GameOption.toggledTextureFilter(for: firstGame)
             games.forEach { GameOption.AzaharTextureFilter.set(filter, for: $0) }

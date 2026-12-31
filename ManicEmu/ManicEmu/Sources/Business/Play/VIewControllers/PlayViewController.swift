@@ -485,9 +485,9 @@ class PlayViewController: GameViewController {
             self?.updateQuickSaveButton() //Settings > Play > Quick Save Button posts this too
         })
         notificationTokens.append(center.addObserver(forName: R.NotificationName.HDRChange, object: nil, queue: .main) { [weak self] _ in
-            //Settings > Look & Sound > HDR changed while this game is open: shows at the next frame
+            //HDR (Settings, or the game menu's Visual group) changed while this game is open: shows at the next frame
             guard let self, self.manicGame.isLibretroType else { return }
-            LibretroCore.sharedInstance().setHDREnabled(Self.hdrEnabled, paperWhiteNits: Float(SettingItem.hdrBrightnessNits))
+            self.applyHDR()
         })
         notificationTokens.append(center.addObserver(forName: R.NotificationName.HighRefreshRateChange, object: nil, queue: .main) { [weak self] _ in
             //Settings > Play > 120 Hz switched while this game is open
@@ -2575,8 +2575,9 @@ extension PlayViewController {
                 "audio_fastforward_mute": "false",
                 "input_auto_game_focus": "1",
                 // HDR (Settings > Look & Sound): read at the game's start; setHDREnabled changes it live
-                "video_hdr_enable": Self.hdrEnabled ? "true" : "false",
-                "video_hdr_paper_white_nits": "\(SettingItem.hdrBrightnessNits)",
+                "video_hdr_enable": hdrEnabled ? "true" : "false",
+                "video_hdr_paper_white_nits": "\(QoLHDR.nits(for: manicGame.gameType))",
+                "video_hdr_expand_gamut": QoLHDR.isVivid(for: manicGame.gameType) ? "true" : "false",
                 "video_hdr_max_nits": "1000"
             ])
             if manicGame.isN64ParaLLEl {
@@ -2788,9 +2789,15 @@ extension PlayViewController {
         return saved.timeIntervalSince(state.date) > 60
     }
     
-    ///Settings > Look & Sound > HDR (offered on screens that can show HDR only).
-    private static var hdrEnabled: Bool {
-        SettingItem.screenSupportsHDR && (Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false)
+    ///HDR for this game's system (offered on screens that can show HDR only).
+    private var hdrEnabled: Bool {
+        SettingItem.screenSupportsHDR && QoLHDR.isOn(for: manicGame.gameType)
+    }
+    
+    private func applyHDR() {
+        LibretroCore.sharedInstance().setHDREnabled(hdrEnabled,
+                                                    paperWhiteNits: Float(QoLHDR.nits(for: manicGame.gameType)),
+                                                    vividColors: QoLHDR.isVivid(for: manicGame.gameType))
     }
     
     ///Settings > Play > 120 Hz (offered on ProMotion screens only). Sharper Motion needs 120 Hz, so it asks for it too.
@@ -3376,7 +3383,7 @@ extension PlayViewController {
                     //Settings > Play > 120 Hz, for this game (RetroArch measures the screen either way)
                     LibretroCore.sharedInstance().setHighRefreshRate(Self.highRefreshRateEnabled)
                     LibretroCore.sharedInstance().setSharperMotion(Self.sharperMotionEnabled)
-                    LibretroCore.sharedInstance().setHDREnabled(Self.hdrEnabled, paperWhiteNits: Float(SettingItem.hdrBrightnessNits))
+                    self.applyHDR()
                     LibretroCore.sharedInstance().setCustomSaveExtension(customSaveExtension)
                     if self.manicGame.isNDSHomeMenuGame || self.manicGame.isDSiHomeMenuGame || self.manicGame.isDOSHomeMenuGame {
                         LibretroCore.sharedInstance().loadWithoutContent(corePath)

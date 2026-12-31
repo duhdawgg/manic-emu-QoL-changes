@@ -15,6 +15,10 @@ class GameOptionsView: BaseView {
     private var optionGroups: [[GameOption]]
     /// QoL build: the titles over the groups while playing (one per group, nil = none).
     private var groupTitles: [String?] = []
+    /// QoL build: titled groups are drop-downs, one open at a time; the last one is remembered, since most
+    /// switches close the menu.
+    private static let openGroupKey = "QoLGameMenuOpenGroup"
+    private var openGroup: String? = UserDefaults.standard.string(forKey: GameOptionsView.openGroupKey)
     private lazy var bigButtons = GameMenuBigButtonsView()
     private var gameUpdateToken: NotificationToken? = nil
     
@@ -192,6 +196,32 @@ class GameOptionsView: BaseView {
         })
     }
     
+    private func groupTitle(_ section: Int) -> String? {
+        groupTitles.indices.contains(section) ? groupTitles[section] : nil
+    }
+    
+    /// A group's row: its name, and while folded what's inside (one line). Same look as in Settings.
+    private func groupCell(title: String, options: [GameOption]) -> ASListPage.Cell {
+        let open = openGroup == title
+        var styles = [ASListPage.Cell.Style]()
+        styles.append(.icon(GameOption.gamingGroupIcon(title), iconSize: .fixSize(CGSize(cellIconSize))))
+        styles.append(.title(.largeText(title)))
+        if !open {
+            styles.append(.detail(.extraSmallText(options.map({ $0.title }).joined(separator: ", "),
+                                                  color: R.Color.LabelSecondary,
+                                                  numberOfLines: 1)))
+        }
+        styles.append(.chevron(ASChevron(icon: .symbol(open ? .chevronUp : .chevronDown, colors: [R.Color.LabelTertiary]))))
+        return .normal(styles, enablePressEffect: true)
+    }
+    
+    private func toggleGroup(_ title: String) {
+        openGroup = (openGroup == title) ? nil : title
+        UserDefaults.standard.set(openGroup, forKey: Self.openGroupKey)
+        UISelectionFeedbackGenerator().selectionChanged()
+        updateContents()
+    }
+    
     /// QoL build: the game menu while playing (scene .gaming): 68 pt rows (others 60) and 30 pt icons (24).
     static let gamingRowHeight: CGFloat = 68
     private var cellIconSize: CGFloat { scene == .gaming ? R.Size.ButtonExtraSmall : R.Size.ButtonExtraExtraSmall }
@@ -281,11 +311,13 @@ class GameOptionsView: BaseView {
         case .gaming:
             //QoL build: taller rows and bigger icons while playing (easier to hit with a thumb)
             let sections = getCells().enumerated().map { index, cells in
-                var section = ASListPage.Section(cells: cells, itemLayout: .fixedHeight(Self.gamingRowHeight))
-                if groupTitles.indices.contains(index), let title = groupTitles[index] {
-                    section.header = .defaultHeader(title: title)
+                //No title: the player's own order, all shown
+                guard let title = groupTitle(index) else {
+                    return ASListPage.Section(cells: cells, itemLayout: .fixedHeight(Self.gamingRowHeight))
                 }
-                return section
+                let header = groupCell(title: title, options: optionGroups[index])
+                return ASListPage.Section(cells: [header] + (openGroup == title ? cells : []),
+                                          itemLayout: .fixedHeight(Self.gamingRowHeight))
             }
             return ASListPage(navigation: getNavigation(),
                               top: (bigButtons, .fixedHeight(GameMenuBigButtonsView.height), true),
@@ -303,6 +335,15 @@ class GameOptionsView: BaseView {
                let overview = GameMetadata.getGameMetadata(game: game)?.overview,
                !overview.isEmpty {
                 groupIndex = IndexPath(row: indexPath.row, section: indexPath.section - 1)
+            }
+            
+            if scene == .gaming, let title = groupTitle(groupIndex.section) {
+                //The first row is the group's own
+                guard groupIndex.row > 0 else {
+                    toggleGroup(title)
+                    return
+                }
+                groupIndex.row -= 1
             }
             
             let option = optionGroups[groupIndex.section][groupIndex.row]

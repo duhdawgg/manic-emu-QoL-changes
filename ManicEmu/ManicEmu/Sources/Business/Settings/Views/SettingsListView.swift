@@ -378,11 +378,8 @@ class SettingsListView: BaseView {
                             
                         case .hdrBrightness:
                             //Dim -> Normal -> Bright -> Dim
-                            let levels = SettingItem.hdrBrightnessLevels
-                            let index = levels.firstIndex(where: { $0.nits == SettingItem.hdrBrightnessNits }) ?? 1
-                            Settings.defalut.updateExtra(key: ExtraKey.hdrBrightness.rawValue, value: levels[(index + 1) % levels.count].nits)
+                            QoLHDR.setNits(QoLHDR.nextNits(for: nil), for: nil)
                             reloadCell(for: .init(type: .hdrBrightness))
-                            NotificationCenter.default.post(name: R.NotificationName.HDRChange, object: self)
                             
                         case .whatsNew:
                             if isWindowHasEnoughSpaceforIpadMultiColumnLayout {
@@ -542,9 +539,9 @@ class SettingsListView: BaseView {
                             NotificationCenter.default.post(name: R.NotificationName.HighRefreshRateChange, object: self)
                             
                         case .hdr:
-                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
-                            Settings.defalut.updateExtra(key: ExtraKey.hdr.rawValue, value: value)
-                            NotificationCenter.default.post(name: R.NotificationName.HDRChange, object: self)
+                            if let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath) {
+                                QoLHDR.setOn(value, for: nil)
+                            }
                             
                         case .coverScraping:
                             if isWindowHasEnoughSpaceforIpadMultiColumnLayout {

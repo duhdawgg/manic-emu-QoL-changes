@@ -19,7 +19,12 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Dec 27, 2026", changes: [
+        Entry(build: nil, date: "Dec 31, 2026", changes: [
+            "The game menu has drop-downs now: Saves & Cheats, Visual, Performance, Controls & Sound, Game and Menu. Tap one to open it; it stays open the next time.",
+            "HDR is in the game menu, under Visual: on or off, brightness, and Vivid or Natural colors, separately for 3DS, DS, GBA, GBC and GB.",
+            "Changing HDR Brightness during a game shows at once (it used to wait until the game was started again).",
+        ]),
+        Entry(build: 350, date: "Dec 27, 2026", changes: [
             "Big .7z files unpack faster: most of them now use all of the phone's cores.",
             "Games you already have aren't unpacked again.",
             "Each game shows up as soon as it's ready, and importing a lot of games needs far less free space. If there's too little, the app says how much is needed.",

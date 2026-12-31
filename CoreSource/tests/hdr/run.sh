@@ -39,20 +39,22 @@ echo "ok"
 
 echo "== the hooks"
 UI="$LR/ui/drivers/ui_cocoatouch.m"
-awk '/^- \(void\)setHDREnabled:\(BOOL\)enabled paperWhiteNits:\(float\)nits \{$/ {p=1}
+awk '/^- \(void\)setHDREnabled:\(BOOL\)enabled paperWhiteNits:\(float\)nits vividColors:\(BOOL\)vivid \{$/ {p=1}
      p && /configuration_set_bool\(settings, settings->bools.video_hdr_enable, enabled\);/ {b=1}
      p && /configuration_set_float\(settings, settings->floats.video_hdr_paper_white_nits, nits\);/ {f=1}
-     p && /^}$/ {exit} END {exit !(b && f)}' "$UI" || fail "ui_cocoatouch.m's setHDREnabled doesn't set both values"
+     p && /poke->set_hdr_paper_white_nits\(video_st->data, nits\);/ {w=1}
+     p && /poke->set_hdr_expand_gamut\(video_st->data, vivid\);/ {g=1}
+     p && /^}$/ {exit} END {exit !(b && f && w && g)}' "$UI" || fail "ui_cocoatouch.m's setHDREnabled doesn't set the values, or doesn't tell the running driver"
 for h in "$LR/ui/drivers/cocoa/LibretroCore.h" "$LR/ui/drivers/cocoa/apple_platform.h"; do
-    grep -qF -- "- (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits;" "$h" || fail "$h doesn't declare setHDREnabled"
+    grep -qF -- "- (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits vividColors:(BOOL)vivid;" "$h" || fail "$h doesn't declare setHDREnabled"
 done
-grep -qF "[[self getRetroArch] setHDREnabled:enabled paperWhiteNits:nits];" "$LR/ui/drivers/LibretroCore.m" || fail "LibretroCore.m doesn't pass setHDREnabled on"
+grep -qF "[[self getRetroArch] setHDREnabled:enabled paperWhiteNits:nits vividColors:vivid];" "$LR/ui/drivers/LibretroCore.m" || fail "LibretroCore.m doesn't pass setHDREnabled on"
 grep -qF 'manic_game_log("Vulkan", "swapchain %ux%u, format %d, %s%s",' "$LR/gfx/common/vulkan_common.c" || fail "no swapchain line in the game log"
 P="$APP/Business/Play/VIewControllers/PlayViewController.swift"
-for k in '"video_hdr_enable": Self.hdrEnabled ? "true" : "false",' '"video_hdr_paper_white_nits": "\(SettingItem.hdrBrightnessNits)",' '"video_hdr_max_nits": "1000"'; do
+for k in '"video_hdr_enable": hdrEnabled ? "true" : "false",' '"video_hdr_paper_white_nits": "\(QoLHDR.nits(for: manicGame.gameType))",' '"video_hdr_max_nits": "1000"'; do
     grep -qF "$k" "$P" || fail "PlayViewController doesn't hand the game $k"
 done
-[ "$(grep -c 'setHDREnabled(Self.hdrEnabled, paperWhiteNits: Float(SettingItem.hdrBrightnessNits))' "$P")" -eq 2 ] \
+[ "$(grep -c 'self.applyHDR()$' "$P")" -eq 2 ] \
     || fail "PlayViewController doesn't set HDR before each game and on changes"
 grep -q 'return UIScreen.main.potentialEDRHeadroom > 1.0' "$APP/Business/Settings/Models/SettingItem.swift" || fail "HDR isn't limited to HDR screens"
 # appended in this order (stored by raw value); newer cases may only follow them

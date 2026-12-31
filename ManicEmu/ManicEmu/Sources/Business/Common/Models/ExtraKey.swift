@@ -132,4 +132,6 @@ enum ExtraKey: String {
     case quickSaveButton
     /// Settings > Gameplay > Keep Game Open: keep the app running for up to an hour while a game is open in the background (on by default).
     case keepGameOpen
+    /// Game menu > Visual > HDR Colors: widened (vivid, the default) or the game's own colors (natural).
+    case hdrVividColors
 }

@@ -53,10 +53,7 @@ struct SettingItem {
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
     static let hdrBrightnessLevels: [(name: String, nits: Int)] = [("Dim", 120), ("Normal", 200), ("Bright", 300)]
-    static var hdrBrightnessNits: Int {
-        let saved = Settings.defalut.getExtraInt(key: ExtraKey.hdrBrightness.rawValue) ?? 200
-        return hdrBrightnessLevels.contains(where: { $0.nits == saved }) ? saved : 200
-    }
+    static var hdrBrightnessNits: Int { QoLHDR.nits(for: nil) }
     /// The screen can show HDR (EDR headroom above 1; iPhone OLED screens).
     static var screenSupportsHDR: Bool {
         if #available(iOS 16.0, *) {
@@ -126,7 +123,7 @@ struct SettingItem {
         case .sharperMotion:
             return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false) ? .on : .off))
         case .hdr:
-            return .switch(.init(state: (Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false) ? .on : .off))
+            return .switch(.init(state: QoLHDR.isOn(for: nil) ? .on : .off))
         case .dynamicIsland:
             return .switch(.init(state: QoLLiveActivity.isEnabled ? .on : .off))
         case .autoCoolDown:
@@ -439,14 +436,66 @@ struct SettingItem {
         } else if type == .resumeGames {
             return "When you close a game, its spot is saved. The next time you open it, you can continue from there or start fresh."
         } else if type == .hdr {
-            return "Shows games in HDR on this screen: brighter highlights, with true blacks. Not for DS at Resolution 2x to 4x yet. Uses more battery."
+            return "Shows every system in HDR on this screen: brighter highlights, with true blacks. One system can differ: change it in the game menu, under Visual. Uses more battery."
         } else if type == .hdrBrightness {
-            return "How bright normal white is in HDR. Tap to change: Dim, Normal or Bright."
+            return "How bright normal white is in HDR, for every system. Tap to change: Dim, Normal or Bright."
         } else if type == .sharperMotion {
             return "Less blur when things move, like an old CRT: at 120 Hz each frame is shown once, then a black refresh. The picture looks darker (HDR makes up for it) and some people see flicker. Turns on 120 Hz for games; off in fast-forward and Low Power Mode."
         } else if type == .highRefreshRate {
             return "Lets the game screen refresh at 120 Hz: smoother fast-forward and a little less input lag. Games keep their normal speed. Uses more battery; Low Power Mode keeps it at 60."
         }
         return nil
+    }
+}
+
+/// QoL build: HDR for every system, or one system's own choice (game menu > Visual). A system without
+/// its own choice follows Settings; changing it in Settings applies to every system again.
+enum QoLHDR {
+    private static let systems: [GameType] = [._3ds, .ds, .gba, .gbc, .gb]
+    
+    private static func key(_ key: ExtraKey, _ system: GameType) -> String { "\(key.rawValue).\(system.rawValue)" }
+    
+    static func isOn(for system: GameType?) -> Bool {
+        if let system, let own = Settings.defalut.getExtraBool(key: key(.hdr, system)) { return own }
+        return Settings.defalut.getExtraBool(key: ExtraKey.hdr.rawValue) ?? false
+    }
+    
+    static func nits(for system: GameType?) -> Int {
+        var saved: Int? = nil
+        if let system { saved = Settings.defalut.getExtraInt(key: key(.hdrBrightness, system)) }
+        let nits = saved ?? Settings.defalut.getExtraInt(key: ExtraKey.hdrBrightness.rawValue) ?? 200
+        return SettingItem.hdrBrightnessLevels.contains(where: { $0.nits == nits }) ? nits : 200
+    }
+    
+    static func brightnessName(for system: GameType?) -> String {
+        let nits = Self.nits(for: system)
+        return SettingItem.hdrBrightnessLevels.first(where: { $0.nits == nits })?.name ?? "Normal"
+    }
+    
+    /// Dim -> Normal -> Bright -> Dim
+    static func nextNits(for system: GameType?) -> Int {
+        let levels = SettingItem.hdrBrightnessLevels
+        let current = nits(for: system)
+        let index = levels.firstIndex(where: { $0.nits == current }) ?? 1
+        return levels[(index + 1) % levels.count].nits
+    }
+    
+    static func isVivid(for system: GameType) -> Bool {
+        Settings.defalut.getExtraBool(key: key(.hdrVividColors, system)) ?? true
+    }
+    
+    static func setOn(_ on: Bool, for system: GameType?) { set(.hdr, on, for: system) }
+    static func setNits(_ nits: Int, for system: GameType?) { set(.hdrBrightness, nits, for: system) }
+    static func setVivid(_ vivid: Bool, for system: GameType) { set(.hdrVividColors, vivid, for: system) }
+    
+    /// nil: Settings, for every system (also the ones that had their own choice).
+    private static func set(_ extraKey: ExtraKey, _ value: Any, for system: GameType?) {
+        if let system {
+            Settings.defalut.updateExtra(key: key(extraKey, system), value: value)
+        } else {
+            Settings.defalut.updateExtra(key: extraKey.rawValue, value: value)
+            systems.forEach { Settings.defalut.updateExtra(key: key(extraKey, $0), value: value) }
+        }
+        NotificationCenter.default.post(name: R.NotificationName.HDRChange, object: nil)
     }
 }

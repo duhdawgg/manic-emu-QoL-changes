@@ -94,7 +94,10 @@ enum GameOption: Int, CaseIterable {
          textureFilterToggle, //QoL build: 3DS texture filter Off <-> the game's last filter
          highResToggle, //QoL build: Resolution 1x <-> the game's last higher resolution (DS/3DS)
          batterySaver, //QoL build: per game, 1x + Original look + 60 Hz; off puts them back
-         sharperMotionToggle //QoL build: game-menu switch for Settings > Play > Sharper Motion
+         sharperMotionToggle, //QoL build: game-menu switch for Settings > Play > Sharper Motion
+         hdrToggle, //QoL build: HDR on/off for the game's system (QoLHDR)
+         hdrBrightness, //QoL build: HDR Brightness for the game's system: Dim, Normal, Bright
+         hdrColors //QoL build: HDR Colors for the game's system: Vivid or Natural
         
     //When adding a new option, make sure to add it at the end; otherwise, it might affect the existing Prefference configurations
     
@@ -262,6 +265,12 @@ enum GameOption: Int, CaseIterable {
                 .symbol(.boltFill)
         case .sharperMotionToggle:
                 .symbol(.eye)
+        case .hdrToggle:
+                .symbol(.sparkles)
+        case .hdrBrightness:
+                .symbol(.sunMax)
+        case .hdrColors:
+                .symbol(.paintpalette)
         }
     }
     
@@ -437,6 +446,12 @@ enum GameOption: Int, CaseIterable {
             "Battery Saver"
         case .sharperMotionToggle:
             "Sharper Motion"
+        case .hdrToggle:
+            "HDR"
+        case .hdrBrightness:
+            "HDR Brightness"
+        case .hdrColors:
+            "HDR Colors"
         }
     }
     
@@ -470,6 +485,8 @@ enum GameOption: Int, CaseIterable {
             return "Same as Settings > Display & Performance > 120 Hz, for all games."
         case .sharperMotionToggle:
             return "Same as Settings > Display & Performance > Sharper Motion, for all games: less motion blur at 120 Hz, a darker picture."
+        case .hdrToggle:
+            return "Brighter highlights and true blacks, for this system's games. Uses more battery."
         case .textureFilterToggle:
             return "Texture Filter on or off in one tap: on uses the game's last filter (ScaleForce at first). Works at Resolution 2x to 4x."
         case .highResToggle:
@@ -611,6 +628,9 @@ enum GameOption: Int, CaseIterable {
             .batterySaver,
             .highRefreshToggle,
             .sharperMotionToggle,
+            .hdrToggle,
+            .hdrBrightness,
+            .hdrColors,
             .screenShot,
             .haptic,
             .airplay,
@@ -1013,6 +1033,15 @@ enum GameOption: Int, CaseIterable {
         case .sharperMotionToggle:
             return .switch((Settings.defalut.getExtraBool(key: ExtraKey.sharperMotion.rawValue) ?? false) ? .on : .off)
             
+        case .hdrToggle:
+            return .switch(QoLHDR.isOn(for: firstGame.gameType) ? .on : .off)
+            
+        case .hdrBrightness:
+            return .chevron(QoLHDR.brightnessName(for: firstGame.gameType))
+            
+        case .hdrColors:
+            return .chevron(QoLHDR.isVivid(for: firstGame.gameType) ? "Vivid" : "Natural")
+            
         case .textureFilterToggle:
             return .switch(games.allSatisfy({ AzaharTextureFilter.currentValue(for: $0) != AzaharTextureFilter.none.rawValue }) ? .on : .off)
             
@@ -1160,6 +1189,9 @@ enum GameOption: Int, CaseIterable {
                 .highRefreshToggle,
                 .sharperMotionToggle,
                 .batterySaver,
+                .hdrToggle,
+                .hdrBrightness,
+                .hdrColors,
             ]
         case .gameInfo:
             return disableOptionsForScene(.common) + [.rename, .genHomeMenu, .coverScraping]
@@ -1494,6 +1526,13 @@ enum GameOption: Int, CaseIterable {
             allOptions.remove(.sharperMotionToggle)
         }
         
+        if !game.isLibretroType || !SettingItem.screenSupportsHDR {
+            allOptions.subtract([.hdrToggle, .hdrBrightness, .hdrColors])
+        } else if !QoLHDR.isOn(for: game.gameType) {
+            //Nothing to set while HDR is off
+            allOptions.subtract([.hdrBrightness, .hdrColors])
+        }
+        
         if !game.isAzahar3DS {
             allOptions.remove(.textureFilterToggle)
         }
@@ -1650,14 +1689,26 @@ extension GameOption {
     /// The game menu's own groups while playing, used until an order is saved in Function Layout (GameOptionsSortView).
     private static let gamingGroups: [(title: String, options: [Self])] = [
         ("Saves & Cheats", [.stateList, .saveState, .quickLoadState, .cheatCode, .retroAchievements]),
-        ("Picture", [.resolution, .highResToggle, .swapScreen, .shaders, .fsrToggle, .azaharTextureFilter, .textureFilterToggle,
-                     .highRefreshToggle, .sharperMotionToggle, .batterySaver, .fpsCounter, .palette,
-                     .screenScaling, .airPlayScaling, .airPlayLayout]),
+        ("Visual", [.hdrToggle, .hdrBrightness, .hdrColors, .shaders, .fsrToggle, .resolution, .highResToggle,
+                    .azaharTextureFilter, .textureFilterToggle, .palette, .swapScreen,
+                    .screenScaling, .airPlayScaling, .airPlayLayout]),
+        ("Performance", [.fpsCounter, .highRefreshToggle, .sharperMotionToggle, .batterySaver]),
         ("Controls & Sound", [.skins, .hideControls, .volume, .haptic, .controllerSetting, .deadZone, .orientation]),
         ("Game", [.fastForward, .slowMotion, .rewind, .ndsLidToggle, .simBlowing, .amiibo, .consoleHome, .netplay,
                   .manual, .coreSettings, .screenShot, .reload, .quit]),
         ("Menu", [.gameShortcut, .gameOptionSort]),
     ]
+    
+    static func gamingGroupIcon(_ title: String) -> ASIcon {
+        switch title {
+        case "Saves & Cheats": .symbolImage(R.image.savestate_iconSymbols())
+        case "Visual": .symbol(.paintpalette)
+        case "Performance": .symbol(.speedometer)
+        case "Controls & Sound": .symbol(.gamecontrollerFill)
+        case "Game": .symbol(.squareStack)
+        default: .symbol(.listBullet)
+        }
+    }
     
     /// The list under the big buttons: the player's own order if they saved one (no titles), else gamingGroups.
     static func gamingSections(_ options: [Self]) -> [(title: String?, options: [Self])] {

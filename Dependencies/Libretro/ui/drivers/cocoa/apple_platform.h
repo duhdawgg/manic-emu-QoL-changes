@@ -151,8 +151,8 @@ UINavigationControllerDelegate> {
 /// manic_refresh_tick). Call it before each game.
 - (void)setHighRefreshRate:(BOOL)enabled;
 - (void)setSharperMotion:(BOOL)enabled;
-/// Manic QoL: HDR on/off and normal white's brightness while a game runs (ui_cocoatouch.m).
-- (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits;
+/// Manic QoL: HDR on/off, normal white's brightness and vivid colors while a game runs (ui_cocoatouch.m).
+- (void)setHDREnabled:(BOOL)enabled paperWhiteNits:(float)nits vividColors:(BOOL)vivid;
 /// The game screen's measured refresh rate (120 or 60), 0 while not known.
 - (double)displayRefreshRate;
 - (void)appendShader:(NSString *_Nonnull)path prepend:(BOOL)prepend;
