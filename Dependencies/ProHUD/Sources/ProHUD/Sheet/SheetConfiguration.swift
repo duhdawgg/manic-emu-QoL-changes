@@ -18,6 +18,9 @@ public class SheetConfiguration: CommonConfiguration {
     /// 卡片距离屏幕的底部距离
     public var bottomEdgeInset: CGFloat? = nil
     
+    /// QoL build: the card hangs from the top edge instead: slides in from above, swipe up to close.
+    public var dropsFromTop = false
+    
     /// 是否是全屏的页面
     public var isFullScreen = false
     

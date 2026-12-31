@@ -108,7 +108,7 @@ GB/GBA game was reread from the menu to the core. Found: HDR Brightness (the Vul
 `setHDREnabled`), AirPlay Scaling picked again from a shortcut left the game paused (fixed). The rest reach the game or say why not.
 Not reread this time: settings for removed systems, AirPlay drawing itself.
 
-## Open: game frozen after coming back to the app with a GameSir Pocket Taco (owner, Dec 31, build-350)
+## Open: game frozen after coming back to the app with a GameSir Pocket Taco (owner, Dec 31, build-350 or 356)
 The skin is back to touch controls, but the game doesn't respond. Likely cause (from reading, not proven): the controller drops in the
 background -> `updateSkin` -> `setShader` -> new filter chain -> `vkQueueSubmit` (`shader_vulkan.cpp`), which iOS refuses in the
 background; nothing recovers a lost Vulkan device. Fixed that path (unbuilt): `updateSkin` waits for `UIScene.didActivate`

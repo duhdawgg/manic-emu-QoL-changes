@@ -20,11 +20,14 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 31, 2026", changes: [
+            "A controller that disconnects while Manic is in the background no longer makes the skin and shader reload there, which could freeze the game when you came back.",
+        ]),
+        Entry(build: 356, date: "Dec 31, 2026", changes: [
             "The game menu has drop-downs now: Saves & Cheats, Visual, Performance, Controls & Sound, Game and Menu. Tap one to open it; it stays open the next time.",
+            "In portrait, the game menu drops down from the top and ends halfway down the screen, so a clip-on controller doesn't cover it. What you open from it does the same. Swipe up or tap below it to close.",
             "HDR is in the game menu, under Visual: on or off, brightness, and Vivid or Natural colors, separately for 3DS, DS, GBA, GBC and GB.",
             "Changing HDR Brightness during a game shows at once (it used to wait until the game was started again).",
             "With 120 Hz on, a game that slows down because the screen can't keep up goes back to 60 Hz within about a second, and tries 120 Hz again later. This may help with the slowdown when a notification shows.",
-            "A controller that disconnects while Manic is in the background no longer makes the skin and shader reload there, which could freeze the game when you came back.",
             "Choosing the same AirPlay Scaling again from a shortcut no longer leaves the game paused.",
         ]),
         Entry(build: 350, date: "Dec 27, 2026", changes: [

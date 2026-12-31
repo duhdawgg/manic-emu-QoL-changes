@@ -28,6 +28,31 @@ class ASSheetView: BaseView {
                                     action: ASSheetViewAction?,
                                     sheetData: ASSheet)
     
+    /// QoL build: while playing in portrait on a phone, the game menu and the sheets it opens hang from the top
+    /// edge and end at half the screen (a clip-on controller covers the lower half). nil = the usual sheet.
+    /// A skin whose `menuInsets` keep more of the bottom free makes them shorter.
+    static var topMenuHeight: CGFloat? {
+        guard UIDevice.isPhone, !UIDevice.isPhoneDuo,
+              PlayViewController.isGaming,
+              getLayoutStyle() == .portrait else { return nil }
+        let screenHeight = proHUDWindow()?.height ?? R.Size.ApplicationWindowSize.height
+        var height = screenHeight/2
+        if let insets = PlayViewController.menuInsets, insets.bottom > 0 {
+            height = min(height, screenHeight - insets.bottom)
+        }
+        return max(height, topMenuSafeInset + R.Size.SheetWindowMinSize.height)
+    }
+    
+    /// The room for what the top menu shows: its height without the part behind the Dynamic Island.
+    static var topMenuBodyHeight: CGFloat? {
+        topMenuHeight.map({ $0 - topMenuSafeInset })
+    }
+    
+    /// The part of the top menu behind the Dynamic Island or notch: background only.
+    private static var topMenuSafeInset: CGFloat {
+        proHUDWindow()?.safeAreaInsets.top ?? 0
+    }
+    
     ///The bottom of the sheet defaults to always being in the safe area.
     ///When the sheet passed in is a list page, be careful not to add the safe area again.
     static func show(_ sheet: ASSheet,
@@ -61,8 +86,18 @@ class ASSheetView: BaseView {
             //Create a container view
             let containerView = UIView()
             
+            //QoL build: What's New's picture sticks out over the top edge, so that sheet stays at the bottom
+            var isUpdation: Bool {
+                if case .updation = sheetData.style { return true }
+                return false
+            }
+            var topMenuHeight: CGFloat? {
+                isUpdation ? nil : Self.topMenuHeight
+            }
+            
             var roundCorner: UIRectCorner {
-                (UIDevice.isPad || getLayoutStyle() == .landscape || PlayViewController.menuInsets != nil || UIDevice.isPhoneDuoInnerFullScreen) ? .allCorners : [.topLeft, .topRight]
+                if topMenuHeight != nil { return [.bottomLeft, .bottomRight] }
+                return (UIDevice.isPad || getLayoutStyle() == .landscape || PlayViewController.menuInsets != nil || UIDevice.isPhoneDuoInnerFullScreen) ? .allCorners : [.topLeft, .topRight]
             }
             let contentView = RoundAndBorderView(roundCorner: roundCorner, borderWidth: 1.5)
             contentView.backgroundColor = R.Color.BackgroundPrimary
@@ -76,9 +111,25 @@ class ASSheetView: BaseView {
                 }
             }
             
+            //QoL build: in a game, what the sheet shows sits in its own view, kept below the Dynamic Island while the
+            //sheet hangs from the top. (A sheet can change sides when the phone is turned.)
+            var bodyView: UIView = contentView
+            if PlayViewController.isGaming, !isUpdation {
+                bodyView = UIView()
+                contentView.addSubview(bodyView)
+            }
+            func updateBodyConstraints() {
+                guard bodyView !== contentView else { return }
+                bodyView.snp.remakeConstraints { make in
+                    make.top.equalToSuperview().inset(topMenuHeight == nil ? 0 : Self.topMenuSafeInset)
+                    make.leading.trailing.bottom.equalToSuperview()
+                }
+            }
+            updateBodyConstraints()
+            
             var heightReduction = 0.0
             
-            var refreshData = (contentView, sheetView, action, sheetData)
+            var refreshData = (bodyView, sheetView, action, sheetData)
             //Create the in-content view based on the initialization data.
             switch sheetData.style {
             case .listPage(let listPage):
@@ -161,16 +212,25 @@ class ASSheetView: BaseView {
             }
             
             //Added a Grabber view, allowing you to pull down to hide the sheet.
-            if sheetData.enableGrabber {
-                let grabberView = UIView()
-                grabberView.backgroundColor = R.Color.BackgroundQuaternary
-                grabberView.layerCornerRadius = R.Size.ContentSpaceTiny/2
-                containerView.addSubview(grabberView)
-                grabberView.snp.makeConstraints { make in
+            var grabberView: UIView? = nil
+            func updateGrabberConstraints() {
+                grabberView?.snp.remakeConstraints { make in
                     make.centerX.equalToSuperview()
                     make.size.equalTo(CGSize(width: R.Size.ItemHeightLarge, height: R.Size.ContentSpaceTiny))
-                    make.top.equalToSuperview().inset(R.Size.ContentSpaceTiny)
+                    if topMenuHeight == nil {
+                        make.top.equalToSuperview().inset(R.Size.ContentSpaceTiny)
+                    } else {
+                        make.bottom.equalToSuperview().inset(R.Size.ContentSpaceTiny)
+                    }
                 }
+            }
+            if sheetData.enableGrabber {
+                let view = UIView()
+                view.backgroundColor = R.Color.BackgroundQuaternary
+                view.layerCornerRadius = R.Size.ContentSpaceTiny/2
+                containerView.addSubview(view)
+                grabberView = view
+                updateGrabberConstraints()
             }
             sheetView.config.enableCustomViewPanGesture = sheetData.enableGrabber
             sheetView.config.panGestureShouldBegin = sheetData.enableGrabber ? sheetData.panGestureShouldBegin : nil
@@ -178,7 +238,12 @@ class ASSheetView: BaseView {
             
             //Other style configurations for the sheet
             func updateCardSize(config: SheetConfiguration) {
-                if sheetData.fullScreenForLandscape, getLayoutStyle() == .landscape {
+                config.dropsFromTop = topMenuHeight != nil
+                config.bottomEdgeInset = nil
+                if let topMenuHeight {
+                    config.cardMaxWidth = R.Size.SheetWindowMaxSize.width
+                    config.cardMaxHeight = topMenuHeight
+                } else if sheetData.fullScreenForLandscape, getLayoutStyle() == .landscape {
                     if UIDevice.isPhone && !UIDevice.isPhoneDuoInnerFullScreen {
                         config.cardMaxWidth = proHUDWindow()?.width
                         config.cardMaxHeight = proHUDWindow()?.height
@@ -261,7 +326,18 @@ class ASSheetView: BaseView {
             
             //Set view constraints
             func updateContentViewConstraints() {
-                if sheetData.fullScreenForLandscape, getLayoutStyle() == .landscape {
+                if let topMenuHeight {
+                    contentView.snp.remakeConstraints { make in
+                        make.edges.equalToSuperview()
+                        let minHeight = Self.topMenuSafeInset + R.Size.SheetWindowMinSize.height
+                        if let height = calculateHeight(sheetData: sheetData) {
+                            make.height.equalTo(max(min(height + Self.topMenuSafeInset, topMenuHeight), minHeight))
+                        } else {
+                            make.height.lessThanOrEqualTo(topMenuHeight)
+                            make.height.greaterThanOrEqualTo(minHeight)
+                        }
+                    }
+                } else if sheetData.fullScreenForLandscape, getLayoutStyle() == .landscape {
                     contentView.snp.remakeConstraints { make in
                         make.edges.equalToSuperview()
                         if UIDevice.isPhone && !UIDevice.isPhoneDuoInnerFullScreen {
@@ -300,7 +376,9 @@ class ASSheetView: BaseView {
             sheetView.config.viewWillTransitionUpdate = { [weak sheetView] _, reloadHUD in
                 guard let sheetView, let cardMaxHeight = sheetView.config.cardMaxHeight else { return }
                 let heightWillSet: CGFloat
-                if sheetData.fullScreenForLandscape, getLayoutStyle() == .landscape {
+                if let topMenuHeight {
+                    heightWillSet = topMenuHeight
+                } else if sheetData.fullScreenForLandscape, getLayoutStyle() == .landscape {
                     if UIDevice.isPhone && !UIDevice.isPhoneDuoInnerFullScreen {
                         heightWillSet = (proHUDWindow()?.height) ?? R.Size.ApplicationWindowSize.height
                     } else {
@@ -318,6 +396,8 @@ class ASSheetView: BaseView {
                 if !updateConstraintsFirst {
                     updateContentViewConstraints()
                 }
+                updateBodyConstraints()
+                updateGrabberConstraints()
                 contentView.roundCorner = roundCorner
                 syncLandscapeBackgroundCovering()
             }

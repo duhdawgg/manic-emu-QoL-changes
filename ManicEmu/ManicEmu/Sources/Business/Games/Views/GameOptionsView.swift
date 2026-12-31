@@ -413,7 +413,9 @@ extension GameOptionsView: ShowableView {
     }
     
     var prefferdConstraintHeight: CGFloat? {
-        if scene == .gaming,
+        if scene == .gaming, let topMenuHeight = ASSheetView.topMenuHeight {
+            return topMenuHeight
+        } else if scene == .gaming,
            UIDevice.isPhone,
            proHUDLayoutStyle() == .portrait,
            PlayViewController.menuInsets == nil {

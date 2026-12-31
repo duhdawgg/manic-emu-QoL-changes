@@ -373,7 +373,7 @@ class SaveStateListView: BaseView {
     
     private func getBlankSlateSection() -> ASListPage.Section? {
         if currentGameSaveStates.count == 0 {
-            let blankSpace = R.Size.SheetWindowMaxSize.height -
+            let blankSpace = (ASSheetView.topMenuBodyHeight ?? R.Size.SheetWindowMaxSize.height) -
             R.Size.SheetGrabberTopInset -
             R.Size.NavigationHeight -
             R.Size.ContentSpaceLarge -
