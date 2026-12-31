@@ -121,7 +121,10 @@ extension SheetTarget: ConvenienceLayout {
     @objc func handleCustomViewPanGesture(_ gesture: UIPanGestureRecognizer) {
         guard let customView else { return }
     
-        let point = gesture.translation(in: gesture.view)
+        //QoL build: a card at the top closes upwards, so everything below is mirrored
+        let direction: CGFloat = config.dropsFromTop ? -1 : 1
+        let translation = gesture.translation(in: gesture.view)
+        let point = CGPoint(x: translation.x, y: translation.y * direction)
         if point.y <= 0 {
             //The rubber band animation when pulling up
             let threshold: CGFloat = 0
@@ -130,7 +133,7 @@ extension SheetTarget: ConvenienceLayout {
             let excess = threshold - point.y
             let decay: CGFloat = 100
             let additional = rubberRange * (1 - exp(-excess / decay))
-            contentView.transform = .init(translationX: 0, y: threshold - additional)
+            contentView.transform = .init(translationX: 0, y: (threshold - additional) * direction)
             if gesture.state == .recognized {
                 UIView.animate(withDuration: 0.5,
                                delay: 0,
@@ -142,16 +145,19 @@ extension SheetTarget: ConvenienceLayout {
                 })
             }
         } else {
-            customView.transform = .init(translationX: 0, y: point.y)
+            customView.transform = .init(translationX: 0, y: point.y * direction)
+            let offset = customView.frame.origin.y * direction
             
             //Simulating iOS window animations
             if config.stackDepthEffect {
-                AppContext.appWindowStackDepthEffect(progress: customView.frame.origin.y/(customView.frame.height))
+                AppContext.appWindowStackDepthEffect(progress: offset/(customView.frame.height))
             }
             
             if gesture.state == .recognized {
-                let v = gesture.velocity(in: gesture.view)
-                if (customView.frame.origin.y > customView.frame.height*2/3 && v.y > 0) || v.y > 1200 {
+                let speed = gesture.velocity(in: gesture.view).y * direction
+                //The card at the top is short, so a third of it is enough
+                let needed = customView.frame.height * (config.dropsFromTop ? 1.0/3.0 : 2.0/3.0)
+                if (offset > needed && speed > 0) || speed > 1200 {
                     pop()
                 } else {
                     UIView.animate(withDuration: 0.5,

@@ -193,6 +193,12 @@ extension SheetTarget {
     
     func _translateOut() {
         backgroundView.alpha = 0
+        if config.dropsFromTop {
+            //Before the first layout the card has no frame yet: at least its full height
+            let distance = max(contentView.frame.maxY, config.cardMaxHeightByDefault)
+            contentView.transform = .init(translationX: 0, y: -distance - config.windowEdgeInset)
+            return
+        }
         contentView.transform = .init(translationX: 0, y: view.frame.size.height - contentView.frame.minY + config.windowEdgeInset)
     }
     

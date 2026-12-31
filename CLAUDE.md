@@ -18,7 +18,8 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - The owner's controller: a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.
 - Not built yet (on `claude/any-mac`, only syntax-checked + Linux tests): game menu drop-downs (`GameOption.gamingGroups`,
   `GameOptionsView`), HDR per system in the menu (`QoLHDR` in `SettingItem.swift`), live HDR brightness, 120 Hz recovery after
-  notifications (`gfx/manic_refresh.h`). Waiting for the owner: OK for a build; whether notifications still slow games.
+  notifications (`gfx/manic_refresh.h`), game menu from the top, half the
+  screen, in portrait (`ASSheetView.topMenuHeight`, ProHUD `dropsFromTop`). Waiting for the owner: OK for a build; whether notifications still slow games.
 - Later (owner's idea, not started): PS2 with a Bluetooth controller; first make sure controllers work well.
 - Waiting for the owner: tests of build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.

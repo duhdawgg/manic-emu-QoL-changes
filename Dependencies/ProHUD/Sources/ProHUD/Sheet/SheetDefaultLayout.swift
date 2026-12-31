@@ -53,7 +53,11 @@ extension SheetTarget: DefaultLayout {
             if config.isFullScreen {
                 make.edges.equalToSuperview()
             } else {
-                if isPhoneDuoCompactWidth {
+                if config.dropsFromTop {
+                    make.centerX.equalToSuperview()
+                    make.top.equalToSuperview()
+                    make.width.equalTo(width)
+                } else if isPhoneDuoCompactWidth {
                     make.leading.trailing.equalTo(view.safeAreaLayoutGuide)
                     if let bottomEdgeInset = config.bottomEdgeInset {
                         make.bottom.equalToSuperview().inset(bottomEdgeInset)
