@@ -86,6 +86,7 @@ bool manic_vulkan_take_present_stats(manic_present_stats_t *out)
    manic_vk_present_stats.gaps     = 0;
    manic_vk_present_stats.gaps_120 = 0;
    manic_vk_present_stats.gaps_60  = 0;
+   manic_vk_present_stats.time_ns  = 0;
    slock_unlock(manic_vk_present_lock);
    return manic_vk_get_past_presentation_timing != NULL;
 }

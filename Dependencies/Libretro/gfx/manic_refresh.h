@@ -32,6 +32,7 @@ typedef struct manic_present_stats
 {
    uint64_t last_ns;   /* when the last frame reached the screen (0: none yet) */
    unsigned gaps;      /* gaps counted (pauses of 100 ms or more aren't) */
+   uint64_t time_ns;   /* their length together */
    unsigned gaps_120;  /* 7.0-9.7 ms: one refresh at 120 Hz (8.3 ms) */
    unsigned gaps_60;   /* 15.0-18.4 ms: one refresh at 60 Hz (16.7 ms), or two at 120 Hz */
 } manic_present_stats_t;
@@ -50,6 +51,7 @@ static INLINE void manic_present_stats_add(manic_present_stats_t *s, uint64_t pr
       if (gap_us < 100000)
       {
          s->gaps++;
+         s->time_ns += present_ns - s->last_ns;
          if (gap_us >= 7000 && gap_us <= 9700)
             s->gaps_120++;
          else if (gap_us >= 15000 && gap_us <= 18400)
@@ -101,59 +103,108 @@ static INLINE unsigned manic_refresh_classify(const manic_present_stats_t *prese
    return 0;
 }
 
+/* While each frame is shown twice at 120 Hz, the screen has to take 120 a second, or the game
+ * itself runs slow and its sound breaks up. 0: it does (a little short is fine), 1: somewhat
+ * short, 2: well short. Such a window still has 8.3 ms gaps, so classify says 120. (Owner, Dec 28:
+ * the game slows down for a few seconds when a notification shows.) */
+static INLINE unsigned manic_refresh_shortfall(const manic_present_stats_t *presents)
+{
+   double rate;
+   if (!presents || presents->gaps < 20 || !presents->time_ns)
+      return 0;
+   rate = (double)presents->gaps * 1000000000.0 / (double)presents->time_ns;
+   return (rate < 90.0) ? 2 : (rate < 114.0) ? 1 : 0;
+}
+
 /* The swap interval in use and the decisions behind it, for one game. */
 typedef struct manic_refresh_state
 {
    unsigned swap;      /* 1: each frame shown once (60 Hz), 2: twice (120 Hz) */
    unsigned hz;        /* the screen's last measured rate: 120, 60 or 0 (not known yet) */
    unsigned votes;     /* windows in a row that said 120 while frames were shown once */
-   unsigned downs;     /* times it went back to once in this game */
+   unsigned downs;     /* times it went back to once lately */
+   unsigned rest;      /* windows left before 120 Hz is asked for again */
+   unsigned good;      /* windows at 120 Hz since it went up */
+   unsigned shorts;    /* windows in a row somewhat short of 120 a second */
 } manic_refresh_state_t;
 
-/* After this many returns to "once" in one game, stay there (the screen keeps changing, or
- * frames shown twice don't keep up), and stop asking for 120 Hz. */
-#define MANIC_REFRESH_MAX_DOWNS 2
+/* After going back to once: rest this many windows (half seconds), twice as many each time in a
+ * row, up to the most. Until build 350 the second return was for the rest of the game, so two
+ * notifications could cost 120 Hz. */
+#define MANIC_REFRESH_REST     8
+#define MANIC_REFRESH_REST_MAX 60
+/* After this many windows at 120 Hz, earlier returns are forgotten. */
+#define MANIC_REFRESH_GOOD     20
 
 static INLINE void manic_refresh_reset(manic_refresh_state_t *st)
 {
-   st->swap  = 1;
-   st->hz    = 0;
-   st->votes = 0;
-   st->downs = 0;
+   st->swap   = 1;
+   st->hz     = 0;
+   st->votes  = 0;
+   st->downs  = 0;
+   st->rest   = 0;
+   st->good   = 0;
+   st->shorts = 0;
 }
 
-/* true while it may still go to 120 Hz in this game. */
+/* Earlier returns to once don't count any more (a pause, the option switched). */
+static INLINE void manic_refresh_forgive(manic_refresh_state_t *st)
+{
+   st->downs = 0;
+   st->rest  = 0;
+}
+
+/* false while it rests at 60 Hz: 120 Hz isn't asked for then, so frames stay even. */
 static INLINE bool manic_refresh_may_go_up(const manic_refresh_state_t *st)
 {
-   return st->downs < MANIC_REFRESH_MAX_DOWNS;
+   return st->rest == 0;
 }
 
-/* Takes one window's verdict (manic_refresh_classify) and returns the swap interval to use.
- * Back to once at the first window that doesn't say 120 (frames shown twice on a 60 Hz
- * screen would run the game at half speed); up to twice only after two windows in a row say
- * 120 (frames shown once on a 120 Hz screen are uneven, but keep the game's speed). */
-static INLINE unsigned manic_refresh_decide(manic_refresh_state_t *st, unsigned measured)
+/* Takes one window's verdict (manic_refresh_classify) and shortfall (0 when the game itself is
+ * what's slow), and returns the swap interval to use. Back to once at the first window that
+ * doesn't say 120 (frames shown twice on a 60 Hz screen would run the game at half speed) or is
+ * well short of it, or the second in a row somewhat short; up to twice only after two windows in
+ * a row say 120 (frames shown once on a 120 Hz screen are uneven, but keep the game's speed). */
+static INLINE unsigned manic_refresh_decide(manic_refresh_state_t *st, unsigned measured,
+      unsigned shortfall)
 {
+   if (st->rest)
+      st->rest--;
    if (!measured)
       return st->swap;
    st->hz = measured;
+   if (st->swap == 1)
+   {
+      if (measured != 120)
+         st->votes = 0;
+      else if (manic_refresh_may_go_up(st) && ++st->votes >= 2)
+      {
+         st->swap   = 2;
+         st->votes  = 0;
+         st->good   = 0;
+         st->shorts = 0;
+      }
+      return st->swap;
+   }
    if (measured == 120)
    {
-      if (st->swap == 1 && manic_refresh_may_go_up(st) && ++st->votes >= 2)
+      st->good++;
+      /* the first window after going up has the switch itself in it */
+      st->shorts = (shortfall && st->good > 1) ? st->shorts + shortfall : 0;
+      if (st->shorts < 2)
       {
-         st->swap  = 2;
-         st->votes = 0;
+         if (st->good >= MANIC_REFRESH_GOOD)
+            st->downs = 0;
+         return st->swap;
       }
    }
-   else
-   {
-      st->votes = 0;
-      if (st->swap == 2)
-      {
-         st->swap = 1;
-         st->downs++;
-      }
-   }
+   st->swap = 1;
+   st->rest = MANIC_REFRESH_REST;
+   if (st->downs < 3)
+      st->rest <<= st->downs;
+   if (st->downs >= 3 || st->rest > MANIC_REFRESH_REST_MAX)
+      st->rest = MANIC_REFRESH_REST_MAX;
+   st->downs++;
    return st->swap;
 }
 

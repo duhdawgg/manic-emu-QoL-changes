@@ -666,11 +666,24 @@ static struct
 } manic_timing;
 static unsigned manic_timing_underruns, manic_timing_missing; /* atomics: the playback thread */
 static retro_time_t manic_timing_next;
+/* the same for the 120 Hz option's half-second windows (manic_refresh_tick) */
+static int64_t manic_busy_us;
+static unsigned manic_busy_runs;
+
+int64_t manic_timing_take_busy_us(void)
+{
+   int64_t us      = manic_busy_runs ? manic_busy_us / (int64_t)manic_busy_runs : 0;
+   manic_busy_us   = 0;
+   manic_busy_runs = 0;
+   return us;
+}
 
 void manic_timing_core(int64_t us)
 {
    manic_timing.core_runs++;
    manic_timing.core_us += us;
+   manic_busy_runs++;
+   manic_busy_us += us;
    if (us > manic_timing.core_max_us)
       manic_timing.core_max_us = us;
 }
@@ -679,6 +692,7 @@ void manic_timing_video(int64_t us)
 {
    manic_timing.video_frames++;
    manic_timing.video_us += us;
+   manic_busy_us -= us; /* called from the core's run */
    if (us > manic_timing.video_max_us)
       manic_timing.video_max_us = us;
 }
@@ -687,6 +701,7 @@ void manic_timing_audio(int64_t us, size_t free_bytes, size_t size_bytes)
 {
    manic_timing.audio_writes++;
    manic_timing.audio_us += us;
+   manic_busy_us -= us;
    if (us > manic_timing.audio_max_us)
       manic_timing.audio_max_us = us;
    if (size_bytes && free_bytes <= size_bytes)

@@ -36,7 +36,7 @@ for f in manic_refresh_restart_window manic_refresh_tick manic_refresh_set_runni
     [ -s "$W/f.inc" ] || fail "couldn't find $f in ui_cocoatouch.m"
     cat "$W/f.inc" >> "$W/funcs.inc"
 done
-grep -q "manic_refresh_decide(&manic_hz_st, measured)" "$W/funcs.inc" || fail "manic_refresh_tick doesn't decide"
+grep -q "manic_refresh_decide(&manic_hz_st, measured, shortfall)" "$W/funcs.inc" || fail "manic_refresh_tick doesn't decide"
 # ui_cocoatouch.m: manic_refresh_apply and _reset_for_load for sharper_test.c (Sharper Motion)
 : > "$W/apply.inc"
 for f in manic_refresh_apply manic_refresh_reset_for_load; do
@@ -74,7 +74,7 @@ awk '/^void rarch_start_draw_observer\(void\)$/ {p=1} p && /manic_refresh_set_ru
     || fail "rarch_start_draw_observer doesn't start the controller"
 awk '/^void rarch_stop_draw_observer\(void\)$/ {p=1} p && /manic_refresh_set_running\(false\);/ {f=1} p && /^}$/ {exit} END {exit !f}' "$UI" \
     || fail "rarch_stop_draw_observer doesn't stop the controller"
-awk '/^- \(void\)setHighRefreshRate:/ {p=1} p && /manic_hz_st.downs = 0;/ {f=1} p && /^}$/ {exit} END {exit !f}' "$UI" \
+awk '/^- \(void\)setHighRefreshRate:/ {p=1} p && /manic_refresh_forgive\(&manic_hz_st\);/ {f=1} p && /^}$/ {exit} END {exit !f}' "$UI" \
     || fail "switching the option doesn't give 120 Hz its tries again"
 awk '/^- \(BOOL\)loadGame:\(NSString \*_Nonnull\)gamePath corePath:/ {p=1} p && /manic_refresh_reset_for_load\(\);/ {f=1; exit} p && /content_info.argc/ {exit} END {exit !f}' "$UI" \
     || fail "loadGame doesn't reset the controller before the content loads"
@@ -127,7 +127,9 @@ grep -q "|| sharperMotionWanted)" "$PVC" || fail "Sharper Motion doesn't ask for
 grep -q -- "- (void)setSharperMotion:(BOOL)enabled;" "$LR/ui/drivers/cocoa/LibretroCore.h" || fail "LibretroCore.h lacks setSharperMotion:"
 grep -q -- "- (void)setSharperMotion:(BOOL)enabled;" "$LR/ui/drivers/cocoa/apple_platform.h" || fail "apple_platform.h lacks setSharperMotion:"
 grep -q "case sharperMotion$" "$APP/Sources/Business/Common/Models/ExtraKey.swift" || fail "ExtraKey.sharperMotion"
-grep -q "^         sharperMotionToggle " "$APP/Sources/Business/Games/Models/GameOption.swift" || fail "GameOption.sharperMotionToggle isn't the enum's last case"
+awk '/^         sharperMotionToggle, / {a=NR} /^         hdrToggle, / {b=NR} /^         hdrBrightness, / {c=NR} /^         hdrColors / {d=NR}
+     END {exit !(a && b==a+1 && c==a+2 && d==a+3)}' "$APP/Sources/Business/Games/Models/GameOption.swift" \
+    || fail "GameOption's newest cases were moved (stored by raw value: only append)"
 
 # video_driver.c: which frames fast-forward shows (ff_skip_test.c)
 awk '/^      int32_t frame_time_accumulator_prev  = frame_time_accumulator;$/ {p=1}

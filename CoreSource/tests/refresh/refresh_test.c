@@ -115,25 +115,59 @@ static void test_header(void)
    memset(&s, 0, sizeof(s));
    CHECK(manic_refresh_classify(&s, &l) == 120, "link not used without frames");
 
-   /* decisions: up after two 120 windows, down at the first other one, stuck after 2 downs */
+   /* short of 120 a second: how much */
+   memset(&s, 0, sizeof(s)); t = 5; manic_present_stats_add(&s, t);
+   CHECK(manic_refresh_shortfall(&s) == 0 && manic_refresh_shortfall(NULL) == 0, "shortfall without frames");
+   add_gaps(&s, &t, g120, 1, 58);
+   CHECK(manic_refresh_shortfall(&s) == 0, "full 120 is short");
+   add_gaps(&s, &t, g60, 1, 1);
+   CHECK(manic_refresh_shortfall(&s) == 0, "one missed refresh is short");
+   add_gaps(&s, &t, g60, 1, 5);
+   CHECK(manic_refresh_shortfall(&s) == 1, "six of 64 missed isn't short");
+   add_gaps(&s, &t, g60, 1, 30);
+   CHECK(manic_refresh_shortfall(&s) == 2, "a third missed isn't well short");
+   memset(&s, 0, sizeof(s)); t = 5; manic_present_stats_add(&s, t);
+   add_gaps(&s, &t, g120, 1, 30);
+   t += 400000000ULL; manic_present_stats_add(&s, t); /* one long stop isn't a slow screen */
+   add_gaps(&s, &t, g120, 1, 10);
+   CHECK(manic_refresh_shortfall(&s) == 0, "a pause counted as short");
+
+   /* decisions: up after two 120 windows, down at the first other one, then a rest that grows */
    manic_refresh_reset(&st);
    CHECK(st.swap == 1 && st.hz == 0 && manic_refresh_may_go_up(&st), "reset");
-   CHECK(manic_refresh_decide(&st, 0) == 1 && st.hz == 0, "no verdict changed something");
-   CHECK(manic_refresh_decide(&st, 120) == 1 && st.hz == 120, "went up after one window");
-   CHECK(manic_refresh_decide(&st, 0) == 1 && st.votes == 1, "no verdict reset the votes");
-   CHECK(manic_refresh_decide(&st, 120) == 2, "didn't go up after two windows");
-   CHECK(manic_refresh_decide(&st, 120) == 2, "120 at 2 changed it");
-   CHECK(manic_refresh_decide(&st, 60) == 1 && st.downs == 1, "didn't go down at once");
-   CHECK(manic_refresh_decide(&st, 120) == 1, "up after one window (second time)");
-   CHECK(manic_refresh_decide(&st, 60) == 1 && st.votes == 0, "60 didn't reset the votes");
-   CHECK(manic_refresh_decide(&st, 120) == 1, "up after non-consecutive windows");
-   CHECK(manic_refresh_decide(&st, 120) == 2, "second up");
-   CHECK(manic_refresh_decide(&st, 60) == 1 && st.downs == 2 && !manic_refresh_may_go_up(&st), "second down");
-   for (i = 0; i < 10; i++)
-      CHECK(manic_refresh_decide(&st, 120) == 1, "went up after %d downs", MANIC_REFRESH_MAX_DOWNS);
-   CHECK(st.hz == 120, "hz not kept");
+   CHECK(manic_refresh_decide(&st, 0, 0) == 1 && st.hz == 0, "no verdict changed something");
+   CHECK(manic_refresh_decide(&st, 120, 0) == 1 && st.hz == 120, "went up after one window");
+   CHECK(manic_refresh_decide(&st, 0, 0) == 1 && st.votes == 1, "no verdict reset the votes");
+   CHECK(manic_refresh_decide(&st, 60, 0) == 1 && st.votes == 0, "60 didn't reset the votes");
+   {
+      static const unsigned rests[] = { 8, 16, 32, 60, 60, 60 };
+      for (i = 0; i < 6; i++)
+      {
+         unsigned n;
+         CHECK(manic_refresh_decide(&st, 120, 0) == 1 && manic_refresh_decide(&st, 120, 0) == 2, "up %d", i);
+         CHECK(manic_refresh_decide(&st, 120, 0) == 2, "120 at 2 changed it");
+         CHECK(manic_refresh_decide(&st, 60, 0) == 1 && st.rest == rests[i], "rest %d is %u", i, st.rest);
+         for (n = 1; n < rests[i]; n++)
+            CHECK(manic_refresh_decide(&st, (n & 1) ? 120 : 0, 0) == 1 && !manic_refresh_may_go_up(&st), "rest %d over after %u", i, n);
+         CHECK(manic_refresh_decide(&st, 0, 0) == 1 && manic_refresh_may_go_up(&st), "rest %d not over", i);
+      }
+   }
+   manic_refresh_forgive(&st);
+   CHECK(st.downs == 0 && st.rest == 0, "forgive");
+   /* short: well short at once, somewhat short twice in a row, never the first window */
+   manic_refresh_decide(&st, 120, 0); manic_refresh_decide(&st, 120, 0);
+   CHECK(st.swap == 2 && manic_refresh_decide(&st, 120, 2) == 2, "the first window counted");
+   CHECK(manic_refresh_decide(&st, 120, 1) == 2 && manic_refresh_decide(&st, 120, 0) == 2
+         && manic_refresh_decide(&st, 120, 1) == 2, "single short windows");
+   CHECK(manic_refresh_decide(&st, 120, 1) == 1 && st.downs == 1 && st.rest == 8, "two in a row");
+   for (i = 0; i < 8; i++) manic_refresh_decide(&st, 60, 0);
+   manic_refresh_decide(&st, 120, 2); manic_refresh_decide(&st, 120, 2);
+   CHECK(st.swap == 2, "short counted while shown once");
+   for (i = 0; i < MANIC_REFRESH_GOOD; i++) manic_refresh_decide(&st, 120, 0);
+   CHECK(st.downs == 0, "10 s at 120 Hz didn't forget the earlier return");
+   CHECK(manic_refresh_decide(&st, 120, 2) == 1 && st.rest == 8, "well short");
    manic_refresh_reset(&st);
-   CHECK(st.swap == 1 && st.downs == 0 && st.votes == 0 && st.hz == 0, "reset after a game");
+   CHECK(st.swap == 1 && !st.downs && !st.votes && !st.hz && !st.rest && !st.good && !st.shorts, "reset after a game");
 }
 
 /* ------------------------------------------------------------------------------------------ */
@@ -234,6 +268,7 @@ static unsigned sim_swap_requested;  /* what manic_refresh_apply asked RetroArch
 bool manic_vulkan_take_present_stats(manic_present_stats_t *out)
 {
    *out = sim_present_stats;
+   sim_present_stats.time_ns = 0;
    sim_present_stats.gaps = sim_present_stats.gaps_120 = sim_present_stats.gaps_60 = 0;
    if (!sim_presents_available)
       memset(out, 0, sizeof(*out));
@@ -272,6 +307,10 @@ static void manic_refresh_apply(unsigned swap)
    sim_applies++;
 }
 
+static void manic_game_log(const char *tag, const char *fmt, ...) { (void)tag; (void)fmt; }
+static int64_t sim_busy_us;
+static int64_t manic_timing_take_busy_us(void) { return sim_busy_us; }
+
 #include "funcs.inc" /* manic_refresh_restart_window, _tick, _set_running, _reset_for_load */
 
 /* -- the simulated phone -- */
@@ -298,6 +337,10 @@ typedef struct
    uint32_t rng;
    double first_shown[MAX_FRAMES]; /* when each game frame first reached the screen (0: never) */
    bool   ff;               /* fast-forward */
+   double miss;             /* a notification is up: the share of refreshes that take no frame */
+   double miss_sum;
+   bool   banner_60;        /* a notification is up: iOS runs the screen at 60 */
+   long   sound_gaps;       /* sound callbacks with nothing left to play */
 } phone_t;
 
 static phone_t P;
@@ -310,7 +353,7 @@ static double frand(void)
 
 static double screen_period(void)
 {
-   bool at_120 = sim_screen_120 && !P.low_power && sim_on_phone && (manic_hz_link || P.auto_raise);
+   bool at_120 = sim_screen_120 && !P.low_power && !P.banner_60 && sim_on_phone && (manic_hz_link || P.auto_raise);
    if (!sim_on_phone) /* AirPlay: a TV at 60 */
       return 1000000.0 / 60.0;
    return at_120 ? 1000000.0 / 120.0 : 1000000.0 / 60.0;
@@ -320,7 +363,10 @@ static double screen_period(void)
 static void vsync(void)
 {
    P.t = P.next_vsync;
-   if (P.qn)
+   P.miss_sum += P.miss;
+   if (P.miss_sum >= 1.0)
+      P.miss_sum -= 1.0;
+   else if (P.qn)
    {
       int f = P.queue[0];
       memmove(P.queue, P.queue + 1, (size_t)(P.qn - 1) * sizeof(int));
@@ -342,6 +388,11 @@ static void audio_tick(void)
    P.t = P.next_audio;
    P.audio_played += P.audio_chunk_us / AUDIO_FRAME_US;
    P.next_audio   += P.audio_chunk_us;
+   if (P.audio_played > P.audio_made && !P.ff && P.frames > 60)
+   {
+      P.sound_gaps++;
+      P.audio_played = P.audio_made; /* silence */
+   }
 }
 
 /* Lets time pass until `until` (us), refreshing the screen and playing sound on the way. */
@@ -437,6 +488,7 @@ static void phone_start(const scenario_t *sc)
    P.rng = 12345;
    P.render_us = sc->render_us; P.render_jitter_us = sc->jitter_us;
    P.audio_chunk_us = sc->chunk_us;
+   sim_busy_us = (int64_t)(sc->render_us + sc->jitter_us / 2.0);
    P.auto_raise = sc->auto_raise;
    P.t = 1000000.0;
    sim_now = (retro_time_t)P.t; /* the controller's clock is the phone's */
@@ -573,21 +625,25 @@ static void test_phone(void)
    P.low_power = false;
    run_until(30.0);
    expect_settled("after Low Power Mode", 22.0, 30.0, 2);
-   P.low_power = true; /* second time: down, and stays down for this game */
+   P.low_power = true; /* second time: down, a longer rest, then 120 Hz again by itself */
    run_until(31.2);
-   CHECK(P.swap == 1 && manic_hz_st.downs == 2 && manic_hz_link == NULL, "%s: second down (swap %u, downs %u, link %p)", sc.name, P.swap, manic_hz_st.downs, (void *)manic_hz_link);
+   CHECK(P.swap == 1 && manic_hz_link == NULL, "%s: second down (swap %u, link %p)", sc.name, P.swap, (void *)manic_hz_link);
    P.low_power = false;
-   run_until(40.0);
-   expect_settled("after the second down", 32.0, 40.0, 1);
-   CHECK(sim_applies == 4, "%s: %d changes, expected 4", sc.name, sim_applies);
-   /* ... until the game is paused and resumed: 120 Hz gets its tries again */
+   run_until(50.0);
+   expect_settled("after the second Low Power Mode", 43.0, 50.0, 2);
+   CHECK(sim_applies == 5, "%s: %d changes, expected 5", sc.name, sim_applies);
+   /* a pause ends a rest */
+   P.low_power = true;
+   run_until(51.2);
+   CHECK(P.swap == 1 && manic_hz_link == NULL, "%s: third down", sc.name);
+   P.low_power = false;
    manic_refresh_set_running(false);
    advance_to(P.t + 2000000.0);
    sim_now = (retro_time_t)P.t;
    manic_refresh_set_running(true);
    CHECK(manic_hz_link != NULL, "%s: not asking for 120 Hz again after a pause", sc.name);
-   run_until(52.0);
-   expect_settled("after the second down and a pause", 46.0, 52.0, 2);
+   run_until(62.0);
+   expect_settled("after the third down and a pause", 57.0, 62.0, 2);
    phone_stop();
 
    /* 5. option off, but iOS runs the screen at 120 Hz anyway: the safety net */
@@ -649,6 +705,48 @@ static void test_phone(void)
    run_until(20.0);
    expect_settled(sc.name, 3.0, 20.0, 2);
    CHECK(sim_applies == 1 && manic_hz_st.downs == 0, "%s: %d changes, %u downs", sc.name, sim_applies, manic_hz_st.downs);
+   phone_stop();
+
+   /* 8a. notifications (owner, Dec 28: they slow the game down for a few seconds): 5 s each, 25 s
+    *     apart, with 120 Hz not kept up by some refreshes, or gone. At most a second of slow game
+    *     at the start of one, 120 Hz back after each. (At 60 Hz the screen is taken to keep up.) */
+   {
+      static const double misses[] = { 0.10, 0.20, 0.33, 0.50, 0.0 };
+      int m, n;
+      for (m = 0; m < 5; m++)
+      {
+         sc = base; sc.name = "on, notifications"; sc.wanted = true;
+         phone_start(&sc);
+         run_until(5.0);
+         for (n = 0; n < 4; n++)
+         {
+            double from = 5.0 + 25.0 * n, x;
+            long gaps = P.sound_gaps;
+            P.banner_60 = misses[m] == 0.0;
+            for (x = 0.0; x < 5.0; x += 0.02)
+            {
+               P.miss = P.swap == 2 ? misses[m] : 0.0;
+               run_until(from + x);
+            }
+            fps = game_fps(from + 1.6, from + 4.4);
+            CHECK(fps > 59.0 && fps < 63.0 /* the sound buffer fills up again */, "missing %.0f%%, notification %d: %.1f fps after 1.6 s", misses[m] * 100.0, n, fps);
+            CHECK(P.sound_gaps - gaps < 80, "missing %.0f%%, notification %d: %ld sound gaps", misses[m] * 100.0, n, P.sound_gaps - gaps);
+            if (n == 0)
+               printf("  notification, %.0f%% missed%s: %.0f fps in its first second, then %.0f; %ld short sound gaps\n",
+                     misses[m] * 100.0, P.banner_60 ? " (screen at 60)" : "", game_fps(from, from + 1.0), fps, P.sound_gaps - gaps);
+            P.miss = 0.0; P.banner_60 = false;
+            run_until(from + 25.0);
+            CHECK(P.swap == 2, "missing %.0f%%: no 120 Hz 20 s after notification %d", misses[m] * 100.0, n);
+         }
+         phone_stop();
+      }
+   }
+
+   /* 8a2. a game that needs more than a frame's time itself: left at 120 Hz, no flapping */
+   sc = base; sc.name = "on, a game too slow for 60"; sc.wanted = true; sc.render_us = 21000.0; sc.jitter_us = 3000.0;
+   phone_start(&sc);
+   run_until(30.0);
+   CHECK(sim_applies <= 1, "%s: %d changes", sc.name, sim_applies);
    phone_stop();
 
    /* 8b. fast-forward before 120 Hz was measured: goes to 120 during it, stays after it */

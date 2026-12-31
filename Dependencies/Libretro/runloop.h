@@ -363,6 +363,8 @@ void manic_game_log_heartbeat(int iterate_result);
  * is due, then writes it with the phone's thermal state (NSProcessInfoThermalState) and Low
  * Power Mode. All on the main thread except the underruns. */
 void manic_timing_core(int64_t us);
+/* The emulation's own time a run on average since the last call (no drawing, no waiting), us. */
+int64_t manic_timing_take_busy_us(void);
 void manic_timing_video(int64_t us);
 void manic_timing_audio(int64_t us, size_t free_bytes, size_t size_bytes);
 bool manic_game_log_timing_due(void);

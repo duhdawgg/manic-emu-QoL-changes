@@ -489,6 +489,7 @@ static void manic_refresh_restart_window(void)
    manic_vulkan_take_present_stats(&discard);
 #endif
    memset(&manic_hz_link_stats, 0, sizeof(manic_hz_link_stats));
+   manic_timing_take_busy_us();
    manic_hz_window_start = cpu_features_get_time_usec();
    manic_hz_window_bad   = false;
 }
@@ -498,7 +499,7 @@ static void manic_refresh_tick(void)
 {
    manic_present_stats_t presents;
    bool have_presents = false;
-   unsigned measured, swap;
+   unsigned measured, swap, shortfall;
    retro_time_t now;
    uint32_t flags;
    bool ff;
@@ -541,8 +542,9 @@ static void manic_refresh_tick(void)
          manic_hz_st.hz    = 60;
          manic_hz_st.votes = 0;
       }
-      else if ((swap = manic_refresh_decide(&manic_hz_st, measured)) != manic_hz_applied)
+      else if ((swap = manic_refresh_decide(&manic_hz_st, measured, 0)) != manic_hz_applied)
          manic_refresh_apply(swap);
+      manic_refresh_update_link(); /* a rest at 60 Hz may have ended */
       manic_refresh_restart_window();
       return;
    }
@@ -557,9 +559,18 @@ static void manic_refresh_tick(void)
    else
       measured = manic_refresh_classify(have_presents ? &presents : NULL,
             manic_hz_link ? &manic_hz_link_stats : NULL);
-   swap = manic_refresh_decide(&manic_hz_st, measured);
+   /* Short of 120 a second because the game itself takes nearly a whole frame's time: 60 Hz
+    * wouldn't help it. */
+   shortfall = (have_presents && manic_timing_take_busy_us() < 13000)
+         ? manic_refresh_shortfall(&presents) : 0;
+   swap = manic_refresh_decide(&manic_hz_st, measured, shortfall);
    if (swap != manic_hz_applied)
+   {
+      if (swap == 1 && measured == 120)
+         manic_game_log("Frontend", "120 Hz: the screen took only %.0f frames a second, back to 60 Hz for %u s",
+               (double)presents.gaps * 1000000000.0 / (double)presents.time_ns, manic_hz_st.rest / 2);
       manic_refresh_apply(swap);
+   }
    manic_refresh_update_link();
    manic_refresh_restart_window();
 }
@@ -570,7 +581,7 @@ static void manic_refresh_set_running(bool running)
    /* After a pause (game menu, Control Center, another app) 120 Hz gets its tries again: Low
     * Power Mode or a TV may be gone. The limit is for a screen that keeps changing while playing. */
    if (running && !manic_hz_running)
-      manic_hz_st.downs = 0;
+      manic_refresh_forgive(&manic_hz_st);
    manic_hz_running = running && manic_hz_game;
    manic_refresh_update_link();
    manic_refresh_restart_window();
@@ -1780,7 +1791,7 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     if (!manic_hz_game || manic_hz_wanted != (bool)enabled)
     {
         manic_game_log("Frontend", "120 Hz option: %s", enabled ? "on" : "off");
-        manic_hz_st.downs = 0; // switched (settings, Auto Cool-Down): earlier drops to 60 don't count
+        manic_refresh_forgive(&manic_hz_st); // switched (settings, Auto Cool-Down): earlier drops to 60 don't count
     }
     manic_hz_game   = true;
     manic_hz_wanted = enabled;
