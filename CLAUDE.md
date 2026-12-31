@@ -11,17 +11,17 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - `docs/HISTORY.md`: the plain-language story.
 
 ## State (Dec 31 2026)
-- `main` = build-350 (SideStore 2.0.350, Dec 27: build-345 + faster unpacking, `Dependencies/PLzmaSDK` is now our
+- `main` = build-356 (SideStore 2.0.356, Dec 31, not tested by the owner yet). Before it build-350 (Dec 27: build-345 + faster unpacking, `Dependencies/PLzmaSDK` is now our
   local copy (its `QOL.md`), games added one by one as they're unpacked, free space check, screen stays on). Not tested by the owner yet.
   Build-345 worked without the hang, but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
   Security tests: `CoreSource/tests/security/run.sh`. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
-- The owner's controller: a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.
-- Not built yet (on `claude/any-mac`, only syntax-checked + Linux tests): game menu drop-downs (`GameOption.gamingGroups`,
+- The owner's controllers: a GameSir Pocket Taco (portrait clip-on, Bluetooth; pairs as a DualShock 4) and a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.
+- New in build-356: game menu drop-downs (`GameOption.gamingGroups`,
   `GameOptionsView`), HDR per system in the menu (`QoLHDR` in `SettingItem.swift`), live HDR brightness, 120 Hz recovery after
   notifications (`gfx/manic_refresh.h`), game menu from the top, half the
-  screen, in portrait (`ASSheetView.topMenuHeight`, ProHUD `dropsFromTop`). Waiting for the owner: OK for a build; whether notifications still slow games.
+  screen, in portrait (`ASSheetView.topMenuHeight`, ProHUD `dropsFromTop`). Waiting for the owner: whether notifications still slow games.
 - Later (owner's idea, not started): PS2 with a Bluetooth controller; first make sure controllers work well.
-- Waiting for the owner: tests of build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
+- Waiting for the owner: tests of build-356, build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
 ## Systems
