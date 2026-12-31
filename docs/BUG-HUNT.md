@@ -103,6 +103,11 @@ bar 69% -> 88% at once) while one .zip worked: most likely a full phone, as ever
 and waited for, games already in the library (name, size, CRC) aren't unpacked, errors go in the one sheet at the end, .7z on all cores
 (`Dependencies/PLzmaSDK/QOL.md`; 1 GB LZMA2: 6.0 -> 1.7 s on 4 cores here; LZMA (old) archives can't be split).
 
+**In-game options that don't reach the running game (Dec 31, unbuilt):** every `GameOption` shown while playing with a 3DS, DS or
+GB/GBA game was reread from the menu to the core. Found: HDR Brightness (the Vulkan driver reads it only at its start; now told by
+`setHDREnabled`), AirPlay Scaling picked again from a shortcut left the game paused (fixed). The rest reach the game or say why not.
+Not reread this time: settings for removed systems, AirPlay drawing itself.
+
 ## Known, not fixed
 - Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
 - Two pasted or dropped files with the same name overwrite each other. Minor.

@@ -319,7 +319,12 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   each present, `manic_vulkan_take_present_stats`; a gap of one 8.3 ms refresh only exists at
   120 Hz) and, with the option on, a CADisplayLink asking iOS for 120 Hz (its interval: what iOS
   gives, 60 in Low Power Mode). Decisions in `gfx/manic_refresh.h`: down at once, up after two
-  windows in a row, after two downs in one game it stays at 60 and stops asking. With the option
+  windows in a row, after going down it rests at 60 (4 s, doubling, up to 30 s) and then tries again. Since Dec 31
+  (unbuilt) it also counts frames a second: a window with 8.3 ms gaps but well under 120 frames a
+  second (missed refreshes, suspected when a notification shows) goes down too, unless the game
+  itself needs 13 ms or more a frame (`manic_timing_take_busy_us`). Simulated: with 10-50% of
+  refreshes missed, about a second slow, then 60 FPS (was slow for the whole notification). Not
+  proven on the phone. With the option
   off the measuring is a safety net: whether iOS runs the game screen at 120 Hz unasked now that
   the app may isn't known. OpenGL (DS 2x-4x) has no present times, so it always runs at 60 Hz
   (swap 1) and never asks for 120 (from the DS fix build, Dec 16; `manic_refresh_update_link` and

@@ -1620,8 +1620,8 @@ extension GameOption {
                             UIView.makeToast(message: R.string.localizable.airPlayScaling() + ": " + Settings.defalut.airPlayScaling.title)
                         }
                         hideSheetInGaming()
-                        resumeEmulationIfNeed()
                     }
+                    resumeEmulationIfNeed() //QoL: also when the same one was picked (from a shortcut the game stayed paused)
                 } else if self == .airPlayLayout {
                     if index != Settings.defalut.airPlayLayout.rawValue {
                         Settings.defalut.updateExtra(key: ExtraKey.airPlayLayout.rawValue, value: index)

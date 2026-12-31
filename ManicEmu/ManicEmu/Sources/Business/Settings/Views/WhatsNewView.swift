@@ -23,6 +23,8 @@ enum QoLChangelog {
             "The game menu has drop-downs now: Saves & Cheats, Visual, Performance, Controls & Sound, Game and Menu. Tap one to open it; it stays open the next time.",
             "HDR is in the game menu, under Visual: on or off, brightness, and Vivid or Natural colors, separately for 3DS, DS, GBA, GBC and GB.",
             "Changing HDR Brightness during a game shows at once (it used to wait until the game was started again).",
+            "With 120 Hz on, a game that slows down because the screen can't keep up goes back to 60 Hz within about a second, and tries 120 Hz again later. This may help with the slowdown when a notification shows.",
+            "Choosing the same AirPlay Scaling again from a shortcut no longer leaves the game paused.",
         ]),
         Entry(build: 350, date: "Dec 27, 2026", changes: [
             "Big .7z files unpack faster: most of them now use all of the phone's cores.",
