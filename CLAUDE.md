@@ -15,7 +15,8 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
   local copy (its `QOL.md`), games added one by one as they're unpacked, free space check, screen stays on). Not tested by the owner yet.
   Build-345 worked without the hang, but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
   Security tests: `CoreSource/tests/security/run.sh`. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
-- The owner's controller: a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.
+- The owner's controllers: a GameSir Pocket Taco (in use) and a PDP Afterglow for the Switch. Freeze after coming back to the app
+  with the Taco: likely fix written, not built (`docs/BUG-HUNT.md`).
 - Not built yet (on `claude/any-mac`, only syntax-checked + Linux tests): game menu drop-downs (`GameOption.gamingGroups`,
   `GameOptionsView`), HDR per system in the menu (`QoLHDR` in `SettingItem.swift`), live HDR brightness, 120 Hz recovery after
   notifications (`gfx/manic_refresh.h`). Waiting for the owner: OK for a build; whether notifications still slow games.

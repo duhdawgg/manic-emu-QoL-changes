@@ -557,6 +557,9 @@ class PlayViewController: GameViewController {
             //从后台回到前台
             self?.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
             guard let self = self else { return }
+            if self.skinUpdateWaiting {
+                self.updateSkin()
+            }
             if self.gameViewControllerShouldResume(self) {
                 self.resumeEmulationAndHandleAudio()
             }
@@ -2664,7 +2667,18 @@ extension PlayViewController {
     }
     
     /// Reload the controller skin for the current orientation and settings.
+    /// QoL: a skin update asked for while the app was in the background, done when it's back.
+    private var skinUpdateWaiting = false
+    
     private func updateSkin() {
+        //QoL: this also rebuilds the running game's shader on the GPU, which iOS doesn't allow in the
+        //background (a Bluetooth controller that disconnects there): the game could stay frozen afterwards
+        if gameMetalView != nil, UIApplication.shared.applicationState == .background {
+            skinUpdateWaiting = true
+            return
+        }
+        skinUpdateWaiting = false
+        
         func setPreferredSkin() {
             showSkinButtons()
             isFullScreen = false

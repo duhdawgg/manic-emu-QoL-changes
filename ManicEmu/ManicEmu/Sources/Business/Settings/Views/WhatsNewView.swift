@@ -24,6 +24,7 @@ enum QoLChangelog {
             "HDR is in the game menu, under Visual: on or off, brightness, and Vivid or Natural colors, separately for 3DS, DS, GBA, GBC and GB.",
             "Changing HDR Brightness during a game shows at once (it used to wait until the game was started again).",
             "With 120 Hz on, a game that slows down because the screen can't keep up goes back to 60 Hz within about a second, and tries 120 Hz again later. This may help with the slowdown when a notification shows.",
+            "A controller that disconnects while Manic is in the background no longer makes the skin and shader reload there, which could freeze the game when you came back.",
             "Choosing the same AirPlay Scaling again from a shortcut no longer leaves the game paused.",
         ]),
         Entry(build: 350, date: "Dec 27, 2026", changes: [
