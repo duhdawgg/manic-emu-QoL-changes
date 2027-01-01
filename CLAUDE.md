@@ -16,12 +16,13 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
   Build-345 worked without the hang, but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
   Security tests: `CoreSource/tests/security/run.sh`. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
 - The owner's controllers: a GameSir Pocket Taco (portrait clip-on, Bluetooth; pairs as a DualShock 4) and a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.
-- Not built yet: `updateSkin` waits while the app is in the background: likely fix for the freeze when coming back with the Taco (`docs/BUG-HUNT.md`).
+- **Being built: run 365** (id 53083136484, `claude/any-mac` at 118324a0, owner's OK given Jan 1): Taco Mode + `updateSkin` waits while
+  the app is in the background (likely fix for the freeze when coming back with the Taco, `docs/BUG-HUNT.md`). When done: steps 4-7 below.
 - New in build-356: game menu drop-downs (`GameOption.gamingGroups`,
   `GameOptionsView`), HDR per system in the menu (`QoLHDR` in `SettingItem.swift`), live HDR brightness, 120 Hz recovery after
   notifications (`gfx/manic_refresh.h`), game menu from the top, half the
   screen, in portrait (`ASSheetView.topMenuHeight`, ProHUD `dropsFromTop`). Waiting for the owner: whether notifications still slow games.
-- Not built yet: **Taco Mode** (controller skin on connect, regular skin on disconnect), `docs/NOTES.md` "Taco Mode". Next: the skin session adds the `toggleSkinPair` button to the skins.
+- **Taco Mode** (controller skin on connect, regular skin on disconnect): `docs/NOTES.md` "Taco Mode". Next: the skin session adds the `toggleSkinPair` button to the skins.
 - Later (owner's idea, not started): PS2 with a Bluetooth controller; first make sure controllers work well.
 - Waiting for the owner: tests of build-356, build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
@@ -51,7 +52,7 @@ App code: `ManicEmu/ManicEmu/Sources`. RetroArch fork: `Dependencies/Libretro` (
 - Commits end with the attribution lines given in the session's system reminder.
 
 ## Checks on Linux
-- C code: `CoreSource/tests/<gl|fps|fsr|audio|core_stop|timing|refresh|texture_filter|variables|hdr|covers|cheats|autostates|unpack>/`
+- C code: `CoreSource/tests/<gl|fps|fsr|audio|core_stop|timing|refresh|texture_filter|variables|hdr|covers|cheats|autostates|unpack|taco>/`
   (`run.sh` or `check.py`). Run the matching ones after touching that code. `timing` can fail when run in parallel.
 - Swift can only be syntax-checked here (`swiftc -frontend -parse`, any Linux Swift 6 toolchain); real
   compiling happens in the build. A failed build publishes nothing.
