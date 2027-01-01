@@ -661,7 +661,8 @@ private extension SteamGridDBKit {
             throw SteamGridDBError.apiError(message: parseErrorMessage(from: data) ?? "Unknown SteamGridDB error.")
         }
         
-        guard let payload = json["data"] else {
+        //QoL: "data": null (or a plain text) would crash in JSONSerialization.data below
+        guard let payload = json["data"], JSONSerialization.isValidJSONObject(payload) else {
             throw SteamGridDBError.invalidResponse
         }
         
@@ -692,7 +693,8 @@ private extension SteamGridDBKit {
             throw SteamGridDBError.apiError(message: parseErrorMessage(from: data) ?? "Unknown SteamGridDB error.")
         }
         
-        guard let payload = json["data"] else {
+        //QoL: "data": null (or a plain text) would crash in JSONSerialization.data below
+        guard let payload = json["data"], JSONSerialization.isValidJSONObject(payload) else {
             throw SteamGridDBError.invalidResponse
         }
         
