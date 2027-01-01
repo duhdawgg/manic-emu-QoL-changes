@@ -39,7 +39,15 @@ public struct UIRectEdge: OptionSet { public let rawValue: UInt; public init(raw
 @preconcurrency @MainActor open class UIPanGestureRecognizer: UIGestureRecognizer { open func translation(in view: UIView?) -> CGPoint { .zero } }
 @preconcurrency @MainActor open class UILongPressGestureRecognizer: UIGestureRecognizer { open var minimumPressDuration: TimeInterval = 0.5 }
 public struct UISceneActivationState: Equatable {}
-@preconcurrency @MainActor open class UIScene: UIResponder {}
+@preconcurrency @MainActor open class UIScene: UIResponder {
+    public enum ActivationState: Int { case unattached = -1, foregroundActive, foregroundInactive, background }
+    open var session: UISceneSession { UISceneSession() }; open var activationState: ActivationState { .unattached }; open var delegate: (any NSObjectProtocol)?
+}
+@preconcurrency @MainActor open class UISceneSession: NSObject {
+    public struct Role: RawRepresentable, Hashable, Sendable { public var rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+        public static let windowApplication = Role(rawValue: "a"); public static let windowExternalDisplayNonInteractive = Role(rawValue: "b") }
+    open var role: Role { .windowApplication }
+}
 @preconcurrency @MainActor open class UIWindowScene: UIScene { open var windows: [UIWindow] { [] }; open var screen: UIScreen { UIScreen() } }
 @preconcurrency @MainActor open class UIScreen: NSObject { open var bounds: CGRect { .zero }; open var nativeBounds: CGRect { .zero }; open var scale: CGFloat { 0 }; open var nativeScale: CGFloat { 0 }; open class var main: UIScreen { UIScreen() }; open var maximumFramesPerSecond: Int { 0 } }
 open class UIPasteboard: NSObject { open class var general: UIPasteboard { UIPasteboard() }; open var string: String?; open var strings: [String]?; open var url: URL?; open var urls: [URL]?; open var hasStrings: Bool { false }; open var hasURLs: Bool { false } }

@@ -107,11 +107,14 @@ GB/GBA game was reread from the menu to the core. Found: HDR Brightness (the Vul
 Not reread this time: settings for removed systems, AirPlay drawing itself.
 
 ## Open: game frozen after coming back to the app with a GameSir Pocket Taco (owner, Dec 31, build-350 or 356)
-The skin is back to touch controls, but the game doesn't respond. Likely cause (from reading, not proven): the controller drops in the
-background -> `updateSkin` -> `setShader` -> new filter chain -> `vkQueueSubmit` (`shader_vulkan.cpp`), which iOS refuses in the
-background; nothing recovers a lost Vulkan device. Fixed that path (unbuilt): `updateSkin` waits for `UIScene.didActivate`
-(`skinUpdateWaiting`, in build 365). Another cause, only for games that use the microphone: see "Fifth pass" (fixed, unbuilt). If it
-still happens: `game-log.txt` (is there a "resume" line, and status lines after it?).
+The skin is back to touch controls, but the game doesn't respond. Not proven on the phone, but the mechanism is confirmed in
+MoltenVK 1.2.8's machine code (`MVKQueue::handleMTLCommandBufferError`): when iOS refuses GPU work in the background (Metal error 7),
+the whole Vulkan device is lost for good (`MVKDevice::markLost(true)`), and RetroArch can't come back from that. **One frame drawn in
+the background = the picture is frozen until the game is opened again.** Causes found and fixed:
+- build-365: the controller drops in the background -> `updateSkin` -> `setShader` builds the look (`skinUpdateWaiting`).
+- unbuilt (fifth pass, "Nothing draws in the background"): a game resumed after the app was left, and five other ways.
+- unbuilt: the microphone (fifth pass), only for games that use it.
+If it still happens: `game-log.txt`: a "resume" line, status lines after it, "Failed to acquire from swapchain (err = -4)" (device lost)?
 
 ## Fourth pass (Jan 1 2027, after the code of build-365; unbuilt, type-checked and tested on Linux, not on a phone)
 - **Games losing files to each other** (`QoLGameFiles.swift`, test `game_files`; the test fails with the old delete code):
@@ -132,6 +135,14 @@ still happens: `game-log.txt` (is there a "resume" line, and status lines after 
 - **Wi-Fi Import** (`WebServer.swift`): on right after off was ignored (the old one was still closing); after one failed start it
   couldn't be switched on again until the app restarted; without Wi-Fi it showed an empty address; two uploads of one name
   overwrote each other.
+- **Nothing draws in the background** (`gfx/manic_background.h`, `manic_app_in_background`; test `CoreSource/tests/background/run.sh`, where
+  build 374's code loses the picture in 8 of 9 situations). Only `UIScene.willDeactivate` paused the game; what came after it went on
+  drawing: the game menu finishing its closing, a saved spot loading (5 s after a 3DS game starts), the end of a rotation, a DS game that's
+  online (never paused), a pause in the background (draws the last frame again), a look set at the game's start. Now the frame loop,
+  `resume`, `video_driver_cached_frame`, the snapshot, `setShaderWith:` (done on the next resume), a 3DS state and a reload ask first.
+  A game that waited for JIT (up to a minute) started itself in the background: `startWhenActive` (`PlayViewController`).
+- After any other GPU error (a timeout while the phone is hot) MoltenVK gave up the device too: `MVK_CONFIG_RESUME_LOST_DEVICE` is set now
+  (`vulkan_common.c`), so only the failed frame is missing. Checked that this MoltenVK reads it, and only at its first use.
 - **A game could hang for good when iOS took the microphone** (a call, Siri, an alarm, the app in the background): a game that uses it
   (3DS: always allowed; DS: with Microphone on) waited in an endless loop on the main thread (`microphone_driver_read`). Now it takes
   what's there, and silence when nothing comes. The microphone also came back dead from the background (`QoLKeepAlive` changes the sound

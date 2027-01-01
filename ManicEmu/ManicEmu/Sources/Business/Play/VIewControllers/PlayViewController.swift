@@ -140,6 +140,8 @@ class PlayViewController: GameViewController {
     ///QoL: loadConfig has run. It can wait for JIT (up to a minute when a game is opened right after
     ///another one closed); the core must not start before it, or it runs with the last game's options.
     private var isConfigLoaded = false
+    ///QoL: everything is ready, but the app wasn't active: the game starts when it is (startWhenActive).
+    private var startWaiting = false
     ///是否是首次设置GB的调色盘
     private var isFirstTimeSetGBPalette = true;
     ///DS (melonDS DS): the renderer the running core was started with ("software" or "opengl").
@@ -569,6 +571,9 @@ class PlayViewController: GameViewController {
             //从后台回到前台
             self?.setNeedsUpdateOfScreenEdgesDeferringSystemGestures()
             guard let self = self else { return }
+            if self.startWaiting {
+                self.startWhenActive()
+            }
             if self.skinUpdateWaiting {
                 self.updateSkin()
             }
@@ -929,24 +934,16 @@ class PlayViewController: GameViewController {
         LibretroCore.sharedInstance().forbitJIT = manicGame.safeMode
 #if SIDE_LOAD
         StikJITHostCoordinator.shared.acquireIfNeeded(game: manicGame) { [weak self] in
-            guard let self, !self.isConfigLoaded else { return }
-            self.isConfigLoaded = true
-            self.loadConfig()
-            self.updateSkin()
+            self?.startWhenActive()
         }
         if !isConfigLoaded, StikJITManager.shared.jitLaunchMode == .externalDebugger {
             //The external debugger normally starts the app again, and nothing calls back here
             DispatchQueue.main.asyncAfter(delay: 3) { [weak self] in
-                guard let self, !self.isConfigLoaded else { return }
-                self.isConfigLoaded = true
-                self.loadConfig()
-                self.updateSkin()
+                self?.startWhenActive()
             }
         }
 #else
-        isConfigLoaded = true
-        loadConfig()
-        updateSkin()
+        startWhenActive()
 #endif
         // In full-screen mode, tap the screen to temporarily show menu and flex buttons.
         view.addTapGesture(handler: { [weak self] _ in
@@ -954,6 +951,21 @@ class PlayViewController: GameViewController {
             self.showFlexButtonsTemporarily()
         })
         addTacoModeTap()
+    }
+    
+    /// The core's options, then the game. QoL: not while the app is being left or in the background (waiting for JIT can
+    /// take a minute): iOS refuses the GPU there, and the game would stay without a picture. Then it starts when the
+    /// app is active again (UIScene.didActivate).
+    private func startWhenActive() {
+        guard !isConfigLoaded else { return }
+        startWaiting = !Self.isPhoneSceneActive
+        guard !startWaiting else {
+            LibretroCore.sharedInstance().logGameNote("The game starts when the app is active again")
+            return
+        }
+        isConfigLoaded = true
+        loadConfig()
+        updateSkin()
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -2918,7 +2930,7 @@ extension PlayViewController {
     private func updateSkin(reloadShader: Bool = true) {
         //QoL: this also rebuilds the running game's shader on the GPU, which iOS doesn't allow in the
         //background (a Bluetooth controller that disconnects there): the game could stay frozen afterwards
-        if gameMetalView != nil, UIApplication.shared.applicationState == .background {
+        if gameMetalView != nil, Self.isPhoneSceneInBackground {
             skinUpdateWaiting = true
             return
         }
@@ -4088,6 +4100,18 @@ extension PlayViewController {
     private static func isPhoneScene(_ notification: Notification) -> Bool {
         (notification.object as? UIScene)?.session.role == .windowApplication
     }
+    
+    /// The app on the phone's screen (a TV has a scene of its own) is in one of these states.
+    private static func isPhoneScene(in states: [UIScene.ActivationState]) -> Bool {
+        UIApplication.shared.connectedScenes.contains { scene in
+            scene.session.role == .windowApplication && states.contains(scene.activationState)
+        }
+    }
+    
+    private static var isPhoneSceneActive: Bool { isPhoneScene(in: [.foregroundActive]) }
+    
+    /// iOS refuses the GPU then (the same as manic_app_in_background in ui_cocoatouch.m).
+    private static var isPhoneSceneInBackground: Bool { !isPhoneScene(in: [.foregroundActive, .foregroundInactive]) }
     
     private var isGameViewOnTV: Bool {
         guard let airPlayViewController = ExternalSceneDelegate.airPlayViewController, let gameMetalView else { return false }

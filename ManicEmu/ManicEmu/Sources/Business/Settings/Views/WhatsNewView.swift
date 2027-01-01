@@ -20,6 +20,8 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Jan 1, 2027", changes: [
+            "A game no longer draws while the app is in the background. iOS doesn't allow that, and one such moment could freeze the picture for good, for example when you left right after closing the game menu, while a 3DS game was still loading its spot, or during an online DS game.",
+            "A graphics error, for example on a hot phone, costs one frame instead of freezing the picture.",
             "3DS games that use the microphone, and DS games with Microphone on, no longer hang when a call, Siri, an alarm or leaving the app takes the microphone away. It comes back when you return to the game.",
             "When iOS stops the sound, for example for a call, the game no longer slows to a crawl, and the sound comes back by itself.",
             "The sound of games that use the microphone comes from the speaker instead of the earpiece, and stays on Bluetooth headphones.",

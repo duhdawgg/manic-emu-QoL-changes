@@ -50,6 +50,7 @@
 #include "../../gfx/video_shader_parse.h"
 #include "../../runloop.h"
 #include "../../gfx/manic_refresh.h"
+#include "../../gfx/manic_background.h"
 #include "features/features_cpu.h"
 
 #ifdef HAVE_MENU
@@ -605,9 +606,24 @@ static void manic_refresh_reset_for_load(void)
 }
 /* end of the 120 Hz option */
 
+/* Manic QoL: see gfx/manic_background.h. Only the scene on the phone counts, not a TV's (the app's applicationState
+ * is that of its most active scene). */
+bool manic_app_in_background(void)
+{
+   for (UIScene *scene in [UIApplication sharedApplication].connectedScenes)
+   {
+      if (     [scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]
+            && (   scene.activationState == UISceneActivationStateForegroundActive
+                || scene.activationState == UISceneActivationStateForegroundInactive))
+         return false;
+   }
+   return true;
+}
+
 static void rarch_draw_observer(CFRunLoopObserverRef observer,
     CFRunLoopActivity activity, void *info)
 {
+   static bool waiting_noted = false;
    uint32_t runloop_flags;
    retro_time_t run_start_us = 0;
    bool limit_speed;
@@ -615,6 +631,16 @@ static void rarch_draw_observer(CFRunLoopObserverRef observer,
 
    if (get_is_libretro_going_to_stop())
       return;
+
+   /* Manic QoL: a game that still runs waits here until the app is back (gfx/manic_background.h) */
+   if (manic_app_in_background())
+   {
+      if (!waiting_noted)
+         manic_game_log("Frontend", "the app is in the background: the running game waits");
+      waiting_noted = true;
+      return;
+   }
+   waiting_noted = false;
 
    manic_refresh_tick(); /* Manic QoL: the 120 Hz option */
 
@@ -1691,10 +1717,15 @@ static BOOL ManicPaused = false;
 // A display shader to apply right after the next game load (see setShaderAfterNextLoad:).
 static BOOL hasShaderAfterNextLoad = NO;
 static NSString *_Nullable shaderAfterNextLoad = nil;
+// Manic QoL: a display shader that was set while the app was in the background (see setShaderWith:).
+static BOOL hasShaderAfterResume = NO;
+static NSString *_Nullable shaderAfterResume = nil;
 
 - (void)stop {
     hasShaderAfterNextLoad = NO; // never carry a pending shader into the next game
     shaderAfterNextLoad = nil;
+    hasShaderAfterResume = NO;
+    shaderAfterResume = nil;
     needToLoadStatePath = nil; // nor a reload that was waiting for a resume (the next game would load this one's state)
     if (!LibretroInitial) { return; }
     manic_game_log("Frontend", "stop: closing the game");
@@ -1719,6 +1750,12 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
 
 - (void)resume {
     if (!LibretroInitial) { return; }
+    // Manic QoL: something finished after the app was left (gfx/manic_background.h). The app resumes the game again
+    // when it's back (UIScene.didActivate in PlayViewController).
+    if (manic_app_in_background()) {
+        manic_game_log("Frontend", "resume: the app is in the background, so not yet");
+        return;
+    }
     manic_game_log("Frontend", "resume%s", needToLoadStatePath ? ": reloading the game, then loading its state" : "");
 
     ManicPaused = NO;
@@ -1751,6 +1788,8 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     } else {
         [self restorePlaybackSpeedAfterDelay];
     }
+    if (hasShaderAfterResume)
+        [self setShaderWith:shaderAfterResume];
 }
 
 - (void)setShaderAfterNextLoad:(NSString *_Nullable)path {
@@ -2224,6 +2263,12 @@ extern void manic_input_analog_event(unsigned port, unsigned stick_id, float x_v
         runloop_state_t *runloop_st = runloop_state_get_ptr();
         uint8_t *buffer = NULL;
         
+        // Manic QoL: taking the picture draws (gfx/manic_background.h); the state is then kept without one
+        if (manic_app_in_background()) {
+            completion(nil);
+            return;
+        }
+        
         // 检查视频驱动是否可用
         if (!video_st || !video_st->current_video || !video_st->current_video->read_viewport) {
             completion(nil);
@@ -2439,6 +2484,11 @@ extern void manic_input_analog_event(unsigned port, unsigned stick_id, float x_v
     if (!completion) {
         return NO;
     }
+    // Manic QoL: a core that draws through RetroArch's GPU driver (3DS) also needs the GPU to save its state
+    if (manic_app_in_background() && video_state_get_ptr()->hw_render.context_type != RETRO_HW_CONTEXT_NONE) {
+        manic_game_log("Frontend", "save state: the app is in the background, so not saved");
+        return NO;
+    }
     NSLog(@"开始存档");
     NSString *statePath = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%f.state", [[NSDate now] timeIntervalSince1970] * 1000]];
     if (content_save_state(statePath.UTF8String, true)) {
@@ -2638,9 +2688,10 @@ static NSString *_Nullable needToLoadStatePath = nil;
                 manic_game_log("Frontend", "reload: the game was closed meanwhile, so not reloading");
                 return;
             }
+            bool running = iterate_observer && !manic_app_in_background(); // Manic QoL: loading a game uses the GPU
             manic_game_log("Frontend", "reload: state %s; %s", path ? "saved" : "NOT saved",
-                           iterate_observer ? "running, so reloading now" : "paused, so reloading on resume");
-            if (iterate_observer) {
+                           running ? "running, so reloading now" : "paused, so reloading on resume");
+            if (running) {
                 // Running: reload content, then restore the save.
                 [self loadGame:self.gamePath corePath:self.corePath completion:nil];
                 [self restorePlaybackSpeedAfterDelay];
@@ -2976,6 +3027,11 @@ static NSString *_Nullable needToLoadStatePath = nil;
 }
 
 - (BOOL)setShaderWith:(NSString *_Nullable)path {
+    // Manic QoL: building a look uses the GPU (gfx/manic_background.h), so resume does it when the app is back
+    hasShaderAfterResume = manic_app_in_background();
+    shaderAfterResume    = hasShaderAfterResume ? path : nil;
+    if (hasShaderAfterResume)
+        return YES;
     manic_game_log("Frontend", "shader: %s", path ? (path.lastPathComponent.UTF8String ?: "?") : "none");
     settings_t *settings = config_get_ptr();
     if (!settings) {

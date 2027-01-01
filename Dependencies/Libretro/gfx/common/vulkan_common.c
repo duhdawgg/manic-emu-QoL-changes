@@ -2499,6 +2499,13 @@ bool vulkan_context_init(gfx_ctx_vulkan_data_t *vk,
       return false;
    }
 
+#ifdef IOS
+   /* Manic QoL: after any GPU error (a timeout while the phone is hot, say) MoltenVK gives up the device, and
+    * the game's picture stays frozen. With this it only leaves out the frame that failed. (Not for work refused
+    * in the background: gfx/manic_background.h.) MoltenVK reads it when it's first used. */
+   setenv("MVK_CONFIG_RESUME_LOST_DEVICE", "1", 0);
+#endif
+
    vulkan_symbol_wrapper_init(GetInstanceProcAddr);
 
    if (!vulkan_symbol_wrapper_load_global_symbols())

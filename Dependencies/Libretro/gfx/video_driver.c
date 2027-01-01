@@ -34,6 +34,9 @@
 #include "video_filter.h"
 #include "video_game_frames.h"
 #include "video_display_server.h"
+#ifdef IOS
+#include "manic_background.h"
+#endif
 
 #include "gfx_animation.h"
 #ifdef HAVE_GFX_WIDGETS
@@ -2776,6 +2779,12 @@ void video_driver_cached_frame(void)
    video_driver_state_t *video_st = &video_driver_st;
    void             *recording    = recording_st->data;
    struct retro_callbacks *cbs    = &runloop_st->retro_ctx;
+
+#ifdef IOS
+   /* Manic QoL: pausing draws the last frame again, also when the app is already in the background */
+   if (manic_app_in_background())
+      return;
+#endif
 
    /* Cannot allow recording when pushing duped frames. */
    recording_st->data             = NULL;
