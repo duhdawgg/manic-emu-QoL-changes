@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Jan 1, 2027", changes: [
+        Entry(build: 374, date: "Jan 1, 2027", changes: [
             "Two games with the same file name no longer share their files. The second one is added as Name (2), and a new version of a ROM hack starts with a copy of your save. Deleting one of them no longer deletes the other's game and save.",
             "3DS: when a .cia can't be installed, the save of a game you already had stays. The same when you delete one of two copies of a game.",
             "A save picked together with its game goes to that game without asking.",
