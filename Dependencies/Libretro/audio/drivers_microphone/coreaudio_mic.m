@@ -32,7 +32,25 @@ typedef struct coreaudio_microphone
     bool use_float; /// Whether to use float format
     void *render_buffer; /// Reusable buffer for AudioUnitRender
     size_t render_buffer_size; /// Size of render buffer
+    bool render_failed; /// Manic QoL: the last render failed (logged once, not for every callback)
 } coreaudio_microphone_t;
+
+#if TARGET_OS_IPHONE
+/// Manic QoL: the sound session a microphone needs. The options are joined with | now: with || (as it was) only
+/// MixWithOthers was left, so the game's sound went to the earpiece and Bluetooth headphones dropped out.
+static bool coreaudio_microphone_set_category(void)
+{
+    NSError *error = nil;
+    AVAudioSessionCategoryOptions options = AVAudioSessionCategoryOptionMixWithOthers |
+                                            AVAudioSessionCategoryOptionAllowBluetoothA2DP |
+                                            AVAudioSessionCategoryOptionAllowAirPlay |
+                                            AVAudioSessionCategoryOptionDefaultToSpeaker;
+    if ([[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayAndRecord withOptions:options error:&error])
+        return true;
+    RARCH_ERR("[CoreAudio]: Failed to set audio session category: %s\n", [[error localizedDescription] UTF8String]);
+    return false;
+}
+#endif
 
 /// Callback for receiving audio samples
 static OSStatus coreaudio_input_callback(
@@ -82,21 +100,22 @@ static OSStatus coreaudio_input_callback(
                            &bufferList);
 
     if (status == noErr) {
-        /// Check FIFO buffer space before writing
-        size_t avail_write = FIFO_WRITE_AVAIL(microphone->sample_buffer);
+        /// Manic QoL: sound that doesn't fit is left out (the game is paused or reads a little slower than it comes).
+        /// It was written anyway, over sound that wasn't read yet, with a line in the log for every callback.
+        /// All of it is left out, for one gap now and then instead of many small ones, unless it could never fit.
+        size_t room = FIFO_WRITE_AVAIL(microphone->sample_buffer);
         size_t bytes_to_write = bufferList.mBuffers[0].mDataByteSize;
-        
-        /// Warn if FIFO buffer overflow is about to occur
-        if (avail_write < bytes_to_write) {
-            RARCH_WARN("[CoreAudio]: FIFO buffer overflow! Available: %zu, need: %zu\n",
-                      avail_write, bytes_to_write);
+        if (bytes_to_write > room) {
+            if (bytes_to_write < microphone->sample_buffer->size)
+                bytes_to_write = 0;
+            else
+                bytes_to_write = room - room % microphone->format.mBytesPerFrame;
         }
-        
-        /// Write to FIFO buffer
-        fifo_write(microphone->sample_buffer,
-                  bufferList.mBuffers[0].mData,
-                  bufferList.mBuffers[0].mDataByteSize);
-    } else {
+        if (bytes_to_write > 0)
+            fifo_write(microphone->sample_buffer, bufferList.mBuffers[0].mData, bytes_to_write);
+        microphone->render_failed = false;
+    } else if (!microphone->render_failed) {
+        microphone->render_failed = true;
         RARCH_ERR("[CoreAudio]: Failed to render audio: %d\n", status);
     }
 
@@ -216,9 +235,8 @@ static void *coreaudio_microphone_open_mic(void *driver_context,
     /// Configure audio session
     AVAudioSession *audioSession = [AVAudioSession sharedInstance];
     NSError *error = nil;
-    [audioSession setCategory:AVAudioSessionCategoryPlayAndRecord withOptions:AVAudioSessionCategoryOptionMixWithOthers || AVAudioSessionCategoryOptionAllowBluetoothA2DP || AVAudioSessionCategoryOptionAllowAirPlay || AVAudioSessionCategoryOptionDefaultToSpeaker error:&error];
-    if (error) {
-        RARCH_ERR("[CoreAudio]: Failed to set audio session category: %s\n", [[error localizedDescription] UTF8String]);
+    if (!coreaudio_microphone_set_category()) {
+        free(microphone);
         return NULL;
     }
 
@@ -226,6 +244,7 @@ static void *coreaudio_microphone_open_mic(void *driver_context,
     [audioSession setPreferredSampleRate:rate error:&error];
     if (error) {
         RARCH_ERR("[CoreAudio]: Failed to set preferred sample rate: %s\n", [[error localizedDescription] UTF8String]);
+        free(microphone);
         return NULL;
     }
 
@@ -258,6 +277,7 @@ static void *coreaudio_microphone_open_mic(void *driver_context,
     microphone->sample_buffer = fifo_new(fifoBufferSize);
     if (!microphone->sample_buffer) {
         RARCH_ERR("[CoreAudio]: Failed to create sample buffer\n");
+        free(microphone);
         return NULL;
     }
 
@@ -333,6 +353,7 @@ static void *coreaudio_microphone_open_mic(void *driver_context,
         RARCH_ERR("[CoreAudio]: Failed to start audio unit: %d\n", status);
         goto error;
     }
+    microphone->is_running = true; /// Manic QoL: so that a core that opens it switched off really has it off
 
     return microphone;
 
@@ -397,6 +418,23 @@ static bool coreaudio_microphone_start_mic(void *driver_context, void *microphon
         return false;
     }
     RARCH_LOG("[CoreAudio]: Starting audio unit\n");
+
+#if TARGET_OS_IPHONE
+    /// Manic QoL: after the app was in the background the sound session has a category without a microphone
+    /// (QoLKeepAlive), so the unit has to be set up again. Without this it stayed silent.
+    if (![[AVAudioSession sharedInstance].category isEqualToString:AVAudioSessionCategoryPlayAndRecord]) {
+        AudioOutputUnitStop(microphone->audio_unit);
+        AudioUnitUninitialize(microphone->audio_unit);
+        microphone->is_running = false;
+        if (!coreaudio_microphone_set_category())
+            return false;
+        OSStatus ready = AudioUnitInitialize(microphone->audio_unit);
+        if (ready != noErr) {
+            RARCH_ERR("[CoreAudio]: Failed to initialize audio unit: %d\n", ready);
+            return false;
+        }
+    }
+#endif
 
     OSStatus status = AudioOutputUnitStart(microphone->audio_unit);
     if (status == noErr) {

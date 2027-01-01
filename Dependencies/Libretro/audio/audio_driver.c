@@ -65,6 +65,9 @@
  /* Converts decibels to voltage gain. returns voltage gain value. */
 #define DB_TO_GAIN(db) (powf(10.0f, (db) / 20.0f))
 
+/* Manic QoL: a start of the sound driver failed while the sound was on (see audio_driver_start) */
+static bool manic_start_failed = false;
+
 audio_driver_t audio_null = {
    NULL, /* init */
    NULL, /* write */
@@ -274,6 +277,7 @@ static void audio_driver_deinit_resampler(void)
 static bool audio_driver_deinit_internal(bool audio_enable)
 {
    audio_driver_state_t *audio_st = &audio_driver_st;
+   manic_start_failed             = false;
    if (     audio_st->current_audio
          && audio_st->current_audio->free)
    {
@@ -1740,7 +1744,15 @@ bool audio_driver_start(bool is_shutdown)
       goto error;
    if (!audio_st->current_audio->start(
             audio_st->context_audio_data, is_shutdown))
+   {
+      manic_start_failed = manic_start_failed || (audio_st->flags & AUDIO_FLAG_ACTIVE);
       goto error;
+   }
+   /* Manic QoL: a start that fails (during a call) switches the sound off, below. It stayed off until the next game,
+    * also once a start worked again. */
+   if (manic_start_failed)
+      audio_st->flags |= AUDIO_FLAG_ACTIVE;
+   manic_start_failed = false;
 
    RARCH_DBG("[Audio]: Started audio driver \"%s\" (is_shutdown=%s)\n",
          audio_st->current_audio->ident,

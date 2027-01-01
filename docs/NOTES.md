@@ -224,7 +224,7 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `game_log_test.c` part, plus checks that each hook is where it should be).
   From the DS fix build (Dec 16), a timing line every 5 s after the status line ("timing (5 s):
   core run N times, X ms on average, longest Y; video frame ...; sound write waited ...; sound
-  buffer A-B% full; U underruns (M ms of silence); sound driver coreaudio3; phone heat
+  buffer A-B% full; U underruns (M ms of silence); sound driver coreaudio; phone heat
   normal/fair/serious/critical[, Low Power Mode]"), from `manic_timing_*` in `runloop.c`: the time
   around `core_run()` (includes the video frame and sound writes the core makes inside it), around
   the video driver's frame (`video_driver.c`: drawing + waiting for a screen buffer) and the sound
@@ -234,9 +234,10 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   ran. `rarch_start_draw_observer` starts it over (`manic_timing_reset`), since a pause doesn't
   stop the sound driver and its underruns meanwhile aren't the game's (a few right after a start
   or resume are normal). `fastForward:` logs "fast-forward at R" / "fast-forward off". The iOS
-  build's sound driver is `coreaudio3` (the default: `LibretroConfig.xcconfig` defines both
-  HAVE_COREAUDIO and HAVE_COREAUDIO3, nothing sets `audio_driver`). Its ring buffer
-  (`coreaudio3.m`) got two fixes: after an underrun the rest is silence (upstream's `continue` in
+  build's sound driver is **`coreaudio`** (`audio/drivers/coreaudio.c`; checked in build 365: `LibretroConfig.xcconfig` defines
+  HAVE_COREAUDIO3 for the Mac only, so these notes were wrong until Jan 1 2027). It and the microphone (`coreaudio_mic.m`,
+  `microphone_driver.c`) when iOS stops them: `CoreSource/tests/sound/run.sh`. The Mac's driver, which this app doesn't contain
+  (`coreaudio3.m`), got two fixes in its ring buffer: after an underrun the rest is silence (upstream's `continue` in
   a do-while(0) left the loop, so the rest kept old sound) and `rb_len` is an acquire load (was
   relaxed: ThreadSanitizer reports a race). Tests: `CoreSource/tests/timing/run.sh` (the line's
   text and timing, the ring buffer alone and with a writer and a reader thread, ASan/UBSan, TSan,

@@ -26,6 +26,7 @@
 #include <AudioUnit/AUComponent.h>
 
 #include <boolean.h>
+#include <features/features_cpu.h>
 #include <queues/fifo_queue.h>
 #include <rthreads/rthreads.h>
 #include <retro_endianness.h>
@@ -50,6 +51,8 @@ typedef struct coreaudio
    bool dev_alive;
    bool is_paused;
    bool nonblock;
+   bool is_stalled;           /* Manic QoL: see coreaudio_play_again */
+   retro_time_t next_restart;
 } coreaudio_t;
 
 static void coreaudio_free(void *data)
@@ -314,6 +317,25 @@ error:
    return NULL;
 }
 
+#if TARGET_OS_IOS
+/* Manic QoL: iOS can stop the sound without telling (the app was suspended, a call, another sound device). Nothing is
+ * played then, and every frame waited its 0.3 s in coreaudio_write: 3 frames a second, as good as frozen. Now only the
+ * first one waits. After that the sound is left out, and started again at most once a second until it plays.
+ * Not to be called with the lock held: the playback callback, which a stop waits for, takes it. */
+static void coreaudio_play_again(coreaudio_t *dev)
+{
+   retro_time_t now = cpu_features_get_time_usec();
+   if (!dev->is_stalled)
+      RARCH_WARN("[CoreAudio]: iOS stopped the sound, starting it again.\n");
+   else if (now < dev->next_restart)
+      return;
+   dev->is_stalled   = true;
+   dev->next_restart = now + 1000000;
+   AudioOutputUnitStop(dev->dev);
+   AudioOutputUnitStart(dev->dev);
+}
+#endif
+
 static ssize_t coreaudio_write(void *data, const void *buf_, size_t len)
 {
    coreaudio_t *dev   = (coreaudio_t*)data;
@@ -335,6 +357,14 @@ static ssize_t coreaudio_write(void *data, const void *buf_, size_t len)
       written += write_avail;
       len     -= write_avail;
 
+#if TARGET_OS_IOS
+      if (write_avail > 0 && dev->is_stalled)
+      {
+         dev->is_stalled = false;
+         RARCH_LOG("[CoreAudio]: The sound plays again.\n");
+      }
+#endif
+
       if (dev->nonblock)
       {
          slock_unlock(dev->lock);
@@ -342,10 +372,11 @@ static ssize_t coreaudio_write(void *data, const void *buf_, size_t len)
       }
 
 #if TARGET_OS_IOS
-      if (write_avail == 0 && !scond_wait_timeout(
-               dev->cond, dev->lock, 300000))
+      if (write_avail == 0 && (dev->is_stalled || !scond_wait_timeout(
+               dev->cond, dev->lock, 300000)))
       {
          slock_unlock(dev->lock);
+         coreaudio_play_again(dev);
          break;
       }
 #else
@@ -388,6 +419,8 @@ static bool coreaudio_start(void *data, bool is_shutdown)
    if (!dev)
       return false;
    dev->is_paused = (AudioOutputUnitStart(dev->dev) == noErr) ? false : true;
+   if (!dev->is_paused)
+      dev->is_stalled = false; /* Manic QoL: coreaudio_write waits for it again */
    return dev->is_paused ? false : true;
 }
 

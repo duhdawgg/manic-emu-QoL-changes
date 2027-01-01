@@ -4,7 +4,7 @@
 #  - runloop.c: manic_timing_* and manic_game_log_timing, a game log line every 5 s on where the
 #    frames' time goes (the core's run, the video driver's frame, the sound driver's write) and
 #    how the sound does (how full its buffer is, underruns), with the phone's thermal state;
-#  - audio/drivers/coreaudio3.m: the iOS sound driver's ring buffer, whose playback reports
+#  - audio/drivers/coreaudio3.m (the Mac's sound driver, not in the iPhone app): its ring buffer, whose playback reports
 #    underruns and now plays silence after one (it left old sound in place), with an acquire
 #    load of its length (was relaxed: a data race ThreadSanitizer reports on the old code);
 #  - where the hooks sit (runloop.c, video_driver.c, audio_driver.c, coreaudio.c, coreaudio3.m,

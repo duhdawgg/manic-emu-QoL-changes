@@ -15,6 +15,7 @@
 
 #include <math.h>
 #include <memalign.h>
+#include <features/features_cpu.h>
 #include <audio/conversion/s16_to_float.h>
 #include <audio/conversion/float_to_s16.h>
 #include <retro_assert.h>
@@ -105,8 +106,9 @@ bool microphone_driver_start(void)
              * what if the player just unplugged their mic? */
          }
       }
-      else
-      { /* The mic was already created, so let's just unpause it */
+      else if (microphone->flags & MICROPHONE_FLAG_ENABLED)
+      { /* The mic was already created, so let's just unpause it
+         * (Manic QoL: not one that the core has switched off) */
          microphone_driver_set_mic_state(microphone, true);
 
          RARCH_DBG("[Microphone]: Started a microphone that was enabled when the driver was last stopped.\n");
@@ -601,7 +603,6 @@ static size_t microphone_driver_flush(
 int microphone_driver_read(retro_microphone_t *microphone, int16_t* frames, size_t num_frames)
 {
    uint32_t runloop_flags            = runloop_get_flags();
-   size_t frames_remaining           = num_frames;
    microphone_driver_state_t *mic_st = &mic_driver_st;
    const microphone_driver_t *driver = mic_st->driver;
    bool core_paused                  = (runloop_flags & RUNLOOP_FLAG_PAUSED)           ? true : false;
@@ -609,6 +610,10 @@ int microphone_driver_read(retro_microphone_t *microphone, int16_t* frames, size
    bool is_slowmo                    = (runloop_flags & RUNLOOP_FLAG_SLOWMOTION)       ? true : false;
    bool is_rewind                    = state_manager_frame_is_reversed();
    bool driver_active                = (mic_st->flags & MICROPHONE_DRIVER_FLAG_ACTIVE) ? true : false;
+   static bool mic_off_logged        = false;
+   static retro_time_t last_sound    = 0; /* when the microphone last gave something */
+   size_t frames_ready;
+   double mic_rate_ratio;
 
    /* If the provided arguments aren't valid... */
    if (!frames || !microphone)
@@ -653,32 +658,52 @@ int microphone_driver_read(retro_microphone_t *microphone, int16_t* frames, size
    /* If the mic isn't active like it should be at this point... */
    if (!driver->mic_alive(mic_st->driver_context, microphone->microphone_context))
    {
-      RARCH_ERR("[Microphone]: Mic frontend has the mic enabled, but the backend has it disabled.\n");
-      return -1;
+      /* Manic QoL: logged once, not for every frame, and silence like above: it couldn't be started (during a call) */
+      if (!mic_off_logged)
+         RARCH_ERR("[Microphone]: Mic frontend has the mic enabled, but the backend has it disabled.\n");
+      mic_off_logged = true;
+      memset(frames, 0, num_frames * sizeof(*frames));
+      return (int)num_frames;
    }
+   mic_off_logged = false;
 
-   /* If the core asked for more frames than we can fit... */
-   if (num_frames > microphone->outgoing_samples->size)
+   /* If the core asked for more frames than we can fit... (Manic QoL: the size is in bytes) */
+   if (num_frames * sizeof(int16_t) >= microphone->outgoing_samples->size)
       return -1;
 
    retro_assert(mic_st->input_frames != NULL);
 
-   while (FIFO_READ_AVAIL(microphone->outgoing_samples) < num_frames * sizeof(int16_t))
-   { /* Until we can give the core the frames it asked for... */
-      size_t frames_to_read = MIN(AUDIO_CHUNK_SIZE_NONBLOCKING, frames_remaining);
-      size_t frames_read    = 0;
+   /* Manic QoL: this loop waited until the microphone had given enough. The game runs on the app's main thread, so
+    * that held up everything, and for good once iOS had taken the microphone away (the app was in the background,
+    * a call): the game hung. Now it takes what's there and never waits. */
+   mic_rate_ratio = microphone->effective_params.rate
+         ? (double)microphone->actual_params.rate / microphone->effective_params.rate : 1.0;
+   while (!core_paused)
+   {
+      size_t frames_missing;
+      frames_ready   = FIFO_READ_AVAIL(microphone->outgoing_samples) / sizeof(int16_t);
+      if (frames_ready >= num_frames)
+         break;
+      frames_missing = num_frames - frames_ready;
+      /* Asked for in the microphone's own rate, which isn't always the one that the core wants. One more, so that
+       * the resampler always has enough for at least one frame. */
+      if (microphone_driver_flush(mic_st, microphone, MIN(AUDIO_CHUNK_SIZE_NONBLOCKING,
+            (size_t)(frames_missing * mic_rate_ratio) + 1)) == 0)
+         break; /* Nothing more there */
+   }
 
-      /* If the game is running and the mic driver is active... */
-      if (!core_paused)
-         frames_read = microphone_driver_flush(mic_st, microphone, frames_to_read);
+   frames_ready = MIN(num_frames, FIFO_READ_AVAIL(microphone->outgoing_samples) / sizeof(int16_t));
+   fifo_read(microphone->outgoing_samples, frames, frames_ready * sizeof(int16_t));
+   /* The DS core uses the whole buffer, whatever is returned */
+   memset(frames + frames_ready, 0, (num_frames - frames_ready) * sizeof(*frames));
 
-      /* Otherwise, advance the counters. We're not gonna get new data,
-       * but we still need to finish this loop */
-      frames_remaining -= frames_read;
-   } /* If the queue already has enough samples to give, the loop will be skipped */
-
-   fifo_read(microphone->outgoing_samples, frames, num_frames * sizeof(int16_t));
-   return (int)num_frames;
+   /* The rest comes with the next read, so only what's there is counted. Once nothing has come for a while, silence
+    * counts too, so that a game that waits for sound goes on. */
+   if (frames_ready > 0)
+      last_sound = cpu_features_get_time_usec();
+   else if (cpu_features_get_time_usec() - last_sound > 250000)
+      return (int)num_frames;
+   return (int)frames_ready;
 }
 
 bool microphone_driver_get_effective_params(const retro_microphone_t *microphone, retro_microphone_params_t *params)

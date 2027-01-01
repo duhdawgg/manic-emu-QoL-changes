@@ -36,6 +36,7 @@
 #include "cocoa/apple_platform.h"
 #include "../ui_companion_driver.h"
 #include "../../audio/audio_driver.h"
+#include "../../audio/microphone_driver.h"
 #include "../../configuration.h"
 #include "../../frontend/frontend.h"
 #include "../../input/drivers/cocoa_input.h"
@@ -1287,6 +1288,11 @@ static bool manic_azahar_game_frames(void *lib_handle, uint64_t *count)
     {
         RARCH_LOG("AudioSession Interruption Ended\n");
         audio_driver_start(false);
+#ifdef HAVE_MICROPHONE
+        // Manic QoL: the call stopped the microphone too. In the background iOS wouldn't give it back: resume does then
+        if ([UIApplication sharedApplication].applicationState != UIApplicationStateBackground)
+            microphone_driver_start();
+#endif
     }
 }
 
@@ -1699,6 +1705,13 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     // UNPAUSE clears RUNLOOP_FLAG_PAUSED immediately; RESUME only closes the RA menu.
     command_event(CMD_EVENT_UNPAUSE, NULL);
     command_event(CMD_EVENT_RESUME, NULL);
+    // Manic QoL: iOS can have stopped the sound and the microphone meanwhile (a call, the background). RetroArch starts
+    // them again when its own menu closes, and this app has none of its menus, so nothing did.
+    if (audio_state_get_ptr()->context_audio_data)
+        audio_driver_start(false);
+#ifdef HAVE_MICROPHONE
+    microphone_driver_start(); // does nothing when the game doesn't use one
+#endif
     if (needToLoadStatePath) {
         [self loadGame:self.gamePath corePath:self.corePath completion:nil];
         [self restorePlaybackSpeedAfterDelay];

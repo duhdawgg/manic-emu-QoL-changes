@@ -110,7 +110,8 @@ Not reread this time: settings for removed systems, AirPlay drawing itself.
 The skin is back to touch controls, but the game doesn't respond. Likely cause (from reading, not proven): the controller drops in the
 background -> `updateSkin` -> `setShader` -> new filter chain -> `vkQueueSubmit` (`shader_vulkan.cpp`), which iOS refuses in the
 background; nothing recovers a lost Vulkan device. Fixed that path (unbuilt): `updateSkin` waits for `UIScene.didActivate`
-(`skinUpdateWaiting`). If it still happens: `game-log.txt` (is there a "resume" line, and status lines after it?).
+(`skinUpdateWaiting`, in build 365). Another cause, only for games that use the microphone: see "Fifth pass" (fixed, unbuilt). If it
+still happens: `game-log.txt` (is there a "resume" line, and status lines after it?).
 
 ## Fourth pass (Jan 1 2027, after the code of build-365; unbuilt, type-checked and tested on Linux, not on a phone)
 - **Games losing files to each other** (`QoLGameFiles.swift`, test `game_files`; the test fails with the old delete code):
@@ -131,6 +132,18 @@ background; nothing recovers a lost Vulkan device. Fixed that path (unbuilt): `u
 - **Wi-Fi Import** (`WebServer.swift`): on right after off was ignored (the old one was still closing); after one failed start it
   couldn't be switched on again until the app restarted; without Wi-Fi it showed an empty address; two uploads of one name
   overwrote each other.
+- **A game could hang for good when iOS took the microphone** (a call, Siri, an alarm, the app in the background): a game that uses it
+  (3DS: always allowed; DS: with Microphone on) waited in an endless loop on the main thread (`microphone_driver_read`). Now it takes
+  what's there, and silence when nothing comes. The microphone also came back dead from the background (`QoLKeepAlive` changes the sound
+  session): `coreaudio_mic.m` sets it up again, from `resume` and at the end of a call.
+- **iOS stops the sound without saying so**: every frame waited 0.3 s (`coreaudio.c`, 3 frames a second). Now only the first one
+  waits, and the sound is started again at most once a second. RetroArch only starts the sound again when its own menu closes, and all
+  its menus are left out of this app, so `resume` does it now. A start that failed (during a call) switched the sound off until the
+  next game.
+- Microphone, small: a `||` that should be `|` sent the game's sound to the earpiece and dropped Bluetooth headphones; old sound was
+  overwritten when the buffer was full (a big callback could write past it), with a log line each time; leaks when it didn't open.
+- Tests: `CoreSource/tests/sound/run.sh` (the real files on a stand-in for iOS; build 374's code hangs there). Not tried on a phone:
+  how iOS itself behaves is from Apple's documentation and from memory.
 
 ## Known, not fixed
 - Covers and icons are saved as JPEG, so see-through icons lose their transparency.

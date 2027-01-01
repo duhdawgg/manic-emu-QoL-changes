@@ -1,7 +1,7 @@
 /* Game log timing line test. Compiles the real code, extracted by run.sh:
  *  - timing.inc: runloop.c's manic_timing_* and manic_game_log_timing (the 5 s line on where
  *    the frames' time goes and how the sound does);
- *  - ringbuffer.inc: the ring buffer of the iOS sound driver (audio/drivers/coreaudio3.m),
+ *  - ringbuffer.inc: the ring buffer of the Mac's sound driver (audio/drivers/coreaudio3.m),
  *    whose playback side reports underruns to it;
  * against small stand-ins, and checks the line's text, its timing, the start-over, and the
  * ring buffer: data in order, silence (not old sound) after an underrun, and with a writer and

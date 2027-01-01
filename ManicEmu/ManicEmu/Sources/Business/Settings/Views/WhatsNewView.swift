@@ -19,6 +19,12 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
+        Entry(build: nil, date: "Jan 1, 2027", changes: [
+            "3DS games that use the microphone, and DS games with Microphone on, no longer hang when a call, Siri, an alarm or leaving the app takes the microphone away. It comes back when you return to the game.",
+            "When iOS stops the sound, for example for a call, the game no longer slows to a crawl, and the sound comes back by itself.",
+            "The sound of games that use the microphone comes from the speaker instead of the earpiece, and stays on Bluetooth headphones.",
+            "Wi-Fi Import can be turned off and on again right away, says so when the phone isn't on Wi-Fi, and keeps files with the same name apart.",
+        ]),
         Entry(build: 374, date: "Jan 1, 2027", changes: [
             "Two games with the same file name no longer share their files. The second one is added as Name (2), and a new version of a ROM hack starts with a copy of your save. Deleting one of them no longer deletes the other's game and save.",
             "3DS: when a .cia can't be installed, the save of a game you already had stays. The same when you delete one of two copies of a game.",
