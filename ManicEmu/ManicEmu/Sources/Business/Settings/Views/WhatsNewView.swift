@@ -20,6 +20,13 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Jan 1, 2027", changes: [
+            "Controllers: taking one off in the middle of a press no longer crashes the app, pressing buttons while it connects no longer leaves it dead, and a stick pushed quickly from one side to the other no longer stops in the middle.",
+            "A controller and a keyboard are both player 1 now. Before, the one that came second was player 2, which most games ignore.",
+            "A stick or button that you hold while a game closes or the skin changes no longer stays pressed.",
+            "Buttons work right away when you come back to the app.",
+            "Vibration lasts as long as the game wants. Before, a long one was a short buzz every 2 seconds.",
+        ]),
+        Entry(build: 386, date: "Jan 1, 2027", changes: [
             "A game no longer draws while the app is in the background. iOS doesn't allow that, and one such moment could freeze the picture for good, for example when you left right after closing the game menu, while a 3DS game was still loading its spot, or during an online DS game.",
             "A graphics error, for example on a hot phone, costs one frame instead of freezing the picture.",
             "3DS games that use the microphone, and DS games with Microphone on, no longer hang when a call, Siri, an alarm or leaving the app takes the microphone away. It comes back when you return to the game.",

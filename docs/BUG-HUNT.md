@@ -32,8 +32,8 @@ Nothing: the whole list has been read once (Dec 27 2026), incl. DeltaCore's butt
 changes and both workflows. All of it is in build-320; not tried on a phone yet.
 
 Second reading (owner, Jan 1 2027: "keep rereading the code"): done: Wi-Fi Import, sound and microphone drivers, everything that can draw
-or resume while the app is in the background. Next: real controllers (`ExternalGameControllerManager`, `MFiGameController` in DeltaCore,
-`mfi_joypad.m`, `cocoa_input.m`; the owner wants them solid before PS2), then `vulkan.c`'s swapchain after a resize or HDR change.
+or resume while the app is in the background, real controllers and vibration (`mfi_joypad.m` isn't compiled into this app). Next:
+`KeyboardResponder.swift`, `cocoa_input.m`, then `vulkan.c`'s swapchain after a resize or HDR change.
 
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
 
@@ -135,7 +135,7 @@ If it still happens: `game-log.txt`: a "resume" line, status lines after it, "Fa
   Filter for several games at once; Taco Mode's exit tap can't be cancelled by other tap detectors.
 - Build 365's whole diff was reread: nothing found.
 
-## Fifth pass (Jan 1 2027, after the code of build 374; unbuilt, type-checked here)
+## Fifth pass (Jan 1 2027, after the code of build 374; in build 386)
 - **Wi-Fi Import** (`WebServer.swift`): on right after off was ignored (the old one was still closing); after one failed start it
   couldn't be switched on again until the app restarted; without Wi-Fi it showed an empty address; two uploads of one name
   overwrote each other.
@@ -162,6 +162,24 @@ If it still happens: `game-log.txt`: a "resume" line, status lines after it, "Fa
   overwritten when the buffer was full (a big callback could write past it), with a log line each time; leaks when it didn't open.
 - Tests: `CoreSource/tests/sound/run.sh` (the real files on a stand-in for iOS; build 374's code hangs there). Not tried on a phone:
   how iOS itself behaves is from Apple's documentation and from memory.
+
+## Sixth pass (Jan 1 2027, controllers, after the code of build 386; unbuilt)
+Tests: `CoreSource/tests/controllers/run.sh` runs the app's own controller code on stand-ins for iOS; build 386's code fails 7 of its 9
+parts. Nothing of it was tried on a phone.
+- **Crash when a controller is taken off in the middle of a press** (`MFiGameController`): the handlers held it `unowned`, and a press can
+  still wait on `ExternalInputDispatch.queue` when it's gone.
+- A press while it connects could make a second `GameControllerStateManager` (an associated object made at first use, on two threads), and
+  the receivers were in the other one: no button worked. It's made before the handlers are set now.
+- The same controller reported twice, or a keyboard next to it: player 2. Keyboards and controllers are numbered separately now (someone
+  who wants the keyboard as player 2 picks it in the controller settings).
+- `AnalogInputCoalescer` handed over a frame's changes in any order: "left let go" after "right pushed" put the axis back in the middle.
+- `EmulatorCore` ignored buttons, letting go too, while `hasKeyboardFocus` is false: now only on an iPad (two windows), only presses.
+- Held when a game closes or the skin changes: see `releaseHeldInputs`, `letGo()`, `manic_input_release_all` (RetroArch's button state and
+  the bridges' stick positions live on between games).
+- **Vibration** (off by default in Settings): `manic_joypad.m` took clock ticks for nanoseconds (2.08 s instead of 50 ms), used its state from
+  another thread, lost the first one after iOS stopped the engine. Made anew, `manic_rumble.h` decides what starts a buzz.
+- Judged fine: `ButtonsInputView`, `GameControllerStateManager`, `KeyboardGameController`, presses on their way when the game pauses.
+  Idea, not started: vibration in the controller itself.
 
 ## Known, not fixed
 - Covers and icons are saved as JPEG, so see-through icons lose their transparency.
