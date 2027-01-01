@@ -24,7 +24,7 @@ find "$W/old" "$W/new" -name '*.swift' -print0 | xargs -0 sed -i -E 's/^( *(@_ex
   grep -rhoE "(symbol|symbolImage)\(\.[a-zA-Z0-9_]+|SFSymbol\.[a-zA-Z0-9_]+|systemSymbol: \.[a-zA-Z0-9_]+" --include=*.swift "$W/old/ManicEmu" | sed -E 's/.*\.//' | sort -u | sed 's/.*/public static let `&` = SFSymbol(rawValue: "&")/'
   echo "}"; } > "$W/gen/SFSafeSymbols.swift"
 module() { $FE -emit-module -I "$W/mods" -module-name "$1" -parse-as-library "$2" -o "$W/mods/$1.swiftmodule" 2> "$W/$1.txt" || true; [ -f "$W/mods/$1.swiftmodule" ] || { cat "$W/$1.txt"; exit 1; }; }
-for m in ObjectiveC UIKit SnapKit SwifterSwift FluentDarkModeKit RealmSwift IceCream AudioToolbox ZIPFoundation AVFoundation; do module $m "$HERE/stubs/$m.swift"; done
+for m in ObjectiveC UIKit SnapKit SwifterSwift FluentDarkModeKit RealmSwift IceCream AudioToolbox ZIPFoundation AVFoundation GameController; do module $m "$HERE/stubs/$m.swift"; done
 module SFSafeSymbols "$W/gen/SFSafeSymbols.swift"
 echo "@_exported import Foundation" > "$W/gen/empty.swift"
 for m in $(grep -rhoE "^ *(@_exported |@preconcurrency |public |internal |@testable |@_implementationOnly )*import +[A-Za-z_0-9]+" --include=*.swift "$W/old" "$W/new" | sed -E 's/.*import +//' | sort -u); do
