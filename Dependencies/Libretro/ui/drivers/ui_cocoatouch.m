@@ -1669,6 +1669,8 @@ static BOOL ManicPaused = false;
     
     extern void manic_input_set_deinit(void);
     manic_input_set_deinit();
+    extern void manic_input_release_all(void);
+    manic_input_release_all(); /* Manic QoL: nothing is pressed when a game starts */
     
     if (customSaveDir) {
         set_custom_save_dir(customSaveDir.UTF8String);

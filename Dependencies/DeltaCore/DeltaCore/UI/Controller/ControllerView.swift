@@ -645,10 +645,10 @@ public extension ControllerView
                 }
             }
             
-            previousThumbstickViews.values.forEach { $0.removeFromSuperview() }
+            previousThumbstickViews.values.forEach { $0.letGo(); $0.removeFromSuperview() }
             self.thumbstickViews = thumbstickViews
             
-            previousTouchViews.values.forEach { $0.removeFromSuperview() }
+            previousTouchViews.values.forEach { $0.letGo(); $0.removeFromSuperview() }
             self.touchViews = touchViews
             
             previousSwitchViews.values.forEach { $0.removeFromSuperview() }
@@ -662,10 +662,10 @@ public extension ControllerView
             thumbstickViews.values.forEach { $0.removeFromSuperview() }
             thumbstickViews = [:]
             
-            self.thumbstickViews.values.forEach { $0.removeFromSuperview() }
+            self.thumbstickViews.values.forEach { $0.letGo(); $0.removeFromSuperview() }
             self.thumbstickViews = [:]
             
-            self.touchViews.values.forEach { $0.removeFromSuperview() }
+            self.touchViews.values.forEach { $0.letGo(); $0.removeFromSuperview() }
             self.touchViews = [:]
         }
         

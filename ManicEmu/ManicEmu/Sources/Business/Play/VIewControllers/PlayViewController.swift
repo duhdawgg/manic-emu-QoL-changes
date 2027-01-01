@@ -1026,6 +1026,11 @@ class PlayViewController: GameViewController {
             citraCore?.destory()
         }
         
+        //QoL: what's still held is let go of first: the next game would start with that stick or button pressed
+        let controllers: [any GameController] = [controllerView] + ExternalGameControllerManager.shared.connectedControllers
+        for controller in controllers {
+            releaseHeldInputs(of: controller, functionKeys: false)
+        }
         removeExternalGameControllerReceivers()
         if PlayViewController.currentPlayViewController === self {
             QoLLiveActivity.gameEnded()
@@ -1745,14 +1750,15 @@ extension PlayViewController {
         }
     }
     
-    private func releaseHeldInputs(of controller: any GameController) {
+    /// functionKeys: also the keys for fast-forward and the like (not once the game is closed)
+    private func releaseHeldInputs(of controller: any GameController, functionKeys: Bool = true) {
         guard let emulatorCore else { return }
         let held = controller.activatedInputs
         for (physicalInput, _) in held {
             if let mapped = controller.mappedInput(for: physicalInput, receiver: emulatorCore) {
                 emulatorCore.gameController(controller, didDeactivate: mapped)
             }
-            if let mapped = controller.mappedInput(for: physicalInput, receiver: self) {
+            if functionKeys, let mapped = controller.mappedInput(for: physicalInput, receiver: self) {
                 gameController(controller, didDeactivate: mapped)
             }
         }

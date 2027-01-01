@@ -118,6 +118,13 @@ void manic_input_set_deinit(void) {
     manic_inited = false;
 }
 
+/* Manic QoL: a game starts with nothing pressed. A button that was held when the last game closed (the one that closed it,
+ * say) is let go of when that game is gone, and would stay pressed here. */
+void manic_input_release_all(void) {
+    memset(manic_buttons, 0, sizeof(manic_buttons));
+    memset(manic_axes, 0, sizeof(manic_axes));
+}
+
 void manic_input_button_event(unsigned port, unsigned button_id, bool pressed) {
     uint32_t *buttons        = &manic_buttons[port];
     if (pressed) {

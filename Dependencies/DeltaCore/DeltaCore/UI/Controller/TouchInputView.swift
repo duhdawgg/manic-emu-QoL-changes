@@ -52,4 +52,11 @@ class TouchInputView: UIView
     {
         self.valueChangedHandler?(nil)
     }
+    
+    /// QoL: see ThumbstickInputView.letGo().
+    func letGo()
+    {
+        self.valueChangedHandler?(nil)
+        self.valueChangedHandler = nil
+    }
 }

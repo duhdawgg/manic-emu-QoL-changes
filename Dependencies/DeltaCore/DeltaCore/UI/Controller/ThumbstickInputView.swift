@@ -99,6 +99,14 @@ class ThumbstickInputView: UIView
         
         self.update()
     }
+    
+    /// QoL: the skin changes (a controller is connected or taken off) and this stick goes away. A finger that's still on it
+    /// would leave it pressed in the game.
+    func letGo()
+    {
+        self.valueChangedHandler?(0, 0)
+        self.valueChangedHandler = nil
+    }
 }
 
 private extension ThumbstickInputView
