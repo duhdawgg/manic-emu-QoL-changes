@@ -151,7 +151,13 @@ public class MFiGameController: NSObject, GameController
         // Must be set before any handlers. Keeps HID off the main thread (Libretro / shader stay on main).
         self.controller.handlerQueue = ExternalInputDispatch.queue
         
-        let inputChangedHandler: (_ input: MFiGameController.Input, _ pressed: Bool) -> Void = { [unowned self] (input, pressed) in
+        // QoL: this makes the state manager, which also holds the receivers, before a press can come. A press on that queue
+        // while the main thread adds the receivers could make a second one, without them: no button would work.
+        _ = self.receivers
+        
+        // QoL: weak instead of unowned: a press that still waits on that queue when the controller is taken off crashed the app.
+        let inputChangedHandler: (_ input: MFiGameController.Input, _ pressed: Bool) -> Void = { [weak self] (input, pressed) in
+            guard let self else { return }
             if pressed
             {
                 self.activate(input)
@@ -162,16 +168,17 @@ public class MFiGameController: NSObject, GameController
             }
         }
         
-        let thumbstickChangedHandler: (_ input1: MFiGameController.Input, _ input2: MFiGameController.Input, _ value: Float) -> Void = { [unowned self] (input1, input2, value) in
+        let thumbstickChangedHandler: (_ input1: MFiGameController.Input, _ input2: MFiGameController.Input, _ value: Float) -> Void = { [weak self] (input1, input2, value) in
+            guard let self else { return }
             
             // In the dead zone (including cases where it doesn't precisely return to 0), deactivation must be bidirectional.
             // Otherwise, the activated direction will never be released, and the edge-triggered notification filter will keep treating it as a held state.
-            if value < 0, abs(value) > deadZone
+            if value < 0, abs(value) > self.deadZone
             {
                 self.deactivate(input2)
                 self.activate(input1, value: Double(-value))
             }
-            else if value > 0, abs(value) > deadZone
+            else if value > 0, abs(value) > self.deadZone
             {
                 self.deactivate(input1)
                 self.activate(input2, value: Double(value))

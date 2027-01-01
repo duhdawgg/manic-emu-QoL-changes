@@ -73,31 +73,21 @@ public class ExternalGameControllerManager: UIResponder
     // to avoid keyboard events also being sent to the game through KeyboardGameController, which would cause duplicate input.
     public var isKeyboardInputEnabled = true
     
-    private var nextAvailablePlayerIndex: Int {
+    /// The first free player number.
+    /// QoL: a keyboard doesn't take one from a controller, or the other way around. With both connected (some controllers
+    /// can also connect as a keyboard), the second one was player 2, so most games didn't react to it.
+    private func nextAvailablePlayerIndex(for controller: GameController) -> Int {
         //If a forced sequence number is set, then all peripherals will be set to that forced sequence number.
         if let forceSetPlayerIndex = forceSetPlayerIndex {
             return forceSetPlayerIndex
         }
-        var nextPlayerIndex = -1
-        
-        let sortedGameControllers = self.connectedControllers.sorted { ($0.playerIndex ?? -1) < ($1.playerIndex ?? -1) }
-        for controller in sortedGameControllers
+        let isKeyboard = controller is KeyboardGameController
+        var playerIndex = 0
+        while self.connectedControllers.contains(where: { ($0 is KeyboardGameController) == isKeyboard && $0.playerIndex == playerIndex })
         {
-            let playerIndex = controller.playerIndex ?? -1
-            
-            if abs(playerIndex - nextPlayerIndex) > 1
-            {
-                break
-            }
-            else
-            {
-                nextPlayerIndex = playerIndex
-            }
+            playerIndex += 1
         }
-        
-        nextPlayerIndex += 1
-        
-        return nextPlayerIndex
+        return playerIndex
     }
     
     private override init()
@@ -120,8 +110,7 @@ public extension ExternalGameControllerManager
     {
         for controller in GCController.controllers()
         {
-            let externalController = MFiGameController(controller: controller)
-            self.add(externalController)
+            self.add(controller)
         }
         
         if self.isKeyboardConnected
@@ -221,7 +210,7 @@ private extension ExternalGameControllerManager
     {
         if self.automaticallyAssignsPlayerIndexes
         {
-            let playerIndex = self.nextAvailablePlayerIndex
+            let playerIndex = self.nextAvailablePlayerIndex(for: controller)
             controller.playerIndex = playerIndex
         }
         
@@ -248,6 +237,14 @@ private extension ExternalGameControllerManager
     @objc func mfiGameControllerDidConnect(_ notification: Notification)
     {
         guard let controller = notification.object as? GCController else { return }
+        
+        self.add(controller)
+    }
+    
+    func add(_ controller: GCController)
+    {
+        // QoL: one that was already there when the app started can be reported again. Twice in the list, it would be player 2.
+        guard !self.connectedControllers.contains(where: { ($0 as? MFiGameController)?.controller == controller }) else { return }
         
         let externalController = MFiGameController(controller: controller)
         externalController.deadZone = deadZone

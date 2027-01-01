@@ -164,12 +164,14 @@ final class AnalogInputCoalescer {
         pending.removeAll(keepingCapacity: true)
         scheduled = false
         lock.unlock()
-        for event in events {
-            if event.isActivate {
-                event.receiver.gameController(event.controller, didActivate: event.input, value: event.value)
-            } else {
-                event.receiver.gameController(event.controller, didDeactivate: event.input)
-            }
+        // QoL: what was let go first. A stick that went from left to right since the last time lets go of left and moves right,
+        // and the systems put that axis back in the middle when a side is let go: the other way around, the game saw a
+        // centred stick until it moved again.
+        for event in events where !event.isActivate {
+            event.receiver.gameController(event.controller, didDeactivate: event.input)
+        }
+        for event in events where event.isActivate {
+            event.receiver.gameController(event.controller, didActivate: event.input, value: event.value)
         }
     }
 }

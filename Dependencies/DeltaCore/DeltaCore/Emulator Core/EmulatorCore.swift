@@ -7,6 +7,7 @@
 //
 
 import AVFoundation
+import UIKit
 
 extension EmulatorCore
 {
@@ -372,11 +373,8 @@ extension EmulatorCore: GameControllerReceiver
         // Ignore controllers without assigned playerIndex.
         guard let playerIndex = gameController.playerIndex else { return }
         
-        if !self.gameViews.isEmpty
-        {
-            // Ignore unless there is a game screen in the active scene.
-            guard self.gameViews.contains(where: { $0.window?.windowScene?.hasKeyboardFocus == true }) else { return }
-        }
+        // Ignore unless there is a game screen in the active scene.
+        guard self.isGameWindowActive else { return }
         
         self.gameControllers.add(gameController)
         
@@ -468,15 +466,19 @@ extension EmulatorCore: GameControllerReceiver
         // Ignore controllers without assigned playerIndex.
         guard let playerIndex = gameController.playerIndex else { return }
         
-        if !self.gameViews.isEmpty
-        {
-            // Ignore unless there is a game screen in the active scene.
-            guard self.gameViews.contains(where: { $0.window?.windowScene?.hasKeyboardFocus == true }) else { return }
-        }
+        // QoL: always let go, also when the game's window isn't the active one (any more): the button would stay pressed.
         
         guard let input = self.mappedInput(for: input), input.type == .game(self.gameType) else { return }
         
         self.deltaCore.emulatorBridge.deactivateInput(input.intValue!, playerIndex: playerIndex)
+    }
+    
+    /// QoL: this is for two windows side by side on an iPad. Everywhere else the game's window is the only one, and there this
+    /// check could only do harm: right after coming back to the app iOS can say that it isn't active yet (GameViewController
+    /// waits for that, see didBecomeActive), and every button, on the screen too, was ignored.
+    private var isGameWindowActive: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .pad, !self.gameViews.isEmpty else { return true }
+        return self.gameViews.contains(where: { $0.window?.windowScene?.hasKeyboardFocus == true })
     }
     
     private func mappedInput(for input: Input) -> Input?
