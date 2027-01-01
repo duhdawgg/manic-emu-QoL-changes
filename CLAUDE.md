@@ -54,8 +54,9 @@ App code: `ManicEmu/ManicEmu/Sources`. RetroArch fork: `Dependencies/Libretro` (
 ## Checks on Linux
 - C code: `CoreSource/tests/<gl|fps|fsr|audio|core_stop|timing|refresh|texture_filter|variables|hdr|covers|cheats|autostates|unpack|taco>/`
   (`run.sh` or `check.py`). Run the matching ones after touching that code. `timing` can fail when run in parallel.
-- Swift can only be syntax-checked here (`swiftc -frontend -parse`, any Linux Swift 6 toolchain); real
-  compiling happens in the build. A failed build publishes nothing.
+- Swift, **before every build**: `SWIFTC=.../usr/bin/swiftc CoreSource/tests/swift_check/run.sh [last built commit]` (40 s) type-checks the
+  changed files on stand-ins for the iOS SDK; read by eye what it lists as NOT LOOKED AT. `swiftc -frontend -parse` alone missed an
+  error that fails the build. Toolchain: download.swift.org, `swift-6.1.2-RELEASE-ubuntu24.04.tar.gz`. A failed build publishes nothing.
 
 ## Making a build (only with the owner's OK)
 1. What's New (`Business/Settings/Views/WhatsNewView.swift`): give the last `build: nil` entry its number,
