@@ -1210,12 +1210,13 @@ Owner: auto-switch is the main thing ("taco mode"), as seamless as possible. Cod
 - Seamless: the other skin is read and drawn ahead of time off the main thread (`preloadOtherSkin`), skins and button
   pictures are kept (`loadedSkins`, `ControllerSkin.buttonImage`), and the shader isn't built again if it's the same.
 - GameSir's manual: the Taco turns off 5 s after it's closed, or after 10 min without use. iOS only reports a
-  disconnect, so the switch back can lag by that much. Hence the double tap below the skin's lowest item/screen;
+  disconnect, so the switch back can lag by that much. Hence one touch below the skin's lowest item/screen (not within 1 s of a
+  controller press, in case the Taco itself touches the screen; if it does flip by itself, go back to a double tap);
   the next controller press returns to Taco Mode.
 - Skin button for the skin session: switch item `"inputs": "toggleSkinPair"`, `"selfRetracting": false` (else its
   light goes off by itself). The Taco and regular skin need different `identifier`s (pictures are cached by it).
 - Owner tests: connect/disconnect during DS, 3DS, GBA, GBC; Taco on before starting a game; off in another app;
-  double tap; rotate; import a skin; None; Hide Controls.
+  take it off and touch the bottom; whether it ever flips by itself while clipped on; rotate; import a skin; None; Hide Controls.
 
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /

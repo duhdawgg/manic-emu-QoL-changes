@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 import Schedule
 import Haptica
@@ -938,7 +939,7 @@ class PlayViewController: GameViewController {
             guard let self, self.isFullScreen else { return }
             self.showFlexButtonsTemporarily()
         })
-        addTacoModeDoubleTap()
+        addTacoModeTouch()
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -1159,6 +1160,9 @@ class PlayViewController: GameViewController {
                 self?.gameController(gameController, didDeactivate: input)
             }
             return
+        }
+        if gameController.inputType == .mfi || gameController.inputType == .keyboard {
+            lastControllerInput = ProcessInfo.processInfo.systemUptime
         }
         if let directKeyboardInput = input as? AnyInput,
            directKeyboardInput.type == .controller(GameControllerInputType("directKeyboard")) {
@@ -2687,8 +2691,10 @@ extension PlayViewController {
     /// Wanted; it shows only if a Taco Mode skin is set for this system and orientation (isTacoModeShown).
     private var tacoModeOn = false
     private var isTacoModeShown = false
-    /// Left with the double tap while the controller was still connected: its next button press brings it back.
-    private var tacoModeLeftByDoubleTap = false
+    /// Left by touching the screen while the controller was still connected: its next button press brings it back.
+    private var tacoModeLeftByTouch = false
+    /// When a controller button was last pressed or let go (system uptime).
+    private var lastControllerInput: TimeInterval = 0
     /// The look the running game has (.some(nil) = none), nil when not known.
     private var loadedShader: String?? = nil
     /// Skins read from their files, with their pictures, by file and its date (a skin edit rewrites the file).
@@ -2697,7 +2703,7 @@ extension PlayViewController {
     
     private func controllerConnected() {
         updateExternalGameController()
-        tacoModeLeftByDoubleTap = false
+        tacoModeLeftByTouch = false
         if Self.tacoModeEnabled, !ExternalGameControllerManager.shared.connectedControllers.isEmpty {
             //a keyboard-type controller is reported twice
             if tacoModeOn, isTacoModeShown, !skinUpdateWaiting { return }
@@ -2707,7 +2713,7 @@ extension PlayViewController {
     }
     
     private func lastControllerDisconnected() {
-        tacoModeLeftByDoubleTap = false
+        tacoModeLeftByTouch = false
         guard tacoModeOn || manicGame.forceFullSkin else { return }
         tacoModeOn = false
         manicGame.forceFullSkin = false
@@ -2716,7 +2722,7 @@ extension PlayViewController {
     
     /// The skin button (or a mapped controller button): regular skin <-> Taco Mode skin, by hand.
     private func toggleTacoMode() {
-        tacoModeLeftByDoubleTap = false
+        tacoModeLeftByTouch = false
         if isTacoModeShown {
             tacoModeOn = false
             //the regular skin, not the plain full screen a connected controller turns on
@@ -2735,40 +2741,47 @@ extension PlayViewController {
     /// Hide Controls in the game menu.
     private func setControlsHidden(_ hidden: Bool) {
         manicGame.forceFullSkin = hidden
-        tacoModeLeftByDoubleTap = false
+        tacoModeLeftByTouch = false
         tacoModeOn = !hidden && Self.tacoModeEnabled && !ExternalGameControllerManager.shared.connectedControllers.isEmpty
         updateSkin()
     }
     
-    /// A clip-on controller can stay connected for some seconds after it's taken off (the Pocket Taco turns off
-    /// 5 seconds after it's closed). A double tap on the part of the screen it covered goes back right away.
-    private func addTacoModeDoubleTap() {
-        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(tacoModeDoubleTapped(_:)))
-        doubleTap.numberOfTapsRequired = 2
-        //the skin's buttons must not wait for it
-        doubleTap.cancelsTouchesInView = false
-        doubleTap.delaysTouchesEnded = false
-        view.addGestureRecognizer(doubleTap)
+    /// A clip-on controller stays connected for some seconds after it's taken off (the Pocket Taco turns off
+    /// 5 seconds after it's closed). A touch on the part of the screen it covered goes back right away.
+    private func addTacoModeTouch() {
+        view.addGestureRecognizer(TouchDownGestureRecognizer { [weak self] gesture in
+            self?.leaveTacoModeIfUncovered(gesture) ?? false
+        })
     }
     
-    @objc private func tacoModeDoubleTapped(_ gesture: UITapGestureRecognizer) {
+    /// True when the touch was used for it (then it doesn't press a button of the skin that comes back).
+    private func leaveTacoModeIfUncovered(_ gesture: UIGestureRecognizer) -> Bool {
         guard isTacoModeShown, !isPaused, controllerView.bounds.height > 0,
               let skin = controllerView.controllerSkin,
-              let traits = controllerView.controllerSkinTraits else { return }
+              let traits = controllerView.controllerSkinTraits else { return false }
+        //the controller is being played with: it may press on the screen itself
+        let controllers = ExternalGameControllerManager.shared.connectedControllers
+        guard ProcessInfo.processInfo.systemUptime - lastControllerInput > 1,
+              !controllers.contains(where: { !$0.activatedInputs.isEmpty }) else { return false }
         //only below every button and screen of the skin
         let frames = (skin.items(for: traits) ?? []).map({ $0.frame }) + (skin.screens(for: traits) ?? []).compactMap({ $0.outputFrame })
-        guard let lowest = frames.map({ $0.maxY }).max() else { return }
-        guard gesture.location(in: controllerView).y > lowest * controllerView.bounds.height else { return }
+        guard let lowest = frames.map({ $0.maxY }).max(),
+              gesture.location(in: controllerView).y > lowest * controllerView.bounds.height else { return false }
         tacoModeOn = false
         manicGame.forceFullSkin = false
-        updateSkin(reloadShader: false)
-        tacoModeLeftByDoubleTap = !ExternalGameControllerManager.shared.connectedControllers.isEmpty
+        tacoModeLeftByTouch = !controllers.isEmpty
+        //after this touch is done with
+        DispatchQueue.main.async { [weak self] in
+            self?.updateSkin(reloadShader: false)
+        }
+        return true
     }
     
     /// The controller is in use after all (clipped back on before it turned off).
     private func tacoModeControllerUsed() {
-        guard tacoModeLeftByDoubleTap else { return }
-        tacoModeLeftByDoubleTap = false
+        lastControllerInput = ProcessInfo.processInfo.systemUptime
+        guard tacoModeLeftByTouch else { return }
+        tacoModeLeftByTouch = false
         tacoModeOn = true
         updateSkin(reloadShader: false)
     }
@@ -5527,5 +5540,22 @@ private final class FPSCounterLabel: UILabel {
     override var intrinsicContentSize: CGSize {
         let size = super.intrinsicContentSize
         return CGSize(width: size.width + insets.left + insets.right, height: size.height)
+    }
+}
+
+/// QoL: reports a touch the moment it starts. Unused touches go on to the skin's buttons without delay.
+private final class TouchDownGestureRecognizer: UIGestureRecognizer {
+    private let onTouch: (UIGestureRecognizer) -> Bool
+    
+    init(onTouch: @escaping (UIGestureRecognizer) -> Bool) {
+        self.onTouch = onTouch
+        super.init(target: nil, action: nil)
+        delaysTouchesEnded = false
+    }
+    
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        guard state == .possible else { return }
+        state = onTouch(self) ? .recognized : .failed
     }
 }
