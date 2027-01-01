@@ -1861,8 +1861,9 @@ extension GameOption {
         if (saved["sharperMotion"] as? Bool) == true {
             Settings.defalut.updateExtra(key: ExtraKey.sharperMotion.rawValue, value: true)
         }
+        //.undefine (0): a system without a resolution, like GBA
         if let raw = saved["resolution"] as? Int, let resolution = Resolution(rawValue: raw),
-           resolution != .one, resolution != effectiveResolution(game) {
+           resolution != .undefine, resolution != .one, resolution != effectiveResolution(game) {
             return resolution
         }
         return nil
