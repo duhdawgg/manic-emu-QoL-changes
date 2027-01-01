@@ -1632,6 +1632,7 @@ static BOOL ManicPaused = false;
     [CocoaView get].view.frame = [[UIScreen mainScreen] bounds];
     
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(handleAudioSessionInterruption:) name:AVAudioSessionInterruptionNotification object:[AVAudioSession sharedInstance]];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(handleAudioSessionRouteChange:) name:AVAudioSessionRouteChangeNotification object:[AVAudioSession sharedInstance]];
     
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1.0 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (!LibretroInitial)
@@ -1652,6 +1653,27 @@ static BOOL ManicPaused = false;
     /* Content is loaded after this; start the iterate pump in loadGame.
      * Starting it here left VRR (from the last jitless session's cfg)
      * pumping a half-inited core and can deadlock the next launch. */
+}
+
+// Manic QoL: while a game uses the microphone, iOS sends its sound to the earpiece, as for a phone call, unless
+// headphones or another speaker are connected. A game's sound doesn't belong there: use the speaker then. iOS drops
+// this again by itself when something is connected.
+- (void)handleAudioSessionRouteChange:(NSNotification *)notification
+{
+    dispatch_async(dispatch_get_main_queue(), ^{ // it comes on another thread
+        AVAudioSession *session = [AVAudioSession sharedInstance];
+        if (!LibretroInitial || ![session.category isEqualToString:AVAudioSessionCategoryPlayAndRecord])
+            return;
+        for (AVAudioSessionPortDescription *output in session.currentRoute.outputs)
+        {
+            if (![output.portType isEqualToString:AVAudioSessionPortBuiltInReceiver])
+                continue;
+            NSError *error = nil;
+            if (![session overrideOutputAudioPort:AVAudioSessionPortOverrideSpeaker error:&error])
+                RARCH_WARN("The sound stays on the earpiece: %s\n", error.localizedDescription.UTF8String);
+            break;
+        }
+    });
 }
 
 - (void)pause {
@@ -1692,6 +1714,7 @@ static NSString *_Nullable shaderAfterNextLoad = nil;
     self.gamePath = nil;
     self.corePath = nil;
     [[NSNotificationCenter defaultCenter] removeObserver:self name:AVAudioSessionInterruptionNotification object:[AVAudioSession sharedInstance]];
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:AVAudioSessionRouteChangeNotification object:[AVAudioSession sharedInstance]];
 }
 
 - (void)resume {

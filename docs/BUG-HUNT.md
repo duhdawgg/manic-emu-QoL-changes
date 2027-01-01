@@ -140,7 +140,10 @@ still happens: `game-log.txt` (is there a "resume" line, and status lines after 
   waits, and the sound is started again at most once a second. RetroArch only starts the sound again when its own menu closes, and all
   its menus are left out of this app, so `resume` does it now. A start that failed (during a call) switched the sound off until the
   next game.
-- Microphone, small: a `||` that should be `|` sent the game's sound to the earpiece and dropped Bluetooth headphones; old sound was
+- While a game used the microphone, its sound went to the earpiece, and Bluetooth headphones dropped out (a `||` that should be `|` in
+  the session's options). Apple's pages disagree on whether the option DefaultToSpeaker also wins over headphones, so it's not used:
+  `handleAudioSessionRouteChange` (`ui_cocoatouch.m`) picks the speaker only when iOS has picked the earpiece.
+- Microphone, small: old sound was
   overwritten when the buffer was full (a big callback could write past it), with a log line each time; leaks when it didn't open.
 - Tests: `CoreSource/tests/sound/run.sh` (the real files on a stand-in for iOS; build 374's code hangs there). Not tried on a phone:
   how iOS itself behaves is from Apple's documentation and from memory.

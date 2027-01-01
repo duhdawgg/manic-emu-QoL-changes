@@ -351,7 +351,7 @@ static void background(void)
    int16_t out[735];
    unsigned i, heard = 0;
    AVAudioSessionCategoryOptions all = AVAudioSessionCategoryOptionMixWithOthers | AVAudioSessionCategoryOptionAllowBluetoothA2DP
-         | AVAudioSessionCategoryOptionAllowAirPlay | AVAudioSessionCategoryOptionDefaultToSpeaker;
+         | AVAudioSessionCategoryOptionAllowAirPlay;
    CHECK(ios.options == all, "the session's options are 0x%lx, not 0x%lx", ios.options, all);
    pass(100000);
    ios_set_category("Playback", AVAudioSessionCategoryOptionMixWithOthers, NULL); /* QoLKeepAlive */

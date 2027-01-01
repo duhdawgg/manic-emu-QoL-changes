@@ -37,14 +37,14 @@ typedef struct coreaudio_microphone
 
 #if TARGET_OS_IPHONE
 /// Manic QoL: the sound session a microphone needs. The options are joined with | now: with || (as it was) only
-/// MixWithOthers was left, so the game's sound went to the earpiece and Bluetooth headphones dropped out.
+/// MixWithOthers was left, and Bluetooth headphones dropped out. DefaultToSpeaker, the fourth one, isn't used: one of
+/// Apple's pages says it also wins over headphones. handleAudioSessionRouteChange (ui_cocoatouch.m) does that part.
 static bool coreaudio_microphone_set_category(void)
 {
     NSError *error = nil;
     AVAudioSessionCategoryOptions options = AVAudioSessionCategoryOptionMixWithOthers |
                                             AVAudioSessionCategoryOptionAllowBluetoothA2DP |
-                                            AVAudioSessionCategoryOptionAllowAirPlay |
-                                            AVAudioSessionCategoryOptionDefaultToSpeaker;
+                                            AVAudioSessionCategoryOptionAllowAirPlay;
     if ([[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayAndRecord withOptions:options error:&error])
         return true;
     RARCH_ERR("[CoreAudio]: Failed to set audio session category: %s\n", [[error localizedDescription] UTF8String]);

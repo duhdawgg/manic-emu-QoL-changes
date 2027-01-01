@@ -9,7 +9,8 @@
 #  - sound_test.c: audio/drivers/coreaudio.c with a playback thread in real time: normal playing, iOS stopping the sound
 #    (only the first frame waits, build 374 waits 0.3 s for every one), starting again, a call, stop and start; and
 #    audio_driver.c's audio_driver_start after a start that failed.
-#  - where the frontend (ui_cocoatouch.m) starts them again.
+#  - where the frontend (ui_cocoatouch.m) starts them again, and its handleAudioSessionRouteChange (the speaker instead of
+#    the earpiece; only its types are checked).
 # Run under AddressSanitizer + UBSan, sound_test.c also under ThreadSanitizer when it works on this machine.
 # usage: CoreSource/tests/sound/run.sh [workdir]   (BEFORE=<git rev> for the "before" code)
 set -euo pipefail
@@ -112,6 +113,12 @@ awk '/AVAudioSessionInterruptionTypeEnded/ {e=NR} /audio_driver_start\(false\);/
     || fail "the end of a call doesn't start them"
 awk '/^static bool audio_driver_deinit_internal\(bool audio_enable\)$/ {p=1} p && /manic_start_failed += false;/ {ok=1} p && /^}$/ {exit} END {exit !ok}' \
     "$LR/audio/audio_driver.c" || fail "manic_start_failed isn't cleared with the driver"
+awk '/^- \(void\)handleAudioSessionRouteChange:/ {p=1} p {print} p && /^}$/ {exit}' "$M" > "$W/now/route.inc"
+clang -fsyntax-only -fblocks -x objective-c -Wall -Wextra -Wno-unused-parameter -Werror -I"$W/now" "${INC[@]}" "$HERE/route_check.m"
+[ "$(grep -c "addObserver:self selector:@selector(handleAudioSessionRouteChange:)" "$M")" = 1 ] \
+    && [ "$(grep -c "removeObserver:self name:AVAudioSessionRouteChangeNotification" "$M")" = 1 ] || fail "the route change isn't watched"
+awk '/^static BOOL LibretroInitial = false;$/ {d=NR} /^- \(void\)handleAudioSessionRouteChange:/ {m=NR} END {exit !(d && m > d)}' "$M" \
+    || fail "handleAudioSessionRouteChange uses LibretroInitial before it's declared"
 # this file can't be compiled here: what it calls must at least be declared (a missing one fails the build)
 for h in audio/audio_driver.h audio/microphone_driver.h; do
     grep -qx "#include \"../../$h\"" "$M" || fail "ui_cocoatouch.m doesn't include $h"
