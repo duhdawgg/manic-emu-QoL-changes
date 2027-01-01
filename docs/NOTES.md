@@ -728,7 +728,10 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
 - **SideStore sign-in, error -20970** (owner, Jan 1 2027: "password is wrong" though it's right): Apple refuses sideloading tools' logins since
   about Dec 25. SideStore issue 1861 (53 comments); no fix in any published version or on its develop branch on Jan 1; the settings below are for the
   503 and don't help. iLoader 2.4.9 (Jan 1) lists a patch; the owner wants SideStore only. Once SideStore has a fix, it has to be put on the
-  phone once from a PC (its updater needs the sign-in). Unknown: whether iLoader gives Manic the same bundle ID and leaves the certificate alone.
+  phone once from a PC (its updater needs the sign-in). **Our own fixed SideStore** (owner's OK, Jan 1): `CoreSource/sidestore` +
+  `build-sidestore.yml` (by hand only), release `sidestore-fix-2`: same 184 files as the official nightly plus the headers; no login could be tested here.
+  The owner deleted SideStore from the phone by mistake on Jan 1 (Sideloadly's auto refresh had made a second one); Manic still opens. iLoader and SideStore both
+  name an app `<bundle ID>.<team>`, iLoader asks before it revokes a certificate. "Import IPA" places no pairing file: Manage Pairing File > Place, next to SideStore. Unknown: whether iLoader gives Manic the same bundle ID and leaves the certificate alone.
 - SideStore sign-in (Apple has returned 503 since Nov 20 for SideStore 0.7.0 and older), what
   worked for the owner: User Customizations: On-Device Anisette off, Reset adi.pb. Anisette
   Servers: `mac-ani.jkcoxson.com`, auto-rotation off. Anisette Client Configuration: Client Info

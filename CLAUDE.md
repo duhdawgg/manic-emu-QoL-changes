@@ -13,7 +13,7 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 ## State (Jan 1 2027)
 - **In SideStore: build-394** (2.0.394, Jan 1, code = e5c7092b, made on macos-26, so without the iOS 27 tools: AirPlay untested there): controller, vibration,
   motion and HDR-switch fixes (`docs/BUG-HUNT.md` "Sixth pass"). **The owner can't install it yet:** SideStore's sign-in gives Apple error -20970 since about Dec 25
-  (everyone; no fix on Jan 1, `docs/NOTES.md` "-20970"); they want SideStore, not iLoader.
+  (everyone; `docs/NOTES.md` "-20970"). Our fixed SideStore: release `sidestore-fix-2` (`CoreSource/sidestore`), goes on once with iLoader from their PC; not tried yet.
   Before it build-386 (Jan 1, code = 52d0c3ad): nothing draws in the background (likely the rest of the freeze when coming back),
   microphone and sound hangs, Wi-Fi Import. Not tested by the owner yet. Before it build-374 (Jan 1: games that share a file name or 3DS
   title keep their own ROM and save, `QoLGameFiles.swift`), build-365 (Jan 1: Taco Mode), build-356 (Dec 31) and build-350 (Dec 27: faster
