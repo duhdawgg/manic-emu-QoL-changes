@@ -31,6 +31,10 @@ commit, tick it here, push.
 Nothing: the whole list has been read once (Dec 27 2026), incl. DeltaCore's button views, our ProHUD change, our melonDS DS
 changes and both workflows. All of it is in build-320; not tried on a phone yet.
 
+Second reading (owner, Jan 1 2027: "keep rereading the code"): done: Wi-Fi Import, sound and microphone drivers, everything that can draw
+or resume while the app is in the background. Next: real controllers (`ExternalGameControllerManager`, `MFiGameController` in DeltaCore,
+`mfi_joypad.m`, `cocoa_input.m`; the owner wants them solid before PS2), then `vulkan.c`'s swapchain after a resize or HDR change.
+
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
 
 ## Security pass (Dec 27 2026, after build-320; on `claude/any-mac`, unbuilt)
