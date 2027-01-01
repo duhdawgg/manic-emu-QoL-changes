@@ -4,7 +4,8 @@
 #    sticks reach the game, also when a stick goes straight to the other side, the controller is taken off in the middle of
 #    a press or pressed while it connects, comes twice, comes with a keyboard, or is held while a game closes. The code from
 #    before these fixes must fail in the same places. Needs a Swift toolchain (SWIFTC=/path/to/swiftc).
-#  - C and Objective-C (manic_joypad.m): vibration, a game starts with nothing pressed, and the types of the whole file.
+#  - C and Objective-C: vibration, a game starts with nothing pressed, and the types of the whole file (manic_joypad.m); the
+#    motion sensors of the phone and the controller (cocoa_input.m). Needs clang, gcc and libobjc.
 # usage: CoreSource/tests/controllers/run.sh [workdir]   (BEFORE=<git rev> for the "before" code)   (half a minute)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../../.." && pwd)"; LR="$ROOT/Dependencies/Libretro"
@@ -28,6 +29,20 @@ gcc -O1 -g -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sa
 "$W/c/test" || fail "the test above"
 awk '/^- \(void\)startWithCustomSaveDir:/ {p=1} p && /manic_input_release_all\(\);/ {r=NR} p && /rarch_main\(argc, argv, NULL\);/ {exit !(r && r < NR)}' \
     "$LR/ui/drivers/ui_cocoatouch.m" || fail "a game starts without manic_input_release_all"
+
+echo "== motion sensors"
+motion() { # $1 = now or before, stdin = cocoa_input.m: the functions for the sensors
+    awk '/^static uint64_t g_input_sensor_enable/ {p=1} /^#if TARGET_OS_IOS/ && p {p=0} p; /^bool input_get_sensor_enable/,/^}/' \
+        | sed -E 's/@available\([^)]*\)/true/; s/^API_AVAILABLE\(.*\)$//' > "$W/$1/motion.inc"
+    grep -q cocoa_input_get_sensor_input "$W/$1/motion.inc" && grep -q "^bool input_get_sensor_enable" "$W/$1/motion.inc" || fail "the sensor functions aren't in cocoa_input.m"
+    clang -fobjc-runtime=gcc -O1 -g -Wall -Wextra -Werror -Wno-objc-root-class -Wno-unused-parameter -Wno-sign-compare -I"$W/$1" -I"$LR" -I"$LR/libretro-common/include" "${@:2}" \
+        "$HERE/motion_test.m" -o "$W/$1/motion" -lobjc -lm
+}
+motion now < "$LR/input/drivers/cocoa_input.m" && "$W/now/motion" || fail "the test above"
+git -C "$ROOT" show "$BEFORE:Dependencies/Libretro/input/drivers/cocoa_input.m" | motion before -DBEFORE
+if "$W/before/motion" > "$W/before/out"; then fail "the code before passes too, so this proves nothing"; fi
+echo "   before: $(grep -m1 Taco "$W/before/out")"
+awk '/^- \(void\)stop \{/ {p=1} p && /main_exit\(NULL\);/ {m=NR} p && /manic_motion_stop\(\);/ {exit !(m && m < NR)}' "$LR/ui/drivers/ui_cocoatouch.m" || fail "the sensors stay on after a game"
 
 echo "== the app's side"
 SWIFTC="${SWIFTC:-$(command -v swiftc || true)}"; [ -n "$SWIFTC" ] || fail "no swiftc (set SWIFTC)"

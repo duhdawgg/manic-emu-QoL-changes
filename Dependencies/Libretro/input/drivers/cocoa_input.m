@@ -40,6 +40,8 @@ static CMMotionManager *motionManager;
 #endif
 
 #import <GameController/GameController.h>
+#include <features/features_cpu.h>
+#include "manic_motion.h"
 
 #ifndef RETRO_SENSOR_USER_VERTICAL_ACCEL
 #define RETRO_SENSOR_USER_VERTICAL_ACCEL 16
@@ -793,20 +795,50 @@ static bool cocoa_input_set_sensor_state(void *data, unsigned port,
     if (     (action == RETRO_SENSOR_ACCELEROMETER_ENABLE)
         || (action == RETRO_SENSOR_GYROSCOPE_ENABLE))
     {
+        motionManager.deviceMotionUpdateInterval = 1.0f / (float)(rate ? rate : 60);
         if (!motionManager.deviceMotionActive)
             [motionManager startDeviceMotionUpdates];
-        motionManager.deviceMotionUpdateInterval = 1.0f / (float)rate;
+        g_input_sensor_enable |= (1 << port); /* Manic QoL: not when they're switched off */
     }
     else
     {
         if (motionManager.deviceMotionActive)
             [motionManager stopDeviceMotionUpdates];
     }
-    g_input_sensor_enable |= (1 << port);
     return true;
 #else
     return false;
 #endif
+}
+
+/* Manic QoL: a closed game's sensors go off. A core that doesn't do that itself left them on until the app was closed. */
+void manic_motion_stop(void)
+{
+    g_input_sensor_enable = 0;
+#ifdef HAVE_COREMOTION
+    if (motionManager.deviceMotionActive)
+        [motionManager stopDeviceMotionUpdates];
+#endif
+    if (@available(iOS 14.0, macOS 11.0, tvOS 14.0, *))
+    {
+        for (GCController *controller in [GCController controllers])
+        {
+            if (controller.motion.sensorsRequireManualActivation)
+                controller.motion.sensorsActive = NO;
+        }
+    }
+}
+
+/* Manic QoL: see manic_motion.h. */
+API_AVAILABLE(ios(14.0), macos(11.0), tvos(14.0))
+static bool cocoa_controller_motion_is_real(unsigned port, GCMotion *motion)
+{
+    static manic_motion_t players[4];
+    const double value[6] = {
+        motion.acceleration.x, motion.acceleration.y, motion.acceleration.z,
+        motion.rotationRate.x, motion.rotationRate.y, motion.rotationRate.z
+    };
+    return port < 4 && manic_motion_is_real(&players[port], value, cpu_features_get_time_usec());
 }
 
 static float cocoa_vertical_user_accel(float gx, float gy, float gz,
@@ -827,6 +859,8 @@ static float cocoa_input_get_sensor_input(void *data, unsigned port, unsigned id
             if (!controller.motion)
                 continue;
             if (!controller.motion.sensorsActive)
+                continue;
+            if (!cocoa_controller_motion_is_real(port, controller.motion))
                 continue;
             switch (id)
             {

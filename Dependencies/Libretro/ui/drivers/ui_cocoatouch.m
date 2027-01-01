@@ -1744,6 +1744,8 @@ static NSString *_Nullable shaderAfterResume = nil;
     command_event(CMD_EVENT_CLOSE_CONTENT, NULL);
     command_event(CMD_EVENT_UNLOAD_CORE, NULL);
     main_exit(NULL);
+    extern void manic_motion_stop(void);
+    manic_motion_stop();
     manic_game_log("Frontend", "stop: done");
     self.gamePath = nil;
     self.corePath = nil;

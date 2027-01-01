@@ -25,6 +25,7 @@ enum QoLChangelog {
             "A stick or button that you hold while a game closes or the skin changes no longer stays pressed.",
             "Buttons work right away when you come back to the app.",
             "Vibration lasts as long as the game wants. Before, a long one was a short buzz every 2 seconds.",
+            "3DS: aiming by turning the phone keeps working while a controller without motion sensors is connected.",
         ]),
         Entry(build: 386, date: "Jan 1, 2027", changes: [
             "A game no longer draws while the app is in the background. iOS doesn't allow that, and one such moment could freeze the picture for good, for example when you left right after closing the game menu, while a 3DS game was still loading its spot, or during an online DS game.",

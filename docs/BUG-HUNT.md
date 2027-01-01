@@ -33,7 +33,7 @@ changes and both workflows. All of it is in build-320; not tried on a phone yet.
 
 Second reading (owner, Jan 1 2027: "keep rereading the code"): done: Wi-Fi Import, sound and microphone drivers, everything that can draw
 or resume while the app is in the background, real controllers and vibration (`mfi_joypad.m` isn't compiled into this app). Next:
-`KeyboardResponder.swift`, `cocoa_input.m`, then `vulkan.c`'s swapchain after a resize or HDR change.
+`vulkan.c`'s swapchain after a resize or HDR change.
 
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
 
@@ -178,10 +178,18 @@ parts. Nothing of it was tried on a phone.
   the bridges' stick positions live on between games).
 - **Vibration** (off by default in Settings): `manic_joypad.m` took clock ticks for nanoseconds (2.08 s instead of 50 ms), used its state from
   another thread, lost the first one after iOS stopped the engine. Made anew, `manic_rumble.h` decides what starts a buzz.
+- **Motion sensors** (`cocoa_input.m`, `manic_motion.h`): RetroArch prefers a controller's sensors to the phone's. iOS goes by what a
+  controller says it is, and the Pocket Taco says DualShock 4; no spec of it names a gyroscope. If it sends constant numbers, aiming by
+  turning the phone in 3DS games did nothing with the Taco on (not seen on a phone). Now they only count while they change. The phone's
+  sensors also go off when a game closes. The DS core doesn't use them.
+- `KeyboardResponder.swift` isn't used any more (the keyboard comes through `GCKeyboard`); the rest of `cocoa_input.m`: nothing found.
 - Judged fine: `ButtonsInputView`, `GameControllerStateManager`, `KeyboardGameController`, presses on their way when the game pauses.
   Idea, not started: vibration in the controller itself.
 
 ## Known, not fixed
+- Tilt games on GBA/GBC (Kirby Tilt 'n' Tumble, Yoshi Topsy-Turvy): held sideways, left/right and up/down are swapped, because mGBA gets the
+  phone's axes as they are (the 3DS core is told how the phone is turned, `citra_motion_rotation`). The same turn is wrong there for a real
+  controller's sensors, which don't turn with the phone.
 - Covers and icons are saved as JPEG, so see-through icons lose their transparency.
 - Left as is: resume spot on leaving at most every 30 s; sessions under 2 minutes count no play time;
   settings of deleted games stay stored.
