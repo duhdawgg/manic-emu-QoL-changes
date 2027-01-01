@@ -52,7 +52,7 @@ App code: `ManicEmu/ManicEmu/Sources`. RetroArch fork: `Dependencies/Libretro` (
 - Commits end with the attribution lines given in the session's system reminder.
 
 ## Checks on Linux
-- C code: `CoreSource/tests/<gl|fps|fsr|audio|core_stop|timing|refresh|texture_filter|variables|hdr|covers|cheats|autostates|unpack|taco>/`
+- C code: `CoreSource/tests/<gl|fps|fsr|audio|core_stop|timing|refresh|texture_filter|variables|hdr|covers|cheats|autostates|unpack|taco|game_files>/`
   (`run.sh` or `check.py`). Run the matching ones after touching that code. `timing` can fail when run in parallel.
 - Swift, **before every build**: `SWIFTC=.../usr/bin/swiftc CoreSource/tests/swift_check/run.sh [last built commit]` (40 s) type-checks the
   changed files on stand-ins for the iOS SDK; read by eye what it lists as NOT LOOKED AT. `swiftc -frontend -parse` alone missed an

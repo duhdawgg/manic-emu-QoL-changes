@@ -174,6 +174,9 @@ extension FilesImporter {
             urls = m3uResultUrls
             let nGage20Urls = urls.filter { isNGage20PackageURL($0) }
             urls.removeAll { isNGage20PackageURL($0) }
+            //QoL: saves last, so that a save picked together with its game finds it in the library
+            let isSave: (URL) -> Bool = { FileType(fileExtension: $0.pathExtension) == .gameSave }
+            urls = urls.filter({ !isSave($0) }) + urls.filter(isSave)
             let group = DispatchGroup()
             var errors: [ImportError] = preErrors
             var gameErrors = unzipped.errors
@@ -531,6 +534,7 @@ extension FilesImporter {
             }
             let realm = Database.realm
             var ciaTitleUrl: URL? = nil
+            let started = Date()
             let originalUrl = url
             var url = url
 #if !SIMULATOR
@@ -551,7 +555,7 @@ extension FilesImporter {
                     }
                     guard let ciaPath = ciaInfo.contentPath else {
                         Log.debug("安装CIA出错，无法获取CIA的安装路径")
-                        Self.removeCIA(ciaTitleUrl: ciaTitleUrl)
+                        Self.removeCIA(ciaTitleUrl: ciaTitleUrl, startedAt: started)
                         Self.discardRommPending(fileName: originalUrl.lastPathComponent)
                         completion?(nil, nil, .badFile(fileName: url.lastPathComponent.deletingPathExtension))
                         return
@@ -573,13 +577,13 @@ extension FilesImporter {
                         }
                     case .errorEncrypted:
                         Log.debug("CIA加密了")
-                        Self.removeCIA(ciaTitleUrl: ciaTitleUrl)
+                        Self.removeCIA(ciaTitleUrl: ciaTitleUrl, startedAt: started)
                         Self.discardRommPending(fileName: originalUrl.lastPathComponent)
                         completion?(nil, nil, .decryptFailed(fileName: url.lastPathComponent))
                         return
                     default:
                         Log.debug("CIA安装失败")
-                        Self.removeCIA(ciaTitleUrl: ciaTitleUrl)
+                        Self.removeCIA(ciaTitleUrl: ciaTitleUrl, startedAt: started)
                         Self.discardRommPending(fileName: originalUrl.lastPathComponent)
                         completion?(nil, nil, .badFile(fileName: url.lastPathComponent))
                         return
@@ -590,7 +594,7 @@ extension FilesImporter {
                     threeDSGameInfo = gameInfo
                 } else {
                     Log.debug("无法获取3DS ROM信息")
-                    Self.removeCIA(ciaTitleUrl: ciaTitleUrl)
+                    Self.removeCIA(ciaTitleUrl: ciaTitleUrl, startedAt: started)
                     Self.discardRommPending(fileName: originalUrl.lastPathComponent)
                     completion?(nil, nil, .badFile(fileName: url.lastPathComponent))
                     return
@@ -785,6 +789,15 @@ extension FilesImporter {
                             }
                         }
                         
+                        //QoL: a different game with the same file name keeps its own ROM and save
+                        var sameNamed = [Game]()
+                        if ciaTitleUrl == nil, items.isEmpty, !isPSPPBP {
+                            realm.refresh()
+                            sameNamed = QoLGameFiles.giveOwnName(to: game) { name in
+                                Array(realm.objects(Game.self).where({ $0.name == name && !$0.isDeleted }))
+                            }
+                        }
+                        
                         do {
                             //Copy the ROMs
                             if ciaTitleUrl == nil {
@@ -799,6 +812,7 @@ extension FilesImporter {
                                     }
                                 } else if !isPSPPBP {
                                     try FileManager.safeCopyItem(at: url, to: game.romUrl, shouldReplace: true)
+                                    QoLGameFiles.copySave(to: game, from: sameNamed)
                                 }
                             }
                             do {
@@ -823,9 +837,7 @@ extension FilesImporter {
                             } catch {
                                 //写入数据失败
                                 Log.debug("导入游戏失败，写入数据库失败:\(error)")
-                                if let ciaTitleUrl {
-                                    try? FileManager.safeRemoveItem(at: ciaTitleUrl)
-                                }
+                                Self.removeCIA(ciaTitleUrl: ciaTitleUrl, startedAt: started)
                                 Self.discardRommPending(fileName: originalUrl.lastPathComponent)
                                 completion?(nil, nil, .writeDatabase(fileName: game.name))
                                 return
@@ -833,9 +845,7 @@ extension FilesImporter {
                         } catch {
                             //复制文件失败
                             Log.debug("导入游戏失败，复制失败:\(error)")
-                            if let ciaTitleUrl {
-                                try? FileManager.safeRemoveItem(at: ciaTitleUrl)
-                            }
+                            Self.removeCIA(ciaTitleUrl: ciaTitleUrl, startedAt: started)
                             Self.discardRommPending(fileName: originalUrl.lastPathComponent)
                             completion?(nil, nil, .badCopy(fileName: game.name))
                             return
@@ -843,7 +853,7 @@ extension FilesImporter {
                     } else {
                         //无法识别文件类型
                         Log.debug("导入游戏失败，后缀不正确\(game.fileName)")
-                        Self.removeCIA(ciaTitleUrl: ciaTitleUrl)
+                        Self.removeCIA(ciaTitleUrl: ciaTitleUrl, startedAt: started)
                         Self.discardRommPending(fileName: originalUrl.lastPathComponent)
                         completion?(nil, nil, .badExtension(fileName: game.name))
                         return
@@ -852,7 +862,7 @@ extension FilesImporter {
             } else {
                 //无法计算文件哈希
                 Log.debug("导入游戏失败，无法计算文件哈希")
-                Self.removeCIA(ciaTitleUrl: ciaTitleUrl)
+                Self.removeCIA(ciaTitleUrl: ciaTitleUrl, startedAt: started)
                 Self.discardRommPending(fileName: originalUrl.lastPathComponent)
                 completion?(nil, nil, .unableToHash(fileName: url.lastPathComponent))
                 return
@@ -864,14 +874,16 @@ extension FilesImporter {
         RommLibrary.shared.discardPendingLink(fileName: fileName)
     }
     
-    private static func removeCIA(ciaTitleUrl: URL?) {
+    private static func removeCIA(ciaTitleUrl: URL?, startedAt start: Date) {
         if let ciaTitleUrl {
-            try? FileManager.safeRemoveItem(at: ciaTitleUrl)
+            //QoL: not the whole folder: it can hold the save of a game that was already there
+            QoLGameFiles.removeFailedInstall(titleFolder: ciaTitleUrl, startedAt: start)
         }
     }
     
     private static func importSave(url: URL, completion: ((_ gameId: String?, _ gameName: String?, _ error: ImportError?)->Void)?) {
-        DispatchQueue.global().async {
+        //QoL: after the games that were picked with it (the queue adds one at a time)
+        importGameQueue.async {
             var url = url
             if url.path.contains(".3ds.sav") {
                 handle3DSGameSave(url: url, completion: {
@@ -888,13 +900,13 @@ extension FilesImporter {
             }
             
             let realm = Database.realm
+            realm.refresh()
             let fileExtension = url.pathExtension
             let fileName = url.deletingPathExtension().lastPathComponent
-            var games: Results<Game>
+            //QoL: with "Name (2)" in the library too, "Name.sav" may be for either: then the player picks
+            var games = realm.objects(Game.self).filter("name IN %@ AND isDeleted == false", QoLGameFiles.names(for: fileName))
             if let gameType = GameType(saveFileExtension: fileExtension) {
-                games = realm.objects(Game.self).where { $0.name == fileName && $0.gameType == gameType && !$0.isDeleted }
-            } else {
-                games = realm.objects(Game.self).where { $0.name == fileName && !$0.isDeleted }
+                games = games.where { $0.gameType == gameType }
             }
             if games.count == 0 {
                 //该存档没有匹配到游戏
@@ -1036,7 +1048,8 @@ extension FilesImporter {
         let realm = Database.realm
         realm.refresh()
         let title = name.deletingPathExtension, ext = name.pathExtension
-        for game in realm.objects(Game.self).where({ $0.name == title && $0.fileExtension == ext && !$0.isDeleted }) {
+        let games = realm.objects(Game.self).filter("name IN %@ AND fileExtension == %@ AND isDeleted == false", QoLGameFiles.names(for: title), ext)
+        for game in games {
             let url = game.romUrl
             guard let onDisk = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.uint64Value,
                   onDisk == size, QoLUnpacker.crc32(of: url) == crc else { continue }

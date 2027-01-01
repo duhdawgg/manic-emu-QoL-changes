@@ -25,9 +25,7 @@ commit, tick it here, push.
   `runloop.c`, `audio/`, `gfx/`, `save.c`, `task_save.c`, `file_stream.c`, `verbosity.c`
 - `QoLAutoBackup`, `QoLBackupFolder`, `QoLDatabaseSafety`, `QoLWidgetShared`, `ManicWidget` (1-420), `GameOptionTypes`, `GameShortCutView`
 
-## Partly read
-`ControllerMappingView` (to 620),
-`ASListPageView` (783-1634), `GameOption.swift` (440-1760), `SteamGridDBKit` (to 325)
+- Jan 1 2027, the rest of the "partly read" ones: `ControllerMappingView`, `ASListPageView`, `GameOption.swift`, `SteamGridDBKit`
 
 ## Left
 Nothing: the whole list has been read once (Dec 27 2026), incl. DeltaCore's button views, our ProHUD change, our melonDS DS
@@ -114,9 +112,22 @@ background -> `updateSkin` -> `setShader` -> new filter chain -> `vkQueueSubmit`
 background; nothing recovers a lost Vulkan device. Fixed that path (unbuilt): `updateSkin` waits for `UIScene.didActivate`
 (`skinUpdateWaiting`). If it still happens: `game-log.txt` (is there a "resume" line, and status lines after it?).
 
+## Fourth pass (Jan 1 2027, after the code of build-365; unbuilt, type-checked and tested on Linux, not on a phone)
+- **Games losing files to each other** (`QoLGameFiles.swift`, test `game_files`; the test fails with the old delete code):
+  - ROM and save are stored by file name, a 3DS save, update and DLC by title ID. Deleting one of two games that share them
+    deleted the other's too. Now they stay until the last one goes.
+  - Importing another game with a file name that's in the library replaced that game's ROM and shared its save. Now it's
+    "Name (2)" with its own files; a new version of the same game (ROM header) starts with a copy of the newest save.
+    Brackets because "Pokemon Black 2" is another game; covers and cheats ignore brackets.
+  - A CIA that failed to install had the title's whole folder deleted, with the save (and game) that was there before. Now only
+    what the install added. The core itself only removes empty folders (checked in its machine code).
+- A save picked together with its game (loose files) was looked up before the game was added: saves now go last, in the same queue.
+- Files of one name opened, pasted or dropped together overwrote each other; opened files never gave their access back.
+- SteamGridDB's `"data": null` crashed; Battery Saver off showed "Resolution x1" in GBA/GBC/GB; High Resolution and Texture
+  Filter for several games at once; Taco Mode's exit tap can't be cancelled by other tap detectors.
+- Build 365's whole diff was reread: nothing found.
+
 ## Known, not fixed
-- Files opened from another app never release their access (`stopAccessingSecurityScopedResource`). Minor.
-- Two pasted or dropped files with the same name overwrite each other. Minor.
 - `WebServer`: starting right after stopping can be ignored. Minor.
 - Covers and icons are saved as JPEG, so see-through icons lose their transparency.
 - Left as is: resume spot on leaving at most every 30 s; sessions under 2 minutes count no play time;

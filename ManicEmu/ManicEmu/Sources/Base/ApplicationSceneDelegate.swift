@@ -328,18 +328,22 @@ class ApplicationSceneDelegate: UIResponder, UIWindowSceneDelegate {
             if fileUrls.count > 0 {
                 //先复制到本地 确保后续操作有足够权限
                 var newFileUrls = [URL]()
+                var fileNames = Set<String>()
                 for fileUrl in fileUrls {
-                    if #available(iOS 17.0, *) {
-                        guard fileUrl.startAccessingSecurityScopedResource() else {
-                            DispatchQueue.main.async {
-                                UIView.makeToast(message: R.string.localizable.openFilePermissionsLimit(fileUrl.lastPathComponent))
-                            }
-                            continue
+                    //QoL: given back after the copy; it was kept until the app closed
+                    let isAccessing = fileUrl.startAccessingSecurityScopedResource()
+                    defer {
+                        if isAccessing {
+                            fileUrl.stopAccessingSecurityScopedResource()
                         }
-                    } else {
-                        let _ = fileUrl.startAccessingSecurityScopedResource()
                     }
-                    let newFileUrl = URL(fileURLWithPath: R.Path.Temp.appendingPathComponent(fileUrl.lastPathComponent))
+                    if #available(iOS 17.0, *), !isAccessing {
+                        DispatchQueue.main.async {
+                            UIView.makeToast(message: R.string.localizable.openFilePermissionsLimit(fileUrl.lastPathComponent))
+                        }
+                        continue
+                    }
+                    let newFileUrl = QoLGameFiles.place(for: fileUrl.lastPathComponent, in: R.Path.Temp, taken: &fileNames)
                     do {
                         try FileManager.safeCopyItem(at: fileUrl, to: newFileUrl, shouldReplace: true)
                         newFileUrls.append(newFileUrl)
@@ -420,6 +424,7 @@ extension ApplicationSceneDelegate: UIDropInteractionDelegate {
             UIView.makeLoading()
             let dispatchGroup = DispatchGroup()
             var urls: [URL] = []
+            var fileNames = Set<String>()
             var errors: [ImportError] = []
             let supportIdentifiers = allowedTypes.reduce("") { $0 + " " + $1.identifier }
             for item in session.items {
@@ -441,7 +446,7 @@ extension ApplicationSceneDelegate: UIDropInteractionDelegate {
                         //获取到文件名
                         let fileName = suggestedName + "." + extens
                         //将内容先复制到缓存目录中
-                        let dstUrl = URL(fileURLWithPath: R.Path.DropWorkSpace.appendingPathComponent(fileName))
+                        let dstUrl = QoLGameFiles.place(for: fileName, in: R.Path.DropWorkSpace, taken: &fileNames)
                         dispatchGroup.enter()
                         itemProvider.loadFileRepresentation(forTypeIdentifier: supportIdentifier) { url, error in
                             //QoL: called on a background thread, for several files at once: the lists are filled on the main one

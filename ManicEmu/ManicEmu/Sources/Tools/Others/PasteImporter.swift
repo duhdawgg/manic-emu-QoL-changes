@@ -16,6 +16,7 @@ struct PasteImporter {
         DispatchQueue.global().async {
             var errors: [ImportError] = []
             var urls: [URL] = []
+            var fileNames = Set<String>()
             let pasteboard = UIPasteboard.general
             let items = pasteboard.items
             
@@ -32,7 +33,7 @@ struct PasteImporter {
                     let fileName = fileURL.lastPathComponent
                     do {
                         //将粘贴板的内容先复制到缓存目录中
-                        let dstUrl = URL(fileURLWithPath: R.Path.PasteWorkSpace.appendingPathComponent(fileName))
+                        let dstUrl = QoLGameFiles.place(for: fileName, in: R.Path.PasteWorkSpace, taken: &fileNames)
                         try FileManager.safeCopyItem(at: fileURL, to: dstUrl, shouldReplace: true)
                         //复制成功
                         urls.append(dstUrl)
@@ -66,7 +67,7 @@ struct PasteImporter {
                             //获取到文件名
                             let fileName = suggestedName + "." + extens
                             //将粘贴板的内容先复制到缓存目录中
-                            let dstUrl = URL(fileURLWithPath: R.Path.PasteWorkSpace.appendingPathComponent(fileName))
+                            let dstUrl = QoLGameFiles.place(for: fileName, in: R.Path.PasteWorkSpace, taken: &fileNames)
                             handleDataGroup.enter()
                             itemProvider.loadFileRepresentation(forTypeIdentifier: supportIdentifier) { url, error in
                                 //QoL: called on a background thread, for several files at once. Without a file (iOS

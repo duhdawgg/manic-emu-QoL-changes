@@ -129,6 +129,13 @@ extension GameOption {
                 let performDelete = {
                     Game.change { realm in
                         for game in games {
+                            //QoL: another game with the same name or 3DS title may use the same files: those stay
+                            var others = Array(realm.objects(Game.self).where({ $0.name == game.name && !$0.isDeleted }))
+                            if game.gameType == ._3ds {
+                                let all3DS = Array(realm.objects(Game.self).where({ $0.gameType == ._3ds && !$0.isDeleted }))
+                                others += all3DS.filter({ $0.identifierFor3DS == game.identifierFor3DS })
+                            }
+                            let shared = QoLGameFiles.shared(game, with: others)
                             // Evict Drive copies even if ROM sync was turned off and the cloud file was kept.
                             FilesSyncManager.shared.noteGameROMRemoval(for: game)
                             if game.gameType == .symbian {
@@ -139,8 +146,13 @@ extension GameOption {
                             } else if game.gameType.externalType {
                                 //QoL: a game of another emulator has no file here; its name came from outside
                                 //and may point at one of Manic's own files
-                            } else if !game.isUrlGame, game.isRomExtsts {
-                                if game.gameType == ._3ds, game.fileExtension.lowercased() == "app", let range = game.romUrl.path.range(of: "/content/") {
+                            } else if !game.isUrlGame, game.isRomExtsts, !shared.rom {
+                                if game.gameType == ._3ds, shared.save, game.fileExtension.lowercased() == "app", let range = game.romUrl.path.range(of: "/content/") {
+                                    //QoL: the title's save, update and DLC are the other game's too
+                                    let contentPath = String(game.romUrl.path[..<range.upperBound])
+                                    try FileManager.safeRemoveItem(at: URL(fileURLWithPath: contentPath))
+                                    SyncManager.deletePath(localPath: contentPath)
+                                } else if game.gameType == ._3ds, game.fileExtension.lowercased() == "app", let range = game.romUrl.path.range(of: "/content/") {
                                     let gamePath = String(game.romUrl.path[...range.lowerBound])
                                     try FileManager.safeRemoveItem(at: URL(fileURLWithPath: gamePath))
                                     SyncManager.delete(localFilePath: gamePath)
@@ -173,7 +185,7 @@ extension GameOption {
                             } else if game.gameType == .dos {
                                 game.deleteDosFiles()
                             } else if !game.gameType.externalType {
-                                if game.isSaveExtsts {
+                                if game.isSaveExtsts, !shared.save {
                                     if game.gameType == .psp, let code = game.gameCodeForPSP {
                                         // PSP saves may span multiple folders.
                                         try? FileManager.default.contentsOfDirectory(atPath: R.Path.PSPSave).filter({ $0.hasPrefix(code)}).forEach { savePath in
