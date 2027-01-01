@@ -958,7 +958,7 @@ class PlayViewController: GameViewController {
     /// app is active again (UIScene.didActivate).
     private func startWhenActive() {
         guard !isConfigLoaded else { return }
-        startWaiting = !Self.isPhoneSceneActive
+        startWaiting = !Self.isAppActive
         guard !startWaiting else {
             LibretroCore.sharedInstance().logGameNote("The game starts when the app is active again")
             return
@@ -2930,7 +2930,7 @@ extension PlayViewController {
     private func updateSkin(reloadShader: Bool = true) {
         //QoL: this also rebuilds the running game's shader on the GPU, which iOS doesn't allow in the
         //background (a Bluetooth controller that disconnects there): the game could stay frozen afterwards
-        if gameMetalView != nil, Self.isPhoneSceneInBackground {
+        if gameMetalView != nil, Self.isAppInBackground {
             skinUpdateWaiting = true
             return
         }
@@ -4101,17 +4101,18 @@ extension PlayViewController {
         (notification.object as? UIScene)?.session.role == .windowApplication
     }
     
-    /// The app on the phone's screen (a TV has a scene of its own) is in one of these states.
-    private static func isPhoneScene(in states: [UIScene.ActivationState]) -> Bool {
-        UIApplication.shared.connectedScenes.contains { scene in
-            scene.session.role == .windowApplication && states.contains(scene.activationState)
-        }
+    private static func isAnyScene(in states: [UIScene.ActivationState]) -> Bool {
+        UIApplication.shared.connectedScenes.contains { states.contains($0.activationState) }
     }
     
-    private static var isPhoneSceneActive: Bool { isPhoneScene(in: [.foregroundActive]) }
+    private static var isAppActive: Bool {
+        UIApplication.shared.applicationState == .active || isAnyScene(in: [.foregroundActive])
+    }
     
     /// iOS refuses the GPU then (the same as manic_app_in_background in ui_cocoatouch.m).
-    private static var isPhoneSceneInBackground: Bool { !isPhoneScene(in: [.foregroundActive, .foregroundInactive]) }
+    private static var isAppInBackground: Bool {
+        UIApplication.shared.applicationState == .background && !isAnyScene(in: [.foregroundActive, .foregroundInactive])
+    }
     
     private var isGameViewOnTV: Bool {
         guard let airPlayViewController = ExternalSceneDelegate.airPlayViewController, let gameMetalView else { return false }

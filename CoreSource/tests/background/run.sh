@@ -87,7 +87,7 @@ awk '/setenv\("MVK_CONFIG_RESUME_LOST_DEVICE", "1", 0\);/ {s=NR} /^   vulkan_sym
 grep -qa "MVK_CONFIG_RESUME_LOST_DEVICE" "$LR/pkg/apple/Frameworks/MoltenVK.xcframework/ios-arm64/MoltenVK.framework/MoltenVK" \
     || fail "this MoltenVK doesn't know MVK_CONFIG_RESUME_LOST_DEVICE"
 PV="$ROOT/ManicEmu/ManicEmu/Sources/Business/Play/VIewControllers/PlayViewController.swift"
-[ "$(grep -c "isConfigLoaded = true" "$PV")" = 1 ] && awk '/private func startWhenActive\(\) \{/ {p=1} p && /startWaiting = !Self.isPhoneSceneActive/ {g=NR}
+[ "$(grep -c "isConfigLoaded = true" "$PV")" = 1 ] && awk '/private func startWhenActive\(\) \{/ {p=1} p && /startWaiting = !Self.isAppActive/ {g=NR}
     p && /isConfigLoaded = true/ {exit !(g && g < NR)}' "$PV" || fail "a game can start without startWhenActive"
 echo "ok"
 echo "ALL BACKGROUND TESTS PASSED"

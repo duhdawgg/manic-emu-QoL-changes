@@ -606,15 +606,16 @@ static void manic_refresh_reset_for_load(void)
 }
 /* end of the 120 Hz option */
 
-/* Manic QoL: see gfx/manic_background.h. Only the scene on the phone counts, not a TV's (the app's applicationState
- * is that of its most active scene). */
+/* Manic QoL: see gfx/manic_background.h. Both the app and its scenes must say so: a wrong yes would leave the game
+ * standing still, also right when the app comes back (the scene's notification could be ahead of the app's state). */
 bool manic_app_in_background(void)
 {
+   if ([UIApplication sharedApplication].applicationState != UIApplicationStateBackground)
+      return false;
    for (UIScene *scene in [UIApplication sharedApplication].connectedScenes)
    {
-      if (     [scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]
-            && (   scene.activationState == UISceneActivationStateForegroundActive
-                || scene.activationState == UISceneActivationStateForegroundInactive))
+      if (     scene.activationState == UISceneActivationStateForegroundActive
+            || scene.activationState == UISceneActivationStateForegroundInactive)
          return false;
    }
    return true;
