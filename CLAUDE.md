@@ -65,7 +65,8 @@ App code: `ManicEmu/ManicEmu/Sources`. RetroArch fork: `Dependencies/Libretro` (
    (`macos-26` when no xcode-27 Mac is free; `publish=false` only compiles). About 20 minutes once a Mac is free.
 3. "Not acquired by Runner" = no free Mac: `rerun-failed-jobs` (15 min per try, 50 per run). Recheck every
    30-45 minutes. Several builds of the same code at once: when one compiles, cancel the others.
-4. Compare the IPA with the previous build's (same files, only expected changes, App Group on app + widget).
+4. Compare the IPA (release `build-N`) with the previous build's: `python3 -I CoreSource/tests/ipa_check/compare.py old.ipa new.ipa "a new text"`
+   (same files, only expected changes, App Group).
 5. Sign: `gh api -X POST repos/duhdawgg/ipa-signer/actions/workflows/manic-source.yml/dispatches -f ref=main`
    (attach the repo with `add_repo` first), then check `altstore.json` on its `apps` branch.
 6. Send the owner the direct link (their phone gets no notifications from Claude):
