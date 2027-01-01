@@ -1200,7 +1200,7 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   differences of up to 136 of 255 levels at 3x otherwise); a scale on a preset's last pass makes
   RetroArch add a copy pass (gl2 and Vulkan), so leave that pass unscaled.
 
-## Taco Mode: controller-skin switcher (code done Jan 1 2027, not compiled or built)
+## Taco Mode: controller-skin switcher (code done Jan 1 2027)
 Owner: auto-switch is the main thing ("taco mode"), as seamless as possible. Code: `PlayViewController` "Taco Mode",
 `QoLTacoMode` (`QoLSavesViewController.swift`), picker in `SkinSettingsView.pickTacoModeSkin`.
 - On connect (gamepad or keyboard type): Taco Mode skin if one fits the orientation, else as before (full screen).
@@ -1210,13 +1210,20 @@ Owner: auto-switch is the main thing ("taco mode"), as seamless as possible. Cod
 - Seamless: the other skin is read and drawn ahead of time off the main thread (`preloadOtherSkin`), skins and button
   pictures are kept (`loadedSkins`, `ControllerSkin.buttonImage`), and the shader isn't built again if it's the same.
 - GameSir's manual: the Taco turns off 5 s after it's closed, or after 10 min without use. iOS only reports a
-  disconnect, so the switch back can lag by that much. Hence one touch below the skin's lowest item/screen (not within 1 s of a
-  controller press, in case the Taco itself touches the screen; if it does flip by itself, go back to a double tap);
-  the next controller press returns to Taco Mode.
+  disconnect, so the switch back can lag by that much. Hence a tap on the part of the screen it covered.
+- Against accidental flips (owner, Jan 1: "make the third protection better"), all in `QoLTacoGuard.swift` (no UIKit,
+  tested by `CoreSource/tests/taco/run.sh`): a quick still tap with one finger (`QuickTapGestureRecognizer`), 50 pt or
+  more below the skin's lowest item/screen and 24 pt from the edges, not within 1 s of a controller press or release. A
+  double tap instead: before 5 presses since it connected, while a button is held (from 3 s, it may lie on one), and
+  after a mistake. Back to Taco Mode: 2 presses in a row within 5 s with no touch on the skin in between (folding it can
+  press one), or 5 in 5 s whatever touches the screen. Mistake = first press within 3 s after the tap and still
+  pressed 8 s after it: double tap until the app is closed, with a toast. The skin button ignores repeats within 0.4 s.
 - Skin button for the skin session: switch item `"inputs": "toggleSkinPair"`, `"selfRetracting": false` (else its
   light goes off by itself). The Taco and regular skin need different `identifier`s (pictures are cached by it).
+  On the regular skins it must be reachable with the Taco on (above 510 pt): after the button, presses on the Taco
+  don't bring Taco Mode back. Taco skins: no buttons or screens below 510 pt, or the tap has nowhere to go.
 - Owner tests: connect/disconnect during DS, 3DS, GBA, GBC; Taco on before starting a game; off in another app;
-  take it off and touch the bottom; whether it ever flips by itself while clipped on; rotate; import a skin; None; Hide Controls.
+  take it off and tap the bottom; whether it ever flips by itself while clipped on; rotate; import a skin; None; Hide Controls.
 
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
