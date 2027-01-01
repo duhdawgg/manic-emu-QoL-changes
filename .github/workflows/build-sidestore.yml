@@ -8,12 +8,17 @@ on:
         description: "Publish the IPA as a sidestore-fix-N release"
         type: boolean
         default: true
+      mac:
+        description: "Which GitHub Mac (SideStore itself builds on xcode-27)"
+        type: choice
+        options: ["xcode-27", "macos-26"]
+        default: "xcode-27"
 
 permissions: {}
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: ${{ github.event.inputs.mac || 'xcode-27' }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -40,7 +45,12 @@ jobs:
 
       - name: Build
         working-directory: sidestore
+        env:
+          MAC: ${{ github.event.inputs.mac }}
         run: |
+          if [ "$MAC" = "macos-26" ]; then
+            sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
+          fi
           xcodebuild -version
           brew install ldid xcbeautify
           python3 scripts/ci/workflow.py set-marketing-version "0.7.0-signinfix.${GITHUB_RUN_NUMBER}"
