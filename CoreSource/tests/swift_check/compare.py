@@ -38,6 +38,7 @@ def load(side):
         if 'Stack dump' in t: print(f'the compiler crashed on the {side} code (group {i}): not everything was checked')
         for l in t.split('\n'):
             m=re.match(r'^(/\S.*?\.swift):(\d+):(\d+): error: (.*)$',l)
+            if m and m[4]=='Objective-C interoperability is disabled': continue # @objc: only on Linux
             if m and m[1].startswith(f'{W}/{side}/'): out.add((m[1][len(f'{W}/{side}/'):],int(m[2]),m[4]))
     return out
 old,new=load('old'),load('new'); bad=0

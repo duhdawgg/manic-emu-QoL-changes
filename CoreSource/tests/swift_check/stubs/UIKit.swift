@@ -7,7 +7,13 @@ public extension CGSize { func applying(_ t: CGAffineTransform) -> CGSize { self
 public typealias CGImage = NSObject
 public typealias CGColor = NSObject
 public typealias CGContext = NSObject
-open class CALayer: NSObject { public var cornerRadius: CGFloat = 0; public var opacity: Float = 0; public var borderWidth: CGFloat = 0; public var zPosition: CGFloat = 0; public var frame = CGRect.zero; public var isHidden = false; public var mask: CALayer?; public var contents: Any?; open func removeFromSuperlayer(){}; open func addSublayer(_ l: CALayer){}; open func setNeedsDisplay(){} }
+open class CALayer: NSObject { public var cornerRadius: CGFloat = 0; public var opacity: Float = 0; public var borderWidth: CGFloat = 0; public var zPosition: CGFloat = 0; public var frame = CGRect.zero; public var isHidden = false; public var mask: CALayer?; public var contents: Any?; open func removeFromSuperlayer(){}; open func addSublayer(_ l: CALayer){}; open func setNeedsDisplay(){}; open func add(_ anim: CAAnimation, forKey key: String?){} }
+public struct CAMediaTimingFunctionName: RawRepresentable, Hashable, Sendable { public var rawValue: String; public init(rawValue: String){self.rawValue=rawValue}; public static let linear = Self(rawValue: "linear"), easeIn = Self(rawValue: "easeIn"), easeOut = Self(rawValue: "easeOut"), easeInEaseOut = Self(rawValue: "easeInEaseOut") }
+open class CAMediaTimingFunction: NSObject { public convenience init(name: CAMediaTimingFunctionName) { self.init() } }
+open class CAAnimation: NSObject { open var timingFunction: CAMediaTimingFunction?; open var duration: TimeInterval = 0 }
+public struct CATransitionType: RawRepresentable, Hashable, Sendable { public var rawValue: String; public init(rawValue: String){self.rawValue=rawValue}; public static let fade = Self(rawValue: "fade"), moveIn = Self(rawValue: "moveIn"), push = Self(rawValue: "push"), reveal = Self(rawValue: "reveal") }
+public struct CATransitionSubtype: RawRepresentable, Hashable, Sendable { public var rawValue: String; public init(rawValue: String){self.rawValue=rawValue}; public static let fromRight = Self(rawValue: "fromRight"), fromLeft = Self(rawValue: "fromLeft"), fromTop = Self(rawValue: "fromTop"), fromBottom = Self(rawValue: "fromBottom") }
+open class CATransition: CAAnimation { open var type: CATransitionType = .fade; open var subtype: CATransitionSubtype? }
 open class CAMetalLayer: CALayer {}
 public struct UIEdgeInsets: Equatable { public var top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat; public init(top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat){self.top=top;self.left=left;self.bottom=bottom;self.right=right}; public init(){self.init(top:0,left:0,bottom:0,right:0)}; public static let zero = UIEdgeInsets() }
 public struct UIRectEdge: OptionSet { public let rawValue: UInt; public init(rawValue: UInt){self.rawValue=rawValue}; public static let all = UIRectEdge(rawValue: 15); public static let top = UIRectEdge(rawValue: 1) }
@@ -35,6 +41,9 @@ public struct UIRectEdge: OptionSet { public let rawValue: UInt; public init(raw
   open func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {}
   open func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {}
 }
+@preconcurrency @MainActor open class UISwipeGestureRecognizer: UIGestureRecognizer {
+  public struct Direction: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt){self.rawValue=rawValue}; public static let right = Direction(rawValue: 1); public static let left = Direction(rawValue: 2); public static let up = Direction(rawValue: 4); public static let down = Direction(rawValue: 8) }
+  open var direction: Direction = .right; open var numberOfTouchesRequired = 1 }
 @preconcurrency @MainActor open class UITapGestureRecognizer: UIGestureRecognizer { open var numberOfTapsRequired = 1; open var numberOfTouchesRequired = 1 }
 @preconcurrency @MainActor open class UIPanGestureRecognizer: UIGestureRecognizer { open func translation(in view: UIView?) -> CGPoint { .zero } }
 @preconcurrency @MainActor open class UILongPressGestureRecognizer: UIGestureRecognizer { open var minimumPressDuration: TimeInterval = 0.5 }
@@ -87,7 +96,7 @@ public enum NSTextAlignment: Int { case left, center, right, justified, natural 
 @preconcurrency @MainActor open class UILabel: UIView { open var text: String?; open var font: UIFont!; open var textColor: UIColor!; open var textAlignment: NSTextAlignment = .left; open var numberOfLines = 1; open var attributedText: NSAttributedString?; open func textRect(forBounds b: CGRect, limitedToNumberOfLines n: Int) -> CGRect { b }; open func drawText(in r: CGRect) {} }
 @preconcurrency @MainActor open class UIControl: UIView { public struct State: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt){self.rawValue=rawValue}; public static let normal = State([]) }; public struct Event: OptionSet { public let rawValue: UInt; public init(rawValue: UInt){self.rawValue=rawValue}; public static let touchUpInside = Event(rawValue: 1); public static let valueChanged = Event(rawValue: 2) }; open var isEnabled = true; open var isSelected = false; open var isHighlighted = false }
 @preconcurrency @MainActor open class UIButton: UIControl { open func setImage(_ i: UIImage?, for s: State) {}; open func setTitle(_ i: String?, for s: State) {} }
-@preconcurrency @MainActor open class UIScrollView: UIView { open var contentOffset = CGPoint.zero; open var contentSize = CGSize.zero; open var contentInset = UIEdgeInsets.zero }
+@preconcurrency @MainActor open class UIScrollView: UIView { open func setContentOffset(_ contentOffset: CGPoint, animated: Bool) {}; open var contentOffset = CGPoint.zero; open var contentSize = CGSize.zero; open var contentInset = UIEdgeInsets.zero }
 @preconcurrency @MainActor open class UICollectionReusableView: UIView {}
 @preconcurrency @MainActor open class UICollectionViewCell: UICollectionReusableView { open var contentView: UIView { self } }
 @preconcurrency @MainActor open class UIVisualEffectView: UIView {}
@@ -129,3 +138,5 @@ public extension UIView { var safeAreaLayoutGuide: UILayoutGuide { UILayoutGuide
 open class UIAlertAction: NSObject { public enum Style: Int { case `default`, cancel, destructive }; public init(title: String?, style: Style, handler: ((UIAlertAction) -> Void)? = nil) {} }
 @preconcurrency @MainActor open class UIAlertController: UIViewController { public enum Style: Int { case actionSheet, alert }; public init(title: String?, message: String?, preferredStyle: Style) { super.init(nibName: nil, bundle: nil) }; public required init?(coder: NSCoder) { nil }; open func addAction(_ a: UIAlertAction) {} }
 public extension UIViewController { func setNeedsUpdateOfScreenEdgesDeferringSystemGestures() {}; func setNeedsUpdateOfSupportedInterfaceOrientations() {}; func setNeedsStatusBarAppearanceUpdate() {}; var modalPresentationStyle: Int { get { 0 } set {} } }
+
+@preconcurrency @MainActor open class UISelectionFeedbackGenerator: NSObject { public override init() {}; open func prepare() {}; open func selectionChanged() {} }

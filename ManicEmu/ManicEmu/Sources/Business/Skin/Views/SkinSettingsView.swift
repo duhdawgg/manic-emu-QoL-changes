@@ -184,7 +184,7 @@ class SkinSettingsView: BaseView {
         }
         view.didTapTitle = { [weak self] in
             guard let self else { return }
-            let allGameTypes = System.allGameTypes.filter({ !$0.externalType })
+            let allGameTypes = self.consoles
             let cells = allGameTypes.map { gameType in
                 gameType.listCell(appending: .radio(.init(isSelected: gameType == self.gameType)))
             }
@@ -194,11 +194,7 @@ class SkinSettingsView: BaseView {
                                   groupTogether: true,
                                   completion: { index in
                 if let index {
-                    self.gameType = allGameTypes[index]
-                    self.isEditMode = false
-                    self.landscapeUsingIndex = nil
-                    self.portraitUsingIndex = nil
-                    self.updateDatas()
+                    self.switchConsole(to: allGameTypes[index])
                 }
             })
         }
@@ -249,6 +245,13 @@ class SkinSettingsView: BaseView {
                 }
             }
         }).delegate = self
+        //QoL: swipe to the next or previous console (the menu in the title still works)
+        for direction in [UISwipeGestureRecognizer.Direction.left, .right] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(handleConsoleSwipe(_:)))
+            swipe.direction = direction
+            swipe.delegate = self
+            view.addGestureRecognizer(swipe)
+        }
         return view
     }()
     
@@ -558,6 +561,35 @@ class SkinSettingsView: BaseView {
         required init?(coder: NSCoder) {
             fatalError("init(coder:) has not been implemented")
         }
+    }
+    
+    /// The consoles in the order of the title's menu, which is also the order swiping goes through.
+    private var consoles: [GameType] {
+        System.allGameTypes.filter({ !$0.externalType })
+    }
+    
+    private func switchConsole(to newGameType: GameType) {
+        gameType = newGameType
+        isEditMode = false
+        updateDatas()
+    }
+    
+    /// QoL: left is the next console, right the previous one; after the last comes the first.
+    /// Not while skins are being selected, a slip would lose the selection.
+    @objc private func handleConsoleSwipe(_ gesture: UISwipeGestureRecognizer) {
+        let consoles = self.consoles
+        guard !isEditMode, consoles.count > 1, let index = consoles.firstIndex(of: gameType) else { return }
+        let isNext = gesture.direction == .left
+        switchConsole(to: consoles[(index + (isNext ? 1 : consoles.count - 1)) % consoles.count])
+        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.contentInset.top), animated: false)
+        UISelectionFeedbackGenerator().selectionChanged()
+        
+        let slide = CATransition()
+        slide.type = .push
+        slide.subtype = isNext ? .fromRight : .fromLeft
+        slide.duration = 0.25
+        slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        collectionView.layer.add(slide, forKey: "consoleSwipe")
     }
     
     private func updateDatas() {
@@ -1037,6 +1069,10 @@ extension SkinSettingsView: ShowableView {
 // MARK: - UIGestureRecognizerDelegate
 extension SkinSettingsView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        //QoL: the console swipe has to work next to the list's own scrolling
+        if gestureRecognizer is UISwipeGestureRecognizer {
+            return true
+        }
         //When long-press is triggered, disable the cell's tap response.
         return false
     }
