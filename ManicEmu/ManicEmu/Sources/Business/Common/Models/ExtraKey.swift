@@ -134,4 +134,6 @@ enum ExtraKey: String {
     case keepGameOpen
     /// Game menu > Visual > HDR Colors: widened (vivid, the default) or the game's own colors (natural).
     case hdrVividColors
+    /// Settings > Controls > Taco Mode: the controller skin shows while a controller is connected (on by default).
+    case tacoMode
 }

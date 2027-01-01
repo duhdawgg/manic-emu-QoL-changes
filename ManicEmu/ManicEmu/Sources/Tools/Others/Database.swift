@@ -593,6 +593,7 @@ struct Database {
         Log.debug("[Skin] remap preference \(oldId) -> \(newId)")
         let apply = {
             Prefference.defalut.replaceValue(kind: .skin, value: oldId, replace: newId)
+            Prefference.defalut.replaceValue(kind: .controllerSkin, value: oldId, replace: newId)
         }
         if Thread.isMainThread {
             apply()

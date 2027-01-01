@@ -123,6 +123,8 @@ class Prefference: Object {
         case flexBackground
         case gameShortcut
         case coreOptions
+        /// The skin of Taco Mode: shown while a game controller is connected
+        case controllerSkin
         
         var supportStoreLevels: [StoreLevel] {
             switch self {
@@ -143,6 +145,8 @@ class Prefference: Object {
             case .gameShortcut:
                 StoreLevel.allCases
             case .coreOptions:
+                [.game, .gameType]
+            case .controllerSkin:
                 [.game, .gameType]
             }
         }
@@ -285,7 +289,7 @@ class Prefference: Object {
             return .triggerPro(id: Int(storeValue) ?? -1)
         case .controllerMapping:
             return nil
-        case .skin:
+        case .skin, .controllerSkin:
             return .skinId(skinId: storeValue, level: realStoreLevel)
         case .skinMod:
             return nil

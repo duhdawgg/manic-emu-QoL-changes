@@ -375,11 +375,12 @@ enum QoLUseSkin {
             guard matches.count == 1, let skin = matches.first, !orientations(of: skin).isEmpty else { return false }
             skins.append(skin)
         }
-        let consoles = skins.flatMap({ gameTypes(for: $0) })
-        guard !skins.isEmpty, Set(consoles).count == consoles.count else { return false }
+        //a regular skin and a Taco Mode skin for the same console are fine together
+        let places = skins.flatMap({ skin in gameTypes(for: skin).map({ "\($0.rawValue) \(QoLTacoMode.isMade(skin))" }) })
+        guard !skins.isEmpty, Set(places).count == places.count else { return false }
 
         let list = skins.map({ skin in
-            "\(skin.name) (\(gameTypes(for: skin).map({ $0.localizedShortName }).joined(separator: ", ")))"
+            "\(skin.name) (\(gameTypes(for: skin).map({ $0.localizedShortName }).joined(separator: ", "))\(QoLTacoMode.isMade(skin) ? ", Taco Mode" : ""))"
         }).joined(separator: "\n")
         let ids = skins.map({ $0.id })
         UIView.makeAlert(title: R.string.localizable.importSkinSuccessTitle(),
@@ -397,7 +398,7 @@ enum QoLUseSkin {
         let isLandscapes = orientations(of: skin)
         for gameType in gameTypes(for: skin) {
             for isLandscape in isLandscapes {
-                Prefference.defalut.storePrefference(kind: .skin,
+                Prefference.defalut.storePrefference(kind: QoLTacoMode.isMade(skin) ? .controllerSkin : .skin,
                                                      storeKey: .orientationKey(gameType: gameType, isLandScape: isLandscape),
                                                      storeValue: skin.id)
             }
@@ -414,13 +415,61 @@ enum QoLUseSkin {
     }
 
     /// Which ways the skin can be held on this device (true = sideways), as the skin screen works it out.
-    private static func orientations(of skin: Skin) -> [Bool] {
+    fileprivate static func orientations(of skin: Skin) -> [Bool] {
         guard let controllerSkin = skin.controllerSkin else { return [] }
         return [false, true].filter({ isLandscape in
             var traits = ControllerSkin.Traits.defaults(for: UIWindow.applicationWindow ?? UIWindow(frame: .init(origin: .zero, size: R.Size.ApplicationWindowSize)))
             traits.orientation = isLandscape ? .landscape : .portrait
             return controllerSkin.supportedTraits(for: traits) != nil
         })
+    }
+}
+
+/// QoL build: Taco Mode, the skin a system shows while a game controller is connected (PlayViewController
+/// switches to it and back). Picked per system and orientation; with nothing picked, an imported skin made for a
+/// controller is used by itself.
+enum QoLTacoMode {
+    /// Stored when None was picked.
+    private static let none = "none"
+
+    /// Made for a clip-on controller, by its name ("Boro Sashiko GBA Controller v4"): an import offers it for Taco Mode.
+    static func isMade(_ skin: Skin) -> Bool {
+        skin.name.components(separatedBy: CharacterSet.alphanumerics.inverted).contains(where: {
+            ["controller", "taco"].contains($0.lowercased())
+        })
+    }
+
+    /// It may not fit the orientation when it wasn't picked: the caller checks that.
+    static func skin(for gameType: GameType, isLandscape: Bool) -> Skin? {
+        let stored = Prefference.defalut.getPrefference(kind: .controllerSkin,
+                                                        storeKey: .orientationKey(gameType: gameType, isLandScape: isLandscape))
+        if let id = stored?.skinValue?.skinId {
+            if id == none { return nil }
+            if let skin = Database.realm.object(ofType: Skin.self, forPrimaryKey: id), !skin.isDeleted { return skin }
+        }
+        //nothing picked, or the picked one was deleted: the system's own before one it shares (GB and GBC), newest version by name
+        let made = Array(Database.realm.objects(Skin.self).where({ !$0.isDeleted && $0.skinType == .import })).filter({ isMade($0) })
+        for type in [gameType] + gameType.reuseSkinGameType.filter({ $0 != gameType }) {
+            if let newest = made.filter({ $0.gameType == type }).max(by: { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) {
+                return newest
+            }
+        }
+        return nil
+    }
+
+    static func skinName(for gameType: GameType, isLandscape: Bool) -> String? {
+        guard let skin = Self.skin(for: gameType, isLandscape: isLandscape),
+              QoLUseSkin.orientations(of: skin).contains(isLandscape) else { return nil }
+        return skin.name
+    }
+
+    /// nil: None.
+    static func set(skinId: String?, for gameType: GameType, isLandscape: Bool) {
+        let storeKey = Prefference.StoreKey.orientationKey(gameType: gameType, isLandScape: isLandscape)
+        Prefference.defalut.storePrefference(kind: .controllerSkin, storeKey: storeKey, storeValue: skinId ?? none)
+        if PlayViewController.isGaming, PlayViewController.currentGameType == gameType {
+            PlayViewController.updateSkin()
+        }
     }
 }
 
@@ -446,7 +495,10 @@ enum QoLAssignSkins {
     private static func detail(for gameType: GameType) -> String {
         let portrait = skinName(for: gameType, isLandscape: false)
         let landscape = skinName(for: gameType, isLandscape: true)
-        return portrait == landscape ? portrait : "Portrait: \(portrait) · Landscape: \(landscape)"
+        let regular = portrait == landscape ? portrait : "Portrait: \(portrait) · Landscape: \(landscape)"
+        let tacoMode = [false, true].compactMap({ QoLTacoMode.skinName(for: gameType, isLandscape: $0) })
+        guard let first = tacoMode.first else { return regular }
+        return "\(regular) · Taco Mode: \(Set(tacoMode).count == 1 ? first : tacoMode.joined(separator: " / "))"
     }
 
     private static func skinName(for gameType: GameType, isLandscape: Bool) -> String {

@@ -21,7 +21,7 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
   `GameOptionsView`), HDR per system in the menu (`QoLHDR` in `SettingItem.swift`), live HDR brightness, 120 Hz recovery after
   notifications (`gfx/manic_refresh.h`), game menu from the top, half the
   screen, in portrait (`ASSheetView.topMenuHeight`, ProHUD `dropsFromTop`). Waiting for the owner: whether notifications still slow games.
-- **Next task (owner OK, Dec 31): controller-skin switcher** (skin button + pairs + auto-switch on connect), spec in `docs/NOTES.md` "Next task". Touches `updateSkin` too: mind the background fix above.
+- Not built yet: **Taco Mode** (controller skin on connect, regular skin on disconnect), `docs/NOTES.md` "Taco Mode". Next: the skin session adds the `toggleSkinPair` button to the skins.
 - Later (owner's idea, not started): PS2 with a Bluetooth controller; first make sure controllers work well.
 - Waiting for the owner: tests of build-356, build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.

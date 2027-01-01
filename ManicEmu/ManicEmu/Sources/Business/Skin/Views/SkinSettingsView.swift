@@ -163,6 +163,9 @@ class SkinSettingsView: BaseView {
                                                    title: R.string.localizable.skinResetForPlatform(self.gameType.localizedShortName)))
                 cells.append(.iconTitleChevronCell(icon: .symbolImage(R.image.clean_iconSymbols()),
                                                    title: R.string.localizable.cleanUnsupportSkins()))
+                cells.append(.iconTitleDetailChevronCell(icon: .symbol(.gamecontrollerFill),
+                                                         title: "Taco Mode Skin",
+                                                         detail: "\(self.isPortraitSkinPage ? "Portrait" : "Landscape"): \(QoLTacoMode.skinName(for: self.gameType, isLandscape: !self.isPortraitSkinPage) ?? "None")"))
                 //                cells.append(.iconTitleChevronCell(icon: .symbolImage(R.image.skin_iconSymbols()),
                 //                                                   title: R.string.localizable.skinDebug()))
                 ChevronSheetView.show(cellOptions: cells, completion: { [weak self] optionIndex in
@@ -174,7 +177,7 @@ class SkinSettingsView: BaseView {
                     } else if optionIndex == 2 {
                         self.cleanUnsupportSkins()
                     } else if optionIndex == 3 {
-                        UIView.makeToast(message: "Coming Soon...")
+                        self.pickTacoModeSkin()
                     }
                 })
             }
@@ -765,6 +768,24 @@ class SkinSettingsView: BaseView {
         return .extraSmallTextStartingWithIcon(text: R.string.localizable.skinSupport())
     }
     
+    /// QoL build: the skin this system shows while a controller is connected, for the orientation of this page.
+    private func pickTacoModeSkin() {
+        let gameType = self.gameType
+        let isLandscape = !isPortraitSkinPage
+        let skins = currentSkins.filter({ !$0.isInvalidated && !$0.isFlexSkin })
+        let ids = skins.map({ $0.id })
+        let current = QoLTacoMode.skin(for: gameType, isLandscape: isLandscape)?.id
+        OptionsSheetView.show(icon: .symbol(.gamecontrollerFill),
+                              title: "Taco Mode Skin",
+                              detail: "Shown in every \(gameType.localizedShortName) game while a controller is connected (\(isLandscape ? "landscape" : "portrait")).",
+                              options: ["None"] + skins.map({ $0.name }),
+                              selectedIndex: current.flatMap({ ids.firstIndex(of: $0) }).map({ $0 + 1 }) ?? 0,
+                              completion: { index in
+            guard let index, index <= ids.count else { return }
+            QoLTacoMode.set(skinId: index == 0 ? nil : ids[index - 1], for: gameType, isLandscape: isLandscape)
+        })
+    }
+    
     private func isGameTypeSetingSkin( _ skin: Skin) -> Bool {
         if let result = Prefference.defalut.getPrefference(kind: .skin,
                                                            storeKey: .orientationKey(gameType: gameType,
@@ -949,31 +970,34 @@ extension SkinSettingsView: UICollectionViewDelegate {
     }
     
     private func resetSkin(gameType: GameType? = nil) {
-        if let gameType {
-            Prefference.defalut.deletePrefference(kind: .skin,
-                                                  storeKey: .orientationKey(gameType: gameType,
-                                                                     isLandScape: !isPortraitSkinPage))
-            let realm = Database.realm
-            let games = realm.objects(Game.self).where({ $0.gameType == gameType })
-            let storeKeys = games.map({ Prefference.StoreKey.orientationKey(gameId: $0.id,
-                                                                     isLandScape: !self.isPortraitSkinPage) })
-            storeKeys.forEach({
-                Prefference.defalut.deletePrefference(kind: .skin, storeKey: $0)
-            })
+        //QoL: the Taco Mode skins too
+        for kind in [Prefference.Kind.skin, .controllerSkin] {
+            if let gameType {
+                Prefference.defalut.deletePrefference(kind: kind,
+                                                      storeKey: .orientationKey(gameType: gameType,
+                                                                         isLandScape: !isPortraitSkinPage))
+                let realm = Database.realm
+                let games = realm.objects(Game.self).where({ $0.gameType == gameType })
+                let storeKeys = games.map({ Prefference.StoreKey.orientationKey(gameId: $0.id,
+                                                                         isLandScape: !self.isPortraitSkinPage) })
+                storeKeys.forEach({
+                    Prefference.defalut.deletePrefference(kind: kind, storeKey: $0)
+                })
             
-        } else {
-            Prefference.defalut.deletePrefference(kind: .skin,
-                                                  level: .game,
-                                                  extra: Prefference.StoreKey.orientationExtraKey(isLandScape: true))
-            Prefference.defalut.deletePrefference(kind: .skin,
-                                                  level: .game,
-                                                  extra: Prefference.StoreKey.orientationExtraKey(isLandScape: false))
-            Prefference.defalut.deletePrefference(kind: .skin,
-                                                  level: .gameType,
-                                                  extra: Prefference.StoreKey.orientationExtraKey(isLandScape: true))
-            Prefference.defalut.deletePrefference(kind: .skin,
-                                                  level: .gameType,
-                                                  extra: Prefference.StoreKey.orientationExtraKey(isLandScape: false))
+            } else {
+                Prefference.defalut.deletePrefference(kind: kind,
+                                                      level: .game,
+                                                      extra: Prefference.StoreKey.orientationExtraKey(isLandScape: true))
+                Prefference.defalut.deletePrefference(kind: kind,
+                                                      level: .game,
+                                                      extra: Prefference.StoreKey.orientationExtraKey(isLandScape: false))
+                Prefference.defalut.deletePrefference(kind: kind,
+                                                      level: .gameType,
+                                                      extra: Prefference.StoreKey.orientationExtraKey(isLandScape: true))
+                Prefference.defalut.deletePrefference(kind: kind,
+                                                      level: .gameType,
+                                                      extra: Prefference.StoreKey.orientationExtraKey(isLandScape: false))
+            }
         }
         
         landscapeUsingIndex = 0

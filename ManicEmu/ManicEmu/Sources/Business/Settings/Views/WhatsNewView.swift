@@ -21,6 +21,8 @@ enum QoLChangelog {
     static let entries: [Entry] = [
         Entry(build: nil, date: "Dec 31, 2026", changes: [
             "A controller that disconnects while Manic is in the background no longer makes the skin and shader reload there, which could freeze the game when you came back.",
+            "Taco Mode: when a controller connects, the game switches to your controller skin, and back to your regular skin when it disconnects. A skin with Controller in its name is used by itself; pick another in Skins > ··· > Taco Mode Skin. On/off: Settings > Controls.",
+            "Taken a clip-on controller off while it's still connected? Double-tap the part of the screen it covered to get your regular skin right away. Pressing a button on the controller switches back.",
         ]),
         Entry(build: 356, date: "Dec 31, 2026", changes: [
             "The game menu has drop-downs now: Saves & Cheats, Visual, Performance, Controls & Sound, Game and Menu. Tap one to open it; it stays open the next time.",

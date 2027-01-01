@@ -67,6 +67,7 @@ public enum StandardGameControllerInput: String, Codable
     case wswanRotation
     case ndsLidToggle
     case skinButtonBinding
+    case toggleSkinPair //bindable (QoL: regular skin <-> Taco Mode skin)
 
     case up
     case down

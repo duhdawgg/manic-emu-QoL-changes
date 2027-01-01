@@ -72,6 +72,8 @@ public struct ControllerSkin: ControllerSkinProtocol
     
     private let representations: [Traits: Representation]
     private let imageCache = NSCache<NSString, UIImage>()
+    /// QoL: the buttons' own pictures. Kept with the skin, so showing a skin again doesn't read and draw them again.
+    private let buttonImageCache = NSCache<NSString, UIImage>()
     
     public var isSwapScreen: Bool = false
     public var isPlayCase: Bool = false
@@ -345,6 +347,51 @@ public extension ControllerSkin
         }
         
         return returnedImage
+    }
+    
+    /// QoL: a button's picture (a PDF in the skin file) at the size it's shown.
+    internal func buttonImage(named name: String, targetSize: CGSize) -> UIImage?
+    {
+        let cacheKey = name + String(format: "-%.1fx%.1f", targetSize.width, targetSize.height)
+        if let image = self.buttonImageCache.object(forKey: cacheKey as NSString)
+        {
+            return image
+        }
+        
+        guard let entry = self.archive[name],
+              let data = try? self.archive.extract(entry),
+              let image = UIImage.image(withPDFData: data, targetSize: targetSize) else { return nil }
+        
+        self.buttonImageCache.setObject(image, forKey: cacheKey as NSString)
+        return image
+    }
+    
+    /// QoL: reads and draws the pictures this skin shows, so switching to it later doesn't hold the game up.
+    /// Call it away from the main thread, and only while nothing else uses this skin (its file is read here).
+    func preload(for traits: Traits, preferredSize: Size, containerSize: CGSize)
+    {
+        if #available(iOS 15, *), let image = self.image(for: traits, preferredSize: preferredSize), let decoded = image.preparingForDisplay()
+        {
+            self.imageCache.setObject(decoded, forKey: self.cacheKey(for: traits, size: preferredSize) as NSString)
+        }
+        
+        for item in self.items(for: traits) ?? []
+        {
+            let targetSize = item.frame.scaled(to: CGRect(origin: .zero, size: containerSize)).size
+            switch item.asset
+            {
+            case .button(let normal, let selected):
+                [normal, selected].compactMap({ $0 }).forEach { _ = self.buttonImage(named: $0, targetSize: targetSize) }
+            case .dpad(let normal):
+                if let normal { _ = self.buttonImage(named: normal, targetSize: targetSize) }
+            default:
+                break
+            }
+            if item.kind == .thumbstick
+            {
+                _ = self.thumbstick(for: item, traits: traits, preferredSize: preferredSize)
+            }
+        }
     }
     
     func items(for traits: Traits) -> [Item]?

@@ -16,6 +16,7 @@ import ProHUD
 import IceCream
 import StoreKit
 import AVFoundation
+import AudioToolbox
 import Kingfisher
 import MetalKit
 
@@ -497,8 +498,7 @@ class PlayViewController: GameViewController {
         })
         notificationTokens.append(center.addObserver(forName: .externalGameControllerDidConnect, object: nil, queue: .main) { [weak self] notification in
             //手柄连接
-            self?.updateExternalGameController()
-            self?.updateSkin()
+            self?.controllerConnected()
         })
         notificationTokens.append(center.addObserver(forName: .externalGameControllerDidDisconnect, object: nil, queue: .main) { [weak self] notification in
             guard let self else { return }
@@ -508,21 +508,18 @@ class PlayViewController: GameViewController {
                 self.releaseHeldInputs(of: controller)
             }
             if ExternalGameControllerManager.shared.connectedControllers.count == 0 {
-                self.manicGame.forceFullSkin = false
-                self.updateSkin()
+                self.lastControllerDisconnected()
                 self.updateNDSCursor()
             }
         })
         notificationTokens.append(center.addObserver(forName: .externalKeyboardDidConnect, object: nil, queue: .main) { [weak self] notification in
             //键盘连接
-            self?.updateExternalGameController()
-            self?.updateSkin()
+            self?.controllerConnected()
         })
         notificationTokens.append(center.addObserver(forName: .externalKeyboardDidDisconnect, object: nil, queue: .main) { [weak self] notification in
             //键盘断开连接
             if ExternalGameControllerManager.shared.connectedControllers.count == 0 {
-                self?.manicGame.forceFullSkin = false
-                self?.updateSkin()
+                self?.lastControllerDisconnected()
             }
         })
         notificationTokens.append(center.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: .main) { [weak self] notification in
@@ -910,6 +907,9 @@ class PlayViewController: GameViewController {
 
         //设置外设控制器
         updateExternalGameController()
+        if Self.tacoModeEnabled, !ExternalGameControllerManager.shared.connectedControllers.isEmpty {
+            tacoModeOn = true
+        }
         // Load default core config after JIT is ready (sideload waits for CS_DEBUGGED first).
         LibretroCore.sharedInstance().forbitJIT = manicGame.safeMode
 #if SIDE_LOAD
@@ -938,6 +938,7 @@ class PlayViewController: GameViewController {
             guard let self, self.isFullScreen else { return }
             self.showFlexButtonsTemporarily()
         })
+        addTacoModeDoubleTap()
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -1132,6 +1133,7 @@ class PlayViewController: GameViewController {
         }
         if gameController.inputType == .mfi || gameController.inputType == .keyboard {
             guard ExternalInputDispatch.sink == .gameplay else { return }
+            tacoModeControllerUsed()
         }
         
         guard !isPaused || input.stringValue == "menu" else { return }
@@ -1427,7 +1429,7 @@ extension PlayViewController {
                         if option == .volume {
                             self.skinSwitchBindDatas["volume"] = self.manicGame.volume
                         } else if option == .hideControls {
-                            self.skinSwitchBindDatas["toggleControlls"] = self.manicGame.forceFullSkin
+                            self.skinSwitchBindDatas["toggleControlls"] = self.isFullScreen
                         } else if option == .swapScreen {
                             self.skinSwitchBindDatas["reverseScreens"] = self.manicGame.swapScreen
                         }
@@ -1481,6 +1483,8 @@ extension PlayViewController {
                     updateFlex(images: [])
                 }
             })
+        } else if inputStringValue == MappingOption.toggleSkinPair.rawValue {
+            toggleTacoMode()
         } else if let mappingKey = MappingOption(rawValue: inputStringValue) {
             
             guard MappingOption.availableOptions(games: [manicGame]).contains(where: { $0 == mappingKey }) else { return }
@@ -1912,15 +1916,19 @@ extension PlayViewController {
         }
     }
     
-    private func updateFilter() {
+    private func updateFilter(onlyIfChanged: Bool = false) {
         guard !manicGame.safeMode else { return }
         guard manicGame.supportGlslShaders || manicGame.supportSlangShaders else { return }
         guard manicGame.isLibretroType else { return }
         
-        if let shaderPath = shaderRelativePath(dsRenderMode: dsRenderMode) {
-            LibretroCore.sharedInstance().setShader(R.Path.Shaders.appendingPathComponent(shaderPath))
-        } else {
-            LibretroCore.sharedInstance().setShader(nil)
+        let shaderPath = shaderRelativePath(dsRenderMode: dsRenderMode)
+        if !(onlyIfChanged && gameMetalView != nil && loadedShader == .some(shaderPath)) {
+            if let shaderPath {
+                LibretroCore.sharedInstance().setShader(R.Path.Shaders.appendingPathComponent(shaderPath))
+            } else {
+                LibretroCore.sharedInstance().setShader(nil)
+            }
+            loadedShader = .some(shaderPath)
         }
         
         updateAirPlayDrawingScale()
@@ -1949,6 +1957,7 @@ extension PlayViewController {
     }
     
     private func stopShader() {
+        loadedShader = nil
         LibretroCore.sharedInstance().setShader(nil)
     }
     
@@ -2666,11 +2675,201 @@ extension PlayViewController {
         skinSwitchBindDatas["toggleControlls"] = manicGame.forceFullSkin
     }
     
+    // MARK: - Taco Mode (QoL build)
+    // While a game controller is connected, the game shows its Taco Mode skin (made for a controller clipped over
+    // the bottom of the phone), and its regular skin again the moment the controller is gone.
+    
+    /// Settings > Controls > Taco Mode (on by default).
+    static var tacoModeEnabled: Bool {
+        Settings.defalut.getExtraBool(key: ExtraKey.tacoMode.rawValue) ?? true
+    }
+    
+    /// Wanted; it shows only if a Taco Mode skin is set for this system and orientation (isTacoModeShown).
+    private var tacoModeOn = false
+    private var isTacoModeShown = false
+    /// Left with the double tap while the controller was still connected: its next button press brings it back.
+    private var tacoModeLeftByDoubleTap = false
+    /// The look the running game has (.some(nil) = none), nil when not known.
+    private var loadedShader: String?? = nil
+    /// Skins read from their files, with their pictures, by file and its date (a skin edit rewrites the file).
+    private var loadedSkins = [String: ControllerSkin]()
+    private var loadingSkins = Set<String>()
+    
+    private func controllerConnected() {
+        updateExternalGameController()
+        tacoModeLeftByDoubleTap = false
+        if Self.tacoModeEnabled, !ExternalGameControllerManager.shared.connectedControllers.isEmpty {
+            //a keyboard-type controller is reported twice
+            if tacoModeOn, isTacoModeShown, !skinUpdateWaiting { return }
+            tacoModeOn = true
+        }
+        updateSkin(reloadShader: false)
+    }
+    
+    private func lastControllerDisconnected() {
+        tacoModeLeftByDoubleTap = false
+        guard tacoModeOn || manicGame.forceFullSkin else { return }
+        tacoModeOn = false
+        manicGame.forceFullSkin = false
+        updateSkin(reloadShader: false)
+    }
+    
+    /// The skin button (or a mapped controller button): regular skin <-> Taco Mode skin, by hand.
+    private func toggleTacoMode() {
+        tacoModeLeftByDoubleTap = false
+        if isTacoModeShown {
+            tacoModeOn = false
+            //the regular skin, not the plain full screen a connected controller turns on
+            manicGame.forceFullSkin = false
+        } else if tacoModeSkin() != nil {
+            tacoModeOn = true
+        } else {
+            UIView.makeToast(message: "No Taco Mode skin for this. Pick one in Skins > ··· > Taco Mode Skin.")
+            //the switch flipped itself when tapped
+            controllerView.updateSwitchState(skinSwitchBindDatas)
+            return
+        }
+        updateSkin(reloadShader: false)
+    }
+    
+    /// Hide Controls in the game menu.
+    private func setControlsHidden(_ hidden: Bool) {
+        manicGame.forceFullSkin = hidden
+        tacoModeLeftByDoubleTap = false
+        tacoModeOn = !hidden && Self.tacoModeEnabled && !ExternalGameControllerManager.shared.connectedControllers.isEmpty
+        updateSkin()
+    }
+    
+    /// A clip-on controller can stay connected for some seconds after it's taken off (the Pocket Taco turns off
+    /// 5 seconds after it's closed). A double tap on the part of the screen it covered goes back right away.
+    private func addTacoModeDoubleTap() {
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(tacoModeDoubleTapped(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        //the skin's buttons must not wait for it
+        doubleTap.cancelsTouchesInView = false
+        doubleTap.delaysTouchesEnded = false
+        view.addGestureRecognizer(doubleTap)
+    }
+    
+    @objc private func tacoModeDoubleTapped(_ gesture: UITapGestureRecognizer) {
+        guard isTacoModeShown, !isPaused, controllerView.bounds.height > 0,
+              let skin = controllerView.controllerSkin,
+              let traits = controllerView.controllerSkinTraits else { return }
+        //only below every button and screen of the skin
+        let frames = (skin.items(for: traits) ?? []).map({ $0.frame }) + (skin.screens(for: traits) ?? []).compactMap({ $0.outputFrame })
+        guard let lowest = frames.map({ $0.maxY }).max() else { return }
+        guard gesture.location(in: controllerView).y > lowest * controllerView.bounds.height else { return }
+        tacoModeOn = false
+        manicGame.forceFullSkin = false
+        updateSkin(reloadShader: false)
+        tacoModeLeftByDoubleTap = !ExternalGameControllerManager.shared.connectedControllers.isEmpty
+    }
+    
+    /// The controller is in use after all (clipped back on before it turned off).
+    private func tacoModeControllerUsed() {
+        guard tacoModeLeftByDoubleTap else { return }
+        tacoModeLeftByDoubleTap = false
+        tacoModeOn = true
+        updateSkin(reloadShader: false)
+    }
+    
+    /// The Taco Mode skin for the way the phone is held, if one is set, still exists and fits.
+    private func tacoModeSkin() -> (Skin, ControllerSkin)? {
+        guard let skin = QoLTacoMode.skin(for: manicGame.gameType, isLandscape: view.preferredLayoutStyle == .landscape), let controllerSkin = loadedControllerSkin(for: skin),
+              skinTraits(for: controllerSkin) != nil else { return nil }
+        return (skin, controllerSkin)
+    }
+    
+    private func storedRegularSkin() -> Skin? {
+        let stored = Prefference.defalut.getPrefference(kind: .skin,
+                                                        storeKey: .orientationKey(gameId: manicGame.id, isLandScape: view.preferredLayoutStyle == .landscape),
+                                                        bestEfforts: true)
+        guard let id = stored?.skinValue?.skinId,
+              let skin = Database.realm.object(ofType: Skin.self, forPrimaryKey: id), !skin.isDeleted else { return nil }
+        return skin
+    }
+    
+    private func skinTraits(for controllerSkin: ControllerSkin) -> ControllerSkin.Traits? {
+        guard let window = hostingWindow ?? UIWindow.applicationWindow else { return nil }
+        var traits = ControllerSkin.Traits.defaults(for: window)
+        traits.orientation = view.preferredLayoutStyle == .landscape ? .landscape : .portrait
+        return controllerSkin.supportedTraits(for: traits)
+    }
+    
+    private func loadedSkinKey(_ url: URL) -> String {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let date = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return "\(url.path)|\(date)|\((attributes?[.size] as? Int) ?? 0)"
+    }
+    
+    private static func readSkin(_ url: URL, for gameType: GameType) -> ControllerSkin? {
+        let sharedTypes = gameType.reuseSkinGameType
+        return ControllerSkin(fileURL: url,
+                              initGameType: sharedTypes.count > 1 ? gameType : nil,
+                              supportGameTypes: sharedTypes.count > 1 ? sharedTypes : nil)
+    }
+    
+    private func loadedControllerSkin(for skin: Skin) -> ControllerSkin? {
+        let url = skin.fileURL
+        let key = loadedSkinKey(url)
+        guard var controllerSkin = loadedSkins[key] ?? Self.readSkin(url, for: manicGame.gameType) else { return nil }
+        //a skin with a sound of its own is read again each time: the sound is thrown away with the skin view's old skin
+        if controllerSkin.soundID == nil {
+            loadedSkins[key] = controllerSkin
+        }
+        if manicGame.supportSwapScreen {
+            controllerSkin.isSwapScreen = manicGame.swapScreen
+        }
+        return controllerSkin
+    }
+    
+    /// Reads the skin that isn't showing (regular or Taco Mode) ahead of time, off the main thread.
+    private func preloadOtherSkin() {
+        guard let tacoSkin = QoLTacoMode.skin(for: manicGame.gameType, isLandscape: view.preferredLayoutStyle == .landscape),
+              let other = isTacoModeShown ? storedRegularSkin() : tacoSkin else { return }
+        let url = other.fileURL
+        let key = loadedSkinKey(url)
+        guard loadedSkins[key] == nil, !loadingSkins.contains(key) else { return }
+        loadingSkins.insert(key)
+        let gameType = manicGame.gameType
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let controllerSkin = Self.readSkin(url, for: gameType)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                //a skin with a sound of its own isn't kept (see loadedControllerSkin)
+                if let soundID = controllerSkin?.soundID {
+                    AudioServicesDisposeSystemSoundID(soundID)
+                    return
+                }
+                guard let controllerSkin,
+                      let traits = self.skinTraits(for: controllerSkin),
+                      let window = self.hostingWindow,
+                      let size = controllerSkin.getFrames(window: window)?.skinFrame.size,
+                      let imageSize = self.controllerView.controllerSkinSize else {
+                    self.loadingSkins.remove(key)
+                    return
+                }
+                DispatchQueue.global(qos: .utility).async { [weak self] in
+                    controllerSkin.preload(for: traits, preferredSize: imageSize, containerSize: size)
+                    DispatchQueue.main.async {
+                        guard let self else { return }
+                        self.loadingSkins.remove(key)
+                        if self.loadedSkins[key] == nil {
+                            self.loadedSkins[key] = controllerSkin
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
     /// Reload the controller skin for the current orientation and settings.
     /// QoL: a skin update asked for while the app was in the background, done when it's back.
     private var skinUpdateWaiting = false
     
-    private func updateSkin() {
+    /// reloadShader false (Taco Mode switching): the look is only built again if it's another one, as that
+    /// holds the game up for a moment.
+    private func updateSkin(reloadShader: Bool = true) {
         //QoL: this also rebuilds the running game's shader on the GPU, which iOS doesn't allow in the
         //background (a Bluetooth controller that disconnects there): the game could stay frozen afterwards
         if gameMetalView != nil, UIApplication.shared.applicationState == .background {
@@ -2682,19 +2881,12 @@ extension PlayViewController {
         func setPreferredSkin() {
             showSkinButtons()
             isFullScreen = false
-            var initGameType: GameType?
-            var supportGameTypes: [GameType]?
-            if manicGame.gameType.reuseSkinGameType.count > 1 {
-                initGameType = manicGame.gameType
-                supportGameTypes = manicGame.gameType.reuseSkinGameType
-            }
-            
             if let result = Prefference.defalut.getPrefference(kind: .skin,
                                                                storeKey: .orientationKey(gameId: manicGame.id, isLandScape: view.preferredLayoutStyle == .landscape),
                                                                bestEfforts: true),
                let skinId = result.skinValue?.skinId,
                let skin = Database.realm.object(ofType: Skin.self, forPrimaryKey: skinId),
-               var controllerSkin = ControllerSkin(fileURL: skin.fileURL, initGameType: initGameType, supportGameTypes: supportGameTypes) {
+               var controllerSkin = loadedControllerSkin(for: skin) {
                 if manicGame.supportSwapScreen {
                     controllerSkin.isSwapScreen = manicGame.swapScreen
                 }
@@ -2725,7 +2917,15 @@ extension PlayViewController {
             }
         }
         
-        if manicGame.forceFullSkin {
+        isTacoModeShown = false
+        if tacoModeOn, let (skin, controllerSkin) = tacoModeSkin() {
+            //QoL: Taco Mode, before the plain full screen (which also turns on with a controller)
+            showSkinButtons()
+            isFullScreen = false
+            controllerView.controllerSkin = controllerSkin
+            currentSkinID = skin.id
+            isTacoModeShown = true
+        } else if manicGame.forceFullSkin {
             // Full-screen flex skin.
             let realm = Database.realm
             if let coreName = emulatorCore?.deltaCore.name,
@@ -2757,7 +2957,7 @@ extension PlayViewController {
         //更新Libretro的画面
         updateLibretroViews()
         //尝试加载滤镜
-        updateFilter()
+        updateFilter(onlyIfChanged: !reloadShader)
         //尝试添加屏幕按钮
         updateShortcuts()
         //更新3DS画面视图
@@ -2768,9 +2968,12 @@ extension PlayViewController {
         updateJ2MEView()
         updateRuffleView()
         
+        skinSwitchBindDatas["toggleControlls"] = isFullScreen
+        skinSwitchBindDatas["toggleSkinPair"] = isTacoModeShown
         if controllerView.isIncludeSwitch {
             controllerView.updateSwitchState(skinSwitchBindDatas)
         }
+        preloadOtherSkin()
         //FPS counter: on top of the (possibly new) skin
         updateFPSCounter()
         updateQuickSaveButton()
@@ -5277,8 +5480,7 @@ extension PlayViewController {
     
     static func forceFullSkin(hideControls: Bool) {
         if let currentPlayViewController {
-            currentPlayViewController.manicGame.forceFullSkin = hideControls
-            currentPlayViewController.updateSkin()
+            currentPlayViewController.setControlsHidden(hideControls)
         }
     }
     

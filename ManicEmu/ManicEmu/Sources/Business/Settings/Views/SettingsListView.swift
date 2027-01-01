@@ -106,6 +106,7 @@ class SettingsListView: BaseView {
                 }
             case .controls:
                 datas[section] = [.init(type: .skin),
+                                  .init(type: .tacoMode),
                                   .init(type: .fullScreenWhenConnectController),
                                   .init(type: .rumble),
                                   .init(type: .skinSound),
@@ -497,6 +498,10 @@ class SettingsListView: BaseView {
                         case .resumeGames:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
                             Settings.defalut.updateExtra(key: ExtraKey.resumeGames.rawValue, value: value)
+                            
+                        case .tacoMode:
+                            let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)
+                            Settings.defalut.updateExtra(key: ExtraKey.tacoMode.rawValue, value: value)
                             
                         case .keepGameOpen:
                             let value = upateSwitchSettings(extraValue: subActions?.extraValue, cellData: cellData, indexPath: indexPath)

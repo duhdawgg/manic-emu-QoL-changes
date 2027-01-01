@@ -58,6 +58,8 @@ enum MappingOption: String, CaseIterable {
     case wswanRotation
     case ndsLidToggle
     case skinButtonBinding
+    /// Regular skin <-> Taco Mode skin (a skin switch button, or a controller button)
+    case toggleSkinPair
     
     //Both the key and the value need to be unique
     static let GameOptionMappings: BiMap<MappingOption, GameOption> = [
@@ -133,6 +135,8 @@ enum MappingOption: String, CaseIterable {
             availableMappingOptions.append(.slowMotion)
         }
         
+        availableMappingOptions.append(.toggleSkinPair)
+        
         return availableMappingOptions
     }
     
@@ -155,6 +159,9 @@ enum MappingOption: String, CaseIterable {
             
         case .slowMotion:
             return GameOption.slowMotion.icon
+            
+        case .toggleSkinPair:
+            return .symbol(.gamecontrollerFill)
             
         default:
             return .symbol(.questionmark)
@@ -184,6 +191,8 @@ enum MappingOption: String, CaseIterable {
             return GameOption.rewind.title
         case .slowMotion:
             return GameOption.slowMotion.title
+        case .toggleSkinPair:
+            return "Taco Mode"
         default:
             return ""
         }

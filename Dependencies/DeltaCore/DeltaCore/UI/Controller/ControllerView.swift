@@ -558,7 +558,7 @@ public extension ControllerView
             controllerDebugView.items = items
             buttonsDynamicEffectView.items = items
             if let skin = controllerSkin as? ControllerSkin {
-                buttonsDynamicEffectView.archive = skin.archive
+                buttonsDynamicEffectView.skin = skin
             }
             
             isTranslucent = self.controllerSkin?.isTranslucent(for: traits) ?? false

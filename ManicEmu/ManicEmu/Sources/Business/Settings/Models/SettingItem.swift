@@ -48,7 +48,8 @@ struct SettingItem {
              autoBackup,
              oledBlack,
              quickSaveButton,
-             keepGameOpen
+             keepGameOpen,
+             tacoMode
     }
 
     /// HDR Brightness choices: how bright normal white is, in nits (RetroArch's paper white).
@@ -134,6 +135,8 @@ struct SettingItem {
             return .switch(.init(state: QoLAppearance.oledBlack ? .on : .off))
         case .quickSaveButton:
             return .switch(.init(state: PlayViewController.quickSaveButtonEnabled ? .on : .off))
+        case .tacoMode:
+            return .switch(.init(state: PlayViewController.tacoModeEnabled ? .on : .off))
         case .keepGameOpen:
             return .switch(.init(state: QoLKeepAlive.isEnabled ? .on : .off))
         case .resumeGames:
@@ -161,6 +164,7 @@ struct SettingItem {
                 .oledBlack,
                 .quickSaveButton,
                 .keepGameOpen,
+                .tacoMode,
                 .resumeGames,
                 .hdr,
                 .appearance:
@@ -197,7 +201,7 @@ struct SettingItem {
             [R.Color.Indigo]
         case .quickGame, .iCloud, .clearCache, .backupSaves, .restoreBackup, .autoBackup:
             [R.Color.Yellow]
-        case .fullScreenWhenConnectController, .jit, .language, .fpsCounter, .highRefreshRate, .sharperMotion, .dynamicIsland, .autoCoolDown:
+        case .fullScreenWhenConnectController, .tacoMode, .jit, .language, .fpsCounter, .highRefreshRate, .sharperMotion, .dynamicIsland, .autoCoolDown:
             [R.Color.Cyan]
         case .hdr, .hdrBrightness:
             [R.Color.Yellow]
@@ -286,6 +290,8 @@ struct SettingItem {
             ASIcon.symbol(.moonFill, colors: iconColors)
         case .quickSaveButton:
             ASIcon.symbol(.bookmarkFill, colors: iconColors)
+        case .tacoMode:
+            ASIcon.symbol(.gamecontrollerFill, colors: iconColors)
         case .keepGameOpen:
             ASIcon.symbol(.pauseCircleFill, colors: iconColors)
         }
@@ -369,6 +375,8 @@ struct SettingItem {
             "OLED Black"
         case .quickSaveButton:
             "Quick Save Button"
+        case .tacoMode:
+            "Taco Mode"
         case .keepGameOpen:
             "Keep Game Open"
         }
@@ -429,6 +437,8 @@ struct SettingItem {
             return "While you're away from Manic, the game's cover and play time show in the Dynamic Island and on the Lock Screen. Tap it to go back."
         } else if type == .autoCoolDown {
             return "When the phone gets hot, DS and 3DS games drop to 1x and 120 Hz turns off until it cools down, then your settings come back. Nothing is saved."
+        } else if type == .tacoMode {
+            return "When a controller connects, the game switches to your Taco Mode skin, and back to your regular skin when it's gone. Pick the skin per system: Skins > ··· > Taco Mode Skin."
         } else if type == .keepGameOpen {
             return "While you use other apps, the game stays open and paused for up to an hour, so going back (or tapping the widget) is instant. Your music keeps playing. Uses a little battery. If iOS still closes Manic, your spot is saved."
         } else if type == .quickSaveButton {

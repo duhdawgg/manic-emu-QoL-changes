@@ -15,13 +15,11 @@ public class ButtonsDynamicEffectView: UIView {
         }
     }
     
-    var archive: Archive?
+    var skin: ControllerSkin?
     
     weak var appPlacementLayoutGuide: UILayoutGuide?
     
     public var itemViews = [DynamicEffectView]()
-    
-    private var imageDatasCache = [String: (normalImage: UIImage?, selectedlImage: UIImage?)]()
     
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -52,39 +50,19 @@ public class ButtonsDynamicEffectView: UIView {
             view.frame = noExtendedFrame
             
             //设置动效image
-            if let archive = archive, let asset = view.item.asset {
+            if let skin, let asset = view.item.asset {
                 let targetSize = noExtendedFrame.size
                 var normalImage: UIImage? = nil
                 var selectedlImage: UIImage? = nil
                 
-                if let cache = imageDatasCache[view.item.id + "\(targetSize)"] {
-                    //缓存存在
-                    normalImage = cache.normalImage
-                    selectedlImage = cache.selectedlImage
-                } else {
-                    //缓存不存在 从文件中解压出来
-                    var normalImageCache: UIImage? = nil
-                    var selectedImageCache: UIImage? = nil
-                    if view.item.kind == .button, case .button(let normal, let selected) = asset {
-                        //按钮
-                        if let normal = normal, let normalData = extractArchive(archive, with: normal) {
-                            normalImage = UIImage.image(withPDFData: normalData, targetSize: targetSize)
-                            normalImageCache = normalImage
-                        }
-                        if let selected = selected, let selectedData = extractArchive(archive, with: selected) {
-                            selectedlImage = UIImage.image(withPDFData: selectedData, targetSize: targetSize)
-                            selectedImageCache = selectedlImage
-                        }
-                    } else if view.item.kind == .dPad, case .dpad(let normal) = asset {
-                        //方向键
-                        if let normal = normal, let normalData = extractArchive(archive, with: normal) {
-                            normalImage = UIImage.image(withPDFData: normalData, targetSize: targetSize)
-                            normalImageCache = normalImage
-                        }
-                    }
-                    if normalImageCache != nil || selectedImageCache != nil {
-                        imageDatasCache[view.item.id + "\(targetSize)"] = (normalImageCache, selectedImageCache)
-                    }
+                //QoL: the pictures are kept with the skin (ControllerSkin.buttonImage)
+                if view.item.kind == .button, case .button(let normal, let selected) = asset {
+                    //按钮
+                    normalImage = normal.flatMap({ skin.buttonImage(named: $0, targetSize: targetSize) })
+                    selectedlImage = selected.flatMap({ skin.buttonImage(named: $0, targetSize: targetSize) })
+                } else if view.item.kind == .dPad, case .dpad(let normal) = asset {
+                    //方向键
+                    normalImage = normal.flatMap({ skin.buttonImage(named: $0, targetSize: targetSize) })
                 }
                 view.normalImageView?.image = normalImage
                 view.selectedlImageView?.image = selectedlImage
@@ -95,18 +73,8 @@ public class ButtonsDynamicEffectView: UIView {
         }
     }
     
-    //从archive解压name命名的文件
-    private func extractArchive(_ archive: Archive, with name: String) -> Data? {
-        if let entry = archive[name],
-           let data = try? archive.extract(entry) {
-            return data
-        }
-        return nil
-    }
-    
     private func updateItems() {
         itemViews.forEach { $0.removeFromSuperview() }
-        imageDatasCache.removeAll()
         
         var itemViews = [DynamicEffectView]()
         
