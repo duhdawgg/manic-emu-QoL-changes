@@ -19,7 +19,7 @@ enum QoLChangelog {
     }
 
     static let entries: [Entry] = [
-        Entry(build: nil, date: "Jan 1, 2027", changes: [
+        Entry(build: 394, date: "Jan 1, 2027", changes: [
             "Controllers: taking one off in the middle of a press no longer crashes the app, pressing buttons while it connects no longer leaves it dead, and a stick pushed quickly from one side to the other no longer stops in the middle.",
             "A controller and a keyboard are both player 1 now. Before, the one that came second was player 2, which most games ignore.",
             "A stick or button that you hold while a game closes or the skin changes no longer stays pressed.",

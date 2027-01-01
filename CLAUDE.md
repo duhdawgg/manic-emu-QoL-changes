@@ -11,11 +11,14 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - `docs/HISTORY.md`: the plain-language story.
 
 ## State (Jan 1 2027)
-- **In SideStore: build-386** (2.0.386, Jan 1, code = 52d0c3ad): nothing draws in the background (likely the rest of the freeze when coming back),
+- **In SideStore: build-394** (2.0.394, Jan 1, code = e5c7092b, made on macos-26, so without the iOS 27 tools: AirPlay untested there): controller, vibration,
+  motion and HDR-switch fixes (`docs/BUG-HUNT.md` "Sixth pass"). **The owner can't install it yet:** SideStore's sign-in gives Apple error -20970 since about Dec 25
+  (everyone; no fix on Jan 1, `docs/NOTES.md` "-20970"); they want SideStore, not iLoader.
+  Before it build-386 (Jan 1, code = 52d0c3ad): nothing draws in the background (likely the rest of the freeze when coming back),
   microphone and sound hangs, Wi-Fi Import. Not tested by the owner yet. Before it build-374 (Jan 1: games that share a file name or 3DS
   title keep their own ROM and save, `QoLGameFiles.swift`), build-365 (Jan 1: Taco Mode), build-356 (Dec 31) and build-350 (Dec 27: faster
   unpacking, `Dependencies/PLzmaSDK` is now our local copy, its `QOL.md`), also not tested yet.
-- **`main` = build-386 + controller, vibration, motion and HDR-switch fixes that aren't built yet** (`docs/BUG-HUNT.md` "Sixth pass"). No build of them without an OK.
+- **`main` = build-394** (no unbuilt app changes).
 - Build-345 worked without the hang, but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
   Security tests: `CoreSource/tests/security/run.sh`. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
 - The owner's controllers: a GameSir Pocket Taco (portrait clip-on, Bluetooth; pairs as a DualShock 4) and a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.
@@ -25,7 +28,7 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
   screen, in portrait (`ASSheetView.topMenuHeight`, ProHUD `dropsFromTop`). Waiting for the owner: whether notifications still slow games.
 - **Taco Mode** (controller skin on connect, regular skin on disconnect): `docs/NOTES.md` "Taco Mode". Next: the skin session adds the `toggleSkinPair` button to the skins.
 - Later (owner's idea, not started): PS2 with a Bluetooth controller; first make sure controllers work well.
-- Waiting for the owner: tests of build-386, build-374, build-365, build-356, build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
+- Waiting for the owner: tests of build-394, build-386, build-374, build-365, build-356, build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
 ## Systems
