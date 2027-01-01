@@ -475,20 +475,28 @@ extension GameOption {
             hideSheetInGaming()
             
         case .textureFilterToggle:
-            let filter = GameOption.toggledTextureFilter(for: firstGame)
-            games.forEach { GameOption.AzaharTextureFilter.set(filter, for: $0) }
+            //As the switch shows it: on means every picked game has one. Each game gets its own last filter.
+            let turnOn = !games.allSatisfy({ GameOption.hasTextureFilter($0) })
+            games.filter({ GameOption.hasTextureFilter($0) != turnOn }).forEach {
+                GameOption.AzaharTextureFilter.set(GameOption.toggledTextureFilter(for: $0), for: $0)
+            }
+            let filter = GameOption.AzaharTextureFilter.currentValue(for: firstGame)
             if PlayViewController.isGaming {
                 LibretroCore.sharedInstance().updateRunningCoreConfigs([
-                    GameOption.AzaharTextureFilter.coreOptionKey: filter.rawValue
+                    GameOption.AzaharTextureFilter.coreOptionKey: filter
                 ], flush: false)
             }
             accessoryChange?()
-            UIView.makeToast(message: filter == .none ? "Texture Filter off" : "Texture Filter: \(filter.title)", identifier: "textureFilterToggle")
+            UIView.makeToast(message: turnOn ? "Texture Filter: \(GameOption.AzaharTextureFilter.title(forValue: filter))" : "Texture Filter off", identifier: "textureFilterToggle")
             hideSheetInGaming()
             
         case .highResToggle:
-            //Same path as the Resolution item (DS 1x <-> 2x+ reloads the game keeping its state)
-            performResolution(games: games, resolution: GameOption.toggledResolution(for: firstGame))
+            //Same path as the Resolution item (DS 1x <-> 2x+ reloads the game keeping its state).
+            //As the switch shows it: on means every picked game is. Each game gets its own last one.
+            let turnOn = !games.allSatisfy({ GameOption.isHighRes($0) })
+            games.filter({ GameOption.isHighRes($0) != turnOn }).forEach {
+                performResolution(games: [$0], resolution: GameOption.toggledResolution(for: $0))
+            }
             accessoryChange?()
             hideSheetInGaming()
             

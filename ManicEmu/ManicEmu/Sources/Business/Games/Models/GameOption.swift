@@ -1043,7 +1043,7 @@ enum GameOption: Int, CaseIterable {
             return .chevron(QoLHDR.isVivid(for: firstGame.gameType) ? "Vivid" : "Natural")
             
         case .textureFilterToggle:
-            return .switch(games.allSatisfy({ AzaharTextureFilter.currentValue(for: $0) != AzaharTextureFilter.none.rawValue }) ? .on : .off)
+            return .switch(games.allSatisfy({ Self.hasTextureFilter($0) }) ? .on : .off)
             
         case .highResToggle:
             return .switch(games.allSatisfy({ Self.isHighRes($0) }) ? .on : .off)
@@ -1784,6 +1784,10 @@ extension GameOption {
     private static func lastTextureFilterKey(for game: Game) -> String { "QoLLastTextureFilter.\(game.id)" }
     private static func lastHighResKey(for game: Game) -> String { "QoLLastHighRes.\(game.id)" }
     private static func batterySaverKey(for game: Game) -> String { "QoLBatterySaver.\(game.id)" }
+    
+    static func hasTextureFilter(_ game: Game) -> Bool {
+        AzaharTextureFilter.currentValue(for: game) != AzaharTextureFilter.none.rawValue
+    }
     
     /// Texture Filter on: the game's last filter (ScaleForce at first). Off: kept, then Off.
     static func toggledTextureFilter(for game: Game) -> AzaharTextureFilter {
