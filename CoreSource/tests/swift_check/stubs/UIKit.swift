@@ -42,6 +42,7 @@ public struct UISceneActivationState: Equatable {}
 @preconcurrency @MainActor open class UIScene: UIResponder {}
 @preconcurrency @MainActor open class UIWindowScene: UIScene { open var windows: [UIWindow] { [] }; open var screen: UIScreen { UIScreen() } }
 @preconcurrency @MainActor open class UIScreen: NSObject { open var bounds: CGRect { .zero }; open var nativeBounds: CGRect { .zero }; open var scale: CGFloat { 0 }; open var nativeScale: CGFloat { 0 }; open class var main: UIScreen { UIScreen() }; open var maximumFramesPerSecond: Int { 0 } }
+open class UIPasteboard: NSObject { open class var general: UIPasteboard { UIPasteboard() }; open var string: String?; open var strings: [String]?; open var url: URL?; open var urls: [URL]?; open var hasStrings: Bool { false }; open var hasURLs: Bool { false } }
 public enum UIUserInterfaceStyle: Int { case unspecified, light, dark }
 public enum UIUserInterfaceSizeClass: Int { case unspecified, compact, regular }
 public enum UIUserInterfaceIdiom: Int { case unspecified, phone, pad, tv, carPlay, mac, vision }

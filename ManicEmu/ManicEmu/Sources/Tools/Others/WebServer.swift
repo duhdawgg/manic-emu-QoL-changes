@@ -30,6 +30,11 @@ class WebServer: NSObject {
     
     private override init(){}
     private var webServer: GCDWebUploader?
+    //QoL build: stopping closes the port in the background, and a start right after it waits for that
+    private let closing = DispatchQueue(label: "QoLWebServerClosing")
+    //QoL build: the names sent so far: a second file of one name doesn't replace the first
+    private var fileNames = Set<String>()
+    private let fileNamesLock = NSLock()
     
     //QoL build: the page asks for this name and code, so other people on the Wi-Fi can't send files
     static let userName = "manic"
@@ -37,7 +42,9 @@ class WebServer: NSObject {
     
     func start(in scene: UIWindowScene?) {
         guard webServer == nil else { return }
+        closing.sync {}
         self.scene = scene
+        fileNamesLock.withLock { fileNames = [] }
         code = QoLUpload.newCode()
         webServer = GCDWebUploader(uploadDirectory: R.Path.UploadWorkSpace)
         webServer?.allowedFileExtensions = FileType.allSupportFileExtension()
@@ -57,13 +64,22 @@ class WebServer: NSObject {
                 GCDWebServerOption_AuthenticationAccounts: [Self.userName: code]
             ])
         } catch {
+            //QoL build: so that it can be tried again
+            webServer = nil
             Log.debug("Wi-Fi import didn't start: \(error)")
+            UIView.makeToast(message: "Wi-Fi Import couldn't start. Closing other emulator apps may help.")
         }
     }
     
     /// What to type on the computer.
     func showSignIn() {
         guard isRunning else { return }
+        guard !ipAddress.isEmpty else {
+            UIView.makeAlert(title: "Wi-Fi Import",
+                             detail: "This phone isn't on Wi-Fi. Connect it to the same Wi-Fi as your computer, then tap Wi-Fi here again.",
+                             cancelTitle: "OK")
+            return
+        }
         UIView.makeAlert(title: "Wi-Fi Import",
                          detail: "On your computer, open http://\(ipAddress) and sign in.\n\nName: \(Self.userName)\nCode: \(code)",
                          cancelTitle: "OK")
@@ -76,8 +92,9 @@ class WebServer: NSObject {
               let name = QoLUpload.fileName(file.fileName, allowed: FileType.allSupportFileExtension()) else {
             return GCDWebServerResponse(statusCode: 403)
         }
-        let target = URL(fileURLWithPath: R.Path.UploadWorkSpace).appendingPathComponent(name)
+        let target = fileNamesLock.withLock { QoLGameFiles.place(for: name, in: R.Path.UploadWorkSpace, taken: &fileNames) }
         do {
+            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: target.path) {
                 try FileManager.default.removeItem(at: target)
             }
@@ -93,16 +110,11 @@ class WebServer: NSObject {
     }
     
     func stop() {
-        if let webServer = webServer {
+        guard let webServer else { return }
+        self.webServer = nil
+        closing.async {
             if webServer.isRunning {
-                DispatchQueue.global().async { [weak self] in
-                    guard let self = self else { return }
-                    self.webServer?.stop()
-                    self.webServer = nil
-                }
-            } else {
-                //QoL build: a start that failed (no Wi-Fi) can be tried again
-                self.webServer = nil
+                webServer.stop()
             }
         }
     }

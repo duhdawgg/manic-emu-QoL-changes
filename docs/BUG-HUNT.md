@@ -127,8 +127,12 @@ background; nothing recovers a lost Vulkan device. Fixed that path (unbuilt): `u
   Filter for several games at once; Taco Mode's exit tap can't be cancelled by other tap detectors.
 - Build 365's whole diff was reread: nothing found.
 
+## Fifth pass (Jan 1 2027, after the code of build 374; unbuilt, type-checked here)
+- **Wi-Fi Import** (`WebServer.swift`): on right after off was ignored (the old one was still closing); after one failed start it
+  couldn't be switched on again until the app restarted; without Wi-Fi it showed an empty address; two uploads of one name
+  overwrote each other.
+
 ## Known, not fixed
-- `WebServer`: starting right after stopping can be ignored. Minor.
 - Covers and icons are saved as JPEG, so see-through icons lose their transparency.
 - Left as is: resume spot on leaving at most every 30 s; sessions under 2 minutes count no play time;
   settings of deleted games stay stored.

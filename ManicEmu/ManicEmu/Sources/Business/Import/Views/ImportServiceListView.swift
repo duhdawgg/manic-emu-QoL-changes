@@ -264,8 +264,10 @@ extension ImportServiceListView: UICollectionViewDataSource {
                     if isOn {
                         cell?.enablePressEffect = enableSelectedEffect
                         WebServer.shard.start(in: self?.hostingWindowScene)
-                        service?.detail = R.string.localizable.importServiceListWiFiOnDetail(WebServer.shard.ipAddress)
-                        WebServer.shard.showSignIn()
+                        if WebServer.shard.isRunning {
+                            service?.detail = R.string.localizable.importServiceListWiFiOnDetail(WebServer.shard.ipAddress)
+                            WebServer.shard.showSignIn()
+                        }
                     } else {
                         cell?.enablePressEffect = enableSelectedEffect
                         WebServer.shard.stop()
@@ -314,8 +316,13 @@ extension ImportServiceListView: UICollectionViewDelegate {
         switch service.type {
         case .wifi:
             if WebServer.shard.isRunning {
-                UIPasteboard.general.string = WebServer.shard.ipAddress
-                UIView.makeToast(message: R.string.localizable.ipCopy())
+                //QoL build: no address when the phone isn't on Wi-Fi
+                if !WebServer.shard.ipAddress.isEmpty {
+                    UIPasteboard.general.string = WebServer.shard.ipAddress
+                    UIView.makeToast(message: R.string.localizable.ipCopy())
+                }
+                service.detail = R.string.localizable.importServiceListWiFiOnDetail(WebServer.shard.ipAddress)
+                collectionView.reloadItems(at: [indexPath])
                 WebServer.shard.showSignIn()
             }
             
