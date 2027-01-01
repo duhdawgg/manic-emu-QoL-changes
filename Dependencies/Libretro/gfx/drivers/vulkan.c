@@ -2820,6 +2820,39 @@ static void vulkan_set_hdr10(vk_t* vk, bool hdr10)
 
    mapped_ubo->hdr10                = hdr10 ? 1.0f : 0.0f;
 }
+
+/* Manic QoL build: what the HDR pass still has to do for this look. Upstream has this twice, where a look is
+ * loaded, and only while HDR is on. HDR can be switched during a game here, so it's also looked at then
+ * (vulkan_check_swapchain): a look chosen while HDR was off went on with what the look before it needed.
+ * Returns whether the look draws its last step in an HDR format. */
+static bool vulkan_hdr_follow_chain(vk_t *vk, vulkan_filter_chain_t *chain)
+{
+   struct video_shader *preset = vulkan_filter_chain_get_preset(chain);
+   bool has_passes             = preset && preset->passes;
+   VkFormat rt_format          = has_passes
+      ? vulkan_filter_chain_get_pass_rt_format(chain, preset->passes - 1)
+      : VK_FORMAT_UNDEFINED;
+   bool emits_hdr10            = has_passes && vulkan_filter_chain_emits_hdr10(chain);
+
+   if (rt_format == VK_FORMAT_R16G16B16A16_SFLOAT)
+   {
+      /* If the last shader pass uses a RGBA16 backbuffer
+       * and HDR has been enabled, assume we want to
+       * skip the inverse tonemapper */
+      vulkan_set_hdr_inverse_tonemap(vk, false);
+      vulkan_set_hdr10(vk, true);
+      return true;
+   }
+
+   /* If the last shader pass explicitly uses a RGB10A2 back buffer
+    * and HDR has been enabled, assume we want to skip
+    * the inverse tonemapper and HDR10 conversion.
+    * If we just inherited HDR10 format based on backbuffer,
+    * we would have used RGBA8, and thus we should do inverse tonemap as expected. */
+   vulkan_set_hdr_inverse_tonemap(vk, !emits_hdr10);
+   vulkan_set_hdr10(vk, !emits_hdr10);
+   return vulkan_is_hdr10_format(rt_format);
+}
 #endif /* VULKAN_HDR_SWAPCHAIN */
 
 static bool vulkan_init_default_filter_chain(vk_t *vk)
@@ -2860,45 +2893,13 @@ static bool vulkan_init_default_filter_chain(vk_t *vk)
    }
 
 #ifdef VULKAN_HDR_SWAPCHAIN
-   if (vk->context->flags & VK_CTX_FLAG_HDR_ENABLE)
-   {
-      /* Manic QoL build: upstream read vk->filter_chain here, which is still NULL
-       * when the driver starts (only this default chain exists yet), so starting a
-       * game with HDR on crashed in vulkan_filter_chain_get_preset (build-179,
-       * owner's crash report). This function is about the default chain. */
-      vulkan_filter_chain_t *chain       = (vulkan_filter_chain_t*)vk->filter_chain_default;
-      struct video_shader* shader_preset = vulkan_filter_chain_get_preset(chain);
-      VkFormat rt_format = (shader_preset && shader_preset->passes)
-         ? vulkan_filter_chain_get_pass_rt_format(chain, shader_preset->passes - 1)
-         : VK_FORMAT_UNDEFINED;
-      bool emits_hdr10 = shader_preset && shader_preset->passes && vulkan_filter_chain_emits_hdr10(chain);
-
-      if (vulkan_is_hdr10_format(rt_format))
-      {
-         /* If the last shader pass uses a RGB10A2 back buffer
-          * and HDR has been enabled, assume we want to skip
-          * the inverse tonemapper and HDR10 conversion.
-          * If we just inherited HDR10 format based on backbuffer,
-          * we would have used RGBA8, and thus we should do inverse tonemap as expected. */
-         vulkan_set_hdr_inverse_tonemap(vk, !emits_hdr10);
-         vulkan_set_hdr10(vk, !emits_hdr10);
-         vk->flags |= VK_FLAG_SHOULD_RESIZE;
-      }
-      else if (rt_format == VK_FORMAT_R16G16B16A16_SFLOAT)
-      {
-         /* If the last shader pass uses a RGBA16 backbuffer
-          * and HDR has been enabled, assume we want to
-          * skip the inverse tonemapper */
-         vulkan_set_hdr_inverse_tonemap(vk, false);
-         vulkan_set_hdr10(vk, true);
-         vk->flags |= VK_FLAG_SHOULD_RESIZE;
-      }
-      else
-      {
-         vulkan_set_hdr_inverse_tonemap(vk, true);
-         vulkan_set_hdr10(vk, true);
-      }
-   }
+   /* Manic QoL build: upstream read vk->filter_chain here, which is still NULL
+    * when the driver starts (only this default chain exists yet), so starting a
+    * game with HDR on crashed in vulkan_filter_chain_get_preset (build-179,
+    * owner's crash report). This function is about the default chain. */
+   if (     (vk->context->flags & VK_CTX_FLAG_HDR_ENABLE)
+         && vulkan_hdr_follow_chain(vk, (vulkan_filter_chain_t*)vk->filter_chain_default))
+      vk->flags |= VK_FLAG_SHOULD_RESIZE;
 #endif /* VULKAN_HDR_SWAPCHAIN */
 
    return true;
@@ -2939,40 +2940,9 @@ static bool vulkan_init_filter_chain_preset(vk_t *vk, const char *shader_path)
    }
 
 #ifdef VULKAN_HDR_SWAPCHAIN
-   if (vk->context->flags & VK_CTX_FLAG_HDR_ENABLE)
-   {
-      struct video_shader* shader_preset = vulkan_filter_chain_get_preset(vk->filter_chain);
-      VkFormat rt_format = (shader_preset && shader_preset->passes)
-         ? vulkan_filter_chain_get_pass_rt_format(vk->filter_chain, shader_preset->passes - 1)
-         : VK_FORMAT_UNDEFINED;
-      bool emits_hdr10 = shader_preset && shader_preset->passes && vulkan_filter_chain_emits_hdr10(vk->filter_chain);
-
-      if (vulkan_is_hdr10_format(rt_format))
-      {
-         /* If the last shader pass uses a RGB10A2 back buffer
-          * and HDR has been enabled, assume we want to skip
-          * the inverse tonemapper and HDR10 conversion.
-          * If we just inherited HDR10 format based on backbuffer,
-          * we would have used RGBA8, and thus we should do inverse tonemap as expected. */
-         vulkan_set_hdr_inverse_tonemap(vk, !emits_hdr10);
-         vulkan_set_hdr10(vk, !emits_hdr10);
-         vk->flags |= VK_FLAG_SHOULD_RESIZE;
-      }
-      else if (rt_format == VK_FORMAT_R16G16B16A16_SFLOAT)
-      {
-         /* If the last shader pass uses a RGBA16 backbuffer
-          * and HDR has been enabled, assume we want to
-          * skip the inverse tonemapper */
-         vulkan_set_hdr_inverse_tonemap(vk, false);
-         vulkan_set_hdr10(vk, true);
-         vk->flags |= VK_FLAG_SHOULD_RESIZE;
-      }
-      else
-      {
-         vulkan_set_hdr_inverse_tonemap(vk, true);
-         vulkan_set_hdr10(vk, true);
-      }
-   }
+   if (     (vk->context->flags & VK_CTX_FLAG_HDR_ENABLE)
+         && vulkan_hdr_follow_chain(vk, (vulkan_filter_chain_t*)vk->filter_chain))
+      vk->flags |= VK_FLAG_SHOULD_RESIZE;
 #endif /* VULKAN_HDR_SWAPCHAIN */
 
    return true;
@@ -3654,6 +3624,15 @@ static void vulkan_check_swapchain(vk_t *vk)
    }
    vk->context->flags              &= ~VK_CTX_FLAG_INVALID_SWAPCHAIN;
 
+   /* Manic QoL build: only the chain in use is refreshed below. While a look is on, the stock one kept its
+    * pipelines for the old swapchain (another pixel format after switching HDR) and was used like that once the
+    * look was taken off. It's made again when it's needed. */
+   if (vk->filter_chain && vk->filter_chain_default)
+   {
+      vulkan_filter_chain_free((vulkan_filter_chain_t*)vk->filter_chain_default);
+      vk->filter_chain_default      = NULL;
+   }
+
    filter_info.vp                   = vk->vk_vp;
    filter_info.format               = vk->context->swapchain_format;
    filter_info.render_pass          = vk->render_pass;
@@ -3664,6 +3643,11 @@ static void vulkan_check_swapchain(vk_t *vk)
           &filter_info)
       )
       RARCH_ERR("[Vulkan]: Failed to update filter chain info.\n");
+#ifdef VULKAN_HDR_SWAPCHAIN
+   if (vk->context->flags & VK_CTX_FLAG_HDR_ENABLE)
+      vulkan_hdr_follow_chain(vk, (vulkan_filter_chain_t*)
+            ((vk->filter_chain) ? vk->filter_chain : vk->filter_chain_default));
+#endif
 }
 
 static void vulkan_set_nonblock_state(void *data, bool state,
@@ -5050,8 +5034,14 @@ static bool vulkan_frame(void *data, const void *frame,
    {
 #ifdef VULKAN_HDR_SWAPCHAIN
       if (video_hdr_enable)
-      {
          vk->context->flags |= VK_CTX_FLAG_HDR_ENABLE;
+      else
+         vk->context->flags &= ~VK_CTX_FLAG_HDR_ENABLE;
+
+      /* Manic QoL build: also when HDR is switched off, so that none of another size or format is left */
+      if (     (vk->main_buffer.image    != VK_NULL_HANDLE)
+            || (vk->readback_image.image != VK_NULL_HANDLE))
+      {
 #ifdef HAVE_THREADS
          slock_lock(vk->context->queue_lock);
 #endif
@@ -5062,9 +5052,6 @@ static bool vulkan_frame(void *data, const void *frame,
          vulkan_destroy_hdr_buffer(vk->context->device, &vk->main_buffer);
          vulkan_destroy_hdr_buffer(vk->context->device, &vk->readback_image);
       }
-      else
-         vk->context->flags &= ~VK_CTX_FLAG_HDR_ENABLE;
-
 #endif /* VULKAN_HDR_SWAPCHAIN */
 
       gfx_ctx_mode_t mode;
@@ -5075,6 +5062,10 @@ static bool vulkan_frame(void *data, const void *frame,
          vk->ctx_driver->set_resize(vk->ctx_data, mode.width, mode.height);
 
 #ifdef VULKAN_HDR_SWAPCHAIN
+      /* Manic QoL build: first the render passes for the new swapchain, then the buffers that are drawn with them */
+      if (vk->context->flags & VK_CTX_FLAG_INVALID_SWAPCHAIN)
+         vulkan_check_swapchain(vk);
+
       if (vk->context->flags & VK_CTX_FLAG_HDR_ENABLE)
       {
          /* Create intermediary buffer to render filter chain output to */

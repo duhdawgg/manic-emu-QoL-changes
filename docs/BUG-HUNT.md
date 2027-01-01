@@ -32,8 +32,9 @@ Nothing: the whole list has been read once (Dec 27 2026), incl. DeltaCore's butt
 changes and both workflows. All of it is in build-320; not tried on a phone yet.
 
 Second reading (owner, Jan 1 2027: "keep rereading the code"): done: Wi-Fi Import, sound and microphone drivers, everything that can draw
-or resume while the app is in the background, real controllers and vibration (`mfi_joypad.m` isn't compiled into this app). Next:
-`vulkan.c`'s swapchain after a resize or HDR change.
+or resume while the app is in the background, real controllers and vibration (`mfi_joypad.m` isn't compiled into this app). `vulkan.c`'s
+swapchain after a resize or HDR change is done. Idea, not a bug: every fast-forward press rebuilds all pipelines (`cocoa_vk_gfx_ctx_set_resize`
+always marks the swapchain invalid), as upstream does; `tests/hdr/screen.c` could measure it.
 
 Skipped on purpose (can't be reached in this build): removed systems' code, iCloud sync, removed import services, PSP/J2ME/Symbian.
 
@@ -182,6 +183,12 @@ parts. Nothing of it was tried on a phone.
   controller says it is, and the Pocket Taco says DualShock 4; no spec of it names a gyroscope. If it sends constant numbers, aiming by
   turning the phone in 3DS games did nothing with the Taco on (not seen on a phone). Now they only count while they change. The phone's
   sensors also go off when a game closes. The DS core doesn't use them.
+- **HDR switched during a game** (`vulkan_common.c`, `vulkan.c`): `vulkan_create_swapchain` kept the old swapchain because the size was the
+  same. Switched on: dull (white 108 nits instead of about 1000); off: far too bright; until the phone was turned. Also: a look chosen while
+  HDR was off after an HDR look was overexposed once HDR came on, and the stock look kept pipelines for the old pixel format while another
+  look was on. Fixed; `CoreSource/tests/hdr/switch.sh` runs RetroArch's own Vulkan driver on lavapipe with a pretend phone screen (also
+  turning, fast-forward, save-state pictures; the validation layer finds nothing). MoltenVK 1.2.8's source: each new swapchain sets
+  format, colour space and HDR mode. Not seen on a phone.
 - `KeyboardResponder.swift` isn't used any more (the keyboard comes through `GCKeyboard`); the rest of `cocoa_input.m`: nothing found.
 - Judged fine: `ButtonsInputView`, `GameControllerStateManager`, `KeyboardGameController`, presses on their way when the game pauses.
   Idea, not started: vibration in the controller itself.

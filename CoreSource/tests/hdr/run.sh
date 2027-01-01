@@ -68,9 +68,11 @@ grep -qF 'if (use_main_buffer && vk->main_buffer.image == VK_NULL_HANDLE)' "$LR/
 # The default chain's HDR check reads the default chain (vk->filter_chain is still NULL when
 # the driver starts: build-179 crashed in vulkan_filter_chain_get_preset)
 awk '/^static bool vulkan_init_default_filter_chain\(vk_t \*vk\)$/ {p=1}
-     p && /vulkan_filter_chain_get_preset\(/ {g=$0}
-     p && /^}$/ {exit} END {exit !(g ~ /\(chain\)/)}' "$LR/gfx/drivers/vulkan.c" \
-    && grep -qF 'vulkan_filter_chain_t *chain       = (vulkan_filter_chain_t*)vk->filter_chain_default;' "$LR/gfx/drivers/vulkan.c" \
+     p && /vulkan_hdr_follow_chain\(/ {g=$0}
+     p && /^}$/ {exit} END {exit !(g ~ /vk->filter_chain_default\)/)}' "$LR/gfx/drivers/vulkan.c" \
     || fail "vulkan_init_default_filter_chain's HDR check reads vk->filter_chain"
 echo "ok"
+
+echo "== switched during a game: RetroArch's own Vulkan driver on a pretend phone screen"
+bash "$HERE/switch.sh"
 echo "ALL HDR CHECKS PASSED"

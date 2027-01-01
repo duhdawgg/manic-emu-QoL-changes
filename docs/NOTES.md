@@ -435,7 +435,8 @@ A game's `defaultCore` is an **index** into that list, so removed cores are left
   `wantsExtendedDynamicRangeContent`. The game's start reads the values from retroarch.cfg
   (`PlayViewController`'s config dict); `-[RetroArch_iOS setHDREnabled:paperWhiteNits:]` changes
   them live (the driver rebuilds its swapchain when the flag changes and reads the brightness every
-  frame). The game log has "Frontend: HDR: on/off ..." and "Vulkan: swapchain WxH, format N, HDR10
+  frame; up to build-386 it kept the old swapchain because the size was the same, so the picture was dull or
+  far too bright until the phone was turned: `vulkan_swapchain_hdr_matches`, `vulkan_hdr_follow_chain`). The game log has "Frontend: HDR: on/off ..." and "Vulkan: swapchain WxH, format N, HDR10
   (PQ)/SDR ..." (what the screen got). OpenGL (DS 2x-4x) stays SDR until the DS read-back build.
   Two crashes opening a game with HDR on, both fixed (owner, Dec 17): build-176 drew the first frame
   into `vk->main_buffer` (the HDR intermediate), which upstream only makes in the resize block at the

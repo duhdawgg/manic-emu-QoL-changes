@@ -15,7 +15,7 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
   microphone and sound hangs, Wi-Fi Import. Not tested by the owner yet. Before it build-374 (Jan 1: games that share a file name or 3DS
   title keep their own ROM and save, `QoLGameFiles.swift`), build-365 (Jan 1: Taco Mode), build-356 (Dec 31) and build-350 (Dec 27: faster
   unpacking, `Dependencies/PLzmaSDK` is now our local copy, its `QOL.md`), also not tested yet.
-- **`main` = build-386 + controller and vibration fixes that aren't built yet** (`docs/BUG-HUNT.md` "Sixth pass"). No build of them without an OK.
+- **`main` = build-386 + controller, vibration, motion and HDR-switch fixes that aren't built yet** (`docs/BUG-HUNT.md` "Sixth pass"). No build of them without an OK.
 - Build-345 worked without the hang, but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
   Security tests: `CoreSource/tests/security/run.sh`. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
 - The owner's controllers: a GameSir Pocket Taco (portrait clip-on, Bluetooth; pairs as a DualShock 4) and a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.

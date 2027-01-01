@@ -2006,6 +2006,24 @@ bool vulkan_is_hdr10_format(VkFormat format)
 }
 #endif /* VULKAN_HDR_SWAPCHAIN */
 
+/* Manic QoL build: is the swapchain of the kind that's wanted now, HDR10 or SDR? Switching HDR during a game
+ * keeps the size, so without this the old swapchain stayed: the picture was made for HDR and shown as SDR (dull),
+ * or the other way around (far too bright), until the phone was turned. (Upstream's menu restarts the whole
+ * driver instead, which would also restart the core's graphics.) */
+static bool vulkan_swapchain_hdr_matches(const gfx_ctx_vulkan_data_t *vk,
+      bool video_hdr_enable)
+{
+#ifdef VULKAN_HDR_SWAPCHAIN
+   bool wanted =    video_hdr_enable
+                 && (vk->context.flags & VK_CTX_FLAG_HDR_SUPPORT)
+                 && video_driver_supports_hdr();
+   bool shown  = (vk->context.swapchain_colour_space == VK_COLOR_SPACE_HDR10_ST2084_EXT);
+   return wanted == shown;
+#else
+   return true;
+#endif
+}
+
 bool vulkan_create_swapchain(gfx_ctx_vulkan_data_t *vk,
       unsigned width, unsigned height,
       int8_t swap_interval)
@@ -2058,7 +2076,8 @@ bool vulkan_create_swapchain(gfx_ctx_vulkan_data_t *vk,
          && (!(vk->context.flags & VK_CTX_FLAG_INVALID_SWAPCHAIN))
          &&   (vk->context.swapchain_width  == width)
          &&   (vk->context.swapchain_height == height)
-         &&   (vk->context.swap_interval    == swap_interval))
+         &&   (vk->context.swap_interval    == swap_interval)
+         &&   vulkan_swapchain_hdr_matches(vk, settings->bools.video_hdr_enable))
    {
       /* Do not bother creating a swapchain redundantly. */
 #ifdef VULKAN_DEBUG
