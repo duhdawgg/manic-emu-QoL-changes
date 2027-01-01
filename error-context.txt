@@ -1,16 +1,16 @@
-19538-
-19539-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Tools/Others/FilesImporter.swift:523:75: warning: string interpolation produces a debug description for an optional value; did you mean to make this explicit?
-19540- 521 |         let fileName = url.lastPathComponent
-19541: 522 |         let completion: ((_ gameId: String?, _ gameName: String?, _ error: ImportError?)->Void)? = { gameId, gameName, error in
-19542- 523 |             importLog("Game done: \(fileName)" + (error.map { " (error: \($0.localizedDescription))" } ?? ""))
-19543-     |                                                                           |  |- note: provide a default value to avoid this warning
-19544-     |                                                                           |  `- note: use 'String(describing:)' to silence this warning
-19545-     |                                                                           `- warning: string interpolation produces a debug description for an optional value; did you mean to make this explicit?
-19546- 524 |             finished?(gameId, gameName, error)
-19547- 525 |         }
-19548-
-19549-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Tools/Others/Database.swift:251:69: warning: 'portraitSkin' is deprecated [#DeprecatedDeclaration]
-19550-249 |                 if systemCoreVersionNumber < 200 {
-19551-250 |                     //Migrate skin configuration
-19552-251 |                     let games = realm.objects(Game.self).where({ $0.portraitSkin != nil || $0.landscapeSkin != nil })
-19553-    |                                                                     `- warning: 'portraitSkin' is deprecated [#DeprecatedDeclaration]
+19515-
+19516-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Tools/Others/FilesImporter.swift:523:75: warning: string interpolation produces a debug description for an optional value; did you mean to make this explicit?
+19517- 521 |         let fileName = url.lastPathComponent
+19518: 522 |         let completion: ((_ gameId: String?, _ gameName: String?, _ error: ImportError?)->Void)? = { gameId, gameName, error in
+19519- 523 |             importLog("Game done: \(fileName)" + (error.map { " (error: \($0.localizedDescription))" } ?? ""))
+19520-     |                                                                           |  |- note: provide a default value to avoid this warning
+19521-     |                                                                           |  `- note: use 'String(describing:)' to silence this warning
+19522-     |                                                                           `- warning: string interpolation produces a debug description for an optional value; did you mean to make this explicit?
+19523- 524 |             finished?(gameId, gameName, error)
+19524- 525 |         }
+19525-
+19526-/Users/runner/work/manic-emu-QoL-changes/manic-emu-QoL-changes/ManicEmu/ManicEmu/Sources/Tools/Others/Database.swift:251:69: warning: 'portraitSkin' is deprecated [#DeprecatedDeclaration]
+19527-249 |                 if systemCoreVersionNumber < 200 {
+19528-250 |                     //Migrate skin configuration
+19529-251 |                     let games = realm.objects(Game.self).where({ $0.portraitSkin != nil || $0.landscapeSkin != nil })
+19530-    |                                                                     `- warning: 'portraitSkin' is deprecated [#DeprecatedDeclaration]
