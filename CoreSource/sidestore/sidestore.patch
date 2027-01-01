@@ -1,0 +1,32 @@
+diff --git a/SideStore/AppConstants.swift b/SideStore/AppConstants.swift
+index de03a9c..67f268e 100644
+--- a/SideStore/AppConstants.swift
++++ b/SideStore/AppConstants.swift
+@@ -64,7 +64,7 @@ public enum AppConstants {
+     public enum Anisette {
+         public static let hiddenBaseDirectoryName     = ".anisette"
+         public static let appSupportSubdirectory      = "SideStore"
+-        public static let defaultDeviceSerialNumber   = "0"
++        public static let defaultDeviceSerialNumber   = "C02000010000"
+         public static let defaultODAMetadataURL       = URL(string: "https://zzz.haus/oda.json")!
+         public static var defaultODAMetadataURLString: String { defaultODAMetadataURL.absoluteString }
+ 
+diff --git a/SideStore/Core/Anisette/AnisetteConfigManager.swift b/SideStore/Core/Anisette/AnisetteConfigManager.swift
+index 161f608..94a447d 100644
+--- a/SideStore/Core/Anisette/AnisetteConfigManager.swift
++++ b/SideStore/Core/Anisette/AnisetteConfigManager.swift
+@@ -162,7 +162,13 @@ public actor AnisetteConfigManager {
+             if let customDev = config.customDeviceID, !customDev.isEmpty { $0.deviceID = customDev }
+             if let loc = config.customLocale, !loc.isEmpty { $0.locale = loc }
+             if let tz = config.customTimeZone, !tz.isEmpty { $0.timeZone = tz }
+-            if let serial = config.customSerialNumber, !serial.isEmpty { $0.serialNumber = serial }
++            // Sent both when a new identity is set up and when signing in. It is nobody's: the fourth
++            // character of a real 12-character serial number is a letter.
++            if let serial = config.customSerialNumber, !serial.isEmpty {
++                $0.serialNumber = serial
++            } else {
++                $0.serialNumber = AppConstants.Anisette.defaultDeviceSerialNumber
++            }
+             if let routing = config.customRoutingInfo, !routing.isEmpty { $0.routingInfo = routing }
+         }
+     }

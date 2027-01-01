@@ -1,0 +1,51 @@
+diff --git a/Sources/Constants.swift b/Sources/Constants.swift
+index 53d3070..cddd6fd 100644
+--- a/Sources/Constants.swift
++++ b/Sources/Constants.swift
+@@ -15,6 +15,8 @@ public enum Constants {
+         public static let service        = "iCloud"
+         public static let headerVersion  = "1.0.1"
+         public static let authApp        = "com.apple.gs.xcode.auth"
++        public static let clientBundleID = "com.SideStore.SideStore"
++        public static let clientAppName  = "SideStore"
+         public static let userAgent      = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.dt.Xcode/26.0)"
+     }
+ 
+@@ -126,7 +128,8 @@ public enum Constants {
+     }
+ 
+     public enum Anisette {
+-        public static let defaultClientInfo     = AnisetteConstants.defaultClientInfo
++        // "Mac OS X", not "macOS": GrandSlam answers a client info with "<macOS;" with HTTP 503.
++        public static let defaultClientInfo     = "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
+         public static let defaultUserAgent      = AnisetteConstants.defaultUserAgent
+ 
+         public enum URLs {
+diff --git a/Sources/DeveloperPortal/Authentication.swift b/Sources/DeveloperPortal/Authentication.swift
+index 0b8e0f2..0523553 100644
+--- a/Sources/DeveloperPortal/Authentication.swift
++++ b/Sources/DeveloperPortal/Authentication.swift
+@@ -29,6 +29,7 @@ public extension DeveloperPortal {
+ 
+         let clientDictionary: [String: any Sendable] = [
+             "bootstrap": true,
++            "capp": "Xcode",
+             "icscrec": true,
+             "pbe": false,
+             "prkgen": true,
+@@ -321,7 +322,14 @@ public extension DeveloperPortal {
+             "Content-Type": "text/x-xml-plist",
+             "X-MMe-Client-Info": anisetteData.clientInfo,
+             "Accept": "*/*",
+-            "User-Agent": h.grandSlam.userAgent,
++            // The client that signs in has to be the one the anisette identity was made as.
++            "User-Agent": h.grandSlam.userAgent == Constants.GrandSlam.userAgent ? anisetteData.userAgent : h.grandSlam.userAgent,
++            "X-Apple-App-Info": h.grandSlam.authApp,
++            // Apple answers a password exchange that does not name its app with -20970 (since 25 December 2026),
++            // and one with an all-zero serial number too (since 1 January 2027).
++            "X-Apple-Client-App-Name": Constants.GrandSlam.clientAppName,
++            "X-Apple-I-Client-Bundle-Id": Constants.GrandSlam.clientBundleID,
++            "X-Apple-I-SRL-NO": anisetteData.serialNumber,
+             "Connection": "close"
+         ]
+         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }

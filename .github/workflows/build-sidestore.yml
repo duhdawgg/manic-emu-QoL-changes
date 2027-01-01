@@ -1,0 +1,76 @@
+name: Build SideStore (sign-in fix)
+
+# SideStore's own code at a fixed commit, with the patches in CoreSource/sidestore (see its README). Only by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the IPA as a sidestore-fix-N release"
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: CoreSource/sidestore
+          path: ours
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          repository: SideStore/SideStore
+          ref: a6cb0e7b5cbe8ab5feef2a357dc9a6bdd6ad5aa0
+          submodules: recursive
+          persist-credentials: false
+          path: sidestore
+
+      - name: Apply the patches
+        working-directory: sidestore
+        run: |
+          git apply --verbose ../ours/CoreSource/sidestore/sidestore.patch
+          git -C Dependencies/SideSign apply --verbose "$GITHUB_WORKSPACE/ours/CoreSource/sidestore/sidesign.patch"
+
+      - name: Build
+        working-directory: sidestore
+        run: |
+          xcodebuild -version
+          brew install ldid xcbeautify
+          python3 scripts/ci/workflow.py set-marketing-version "0.7.0-signinfix.${GITHUB_RUN_NUMBER}"
+          python3 scripts/ci/workflow.py build
+          ls -l SideStore.ipa
+
+      - name: Show the errors
+        if: failure()
+        working-directory: sidestore
+        run: grep -nE "error:|BUILD FAILED|ARCHIVE FAILED" build/logs/build.log | sort -u | head -40 || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: sidestore
+          path: sidestore/SideStore.ipa
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event.inputs.publish != 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: sidestore
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "sidestore-fix-${GITHUB_RUN_NUMBER}" SideStore.ipa --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "SideStore with the sign-in fix (${GITHUB_RUN_NUMBER})" \
+            --notes "Unofficial. SideStore's own code (AGPL-3.0) with the patches in CoreSource/sidestore: https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_SHA}/CoreSource/sidestore"
