@@ -39,20 +39,20 @@
 #include "../../configuration.h"
 
 #ifdef HAVE_COREMOTION
-#import <CoreHaptics/CoreHaptics.h>
-// 触觉引擎状态管理
+#include <features/features_cpu.h>
+#include "manic_rumble.h"
+
+/* Manic QoL: made anew. Everything here is only used on the main thread, where games run: iOS calls the engine's handlers
+ * on a thread of its own, so they hop over first. The engine is only made once a game vibrates while the setting is on. */
 typedef struct {
-    CHHapticEngine *hapticEngine;
-    id strongRumblePlayer;
-    id weakRumblePlayer;
-    bool hapticsSupported;
-    bool isEngineRunning;
-    bool isShuttingDown;
-    uint64_t lastRumbleTime[2]; // 记录每种震动类型的最后执行时间
-    uint16_t lastRumbleStrength[2]; // 记录每种震动类型的最后强度
+    CHHapticEngine *engine;
+    bool starting;
+    bool running;
+    bool missing; /* this device can't vibrate */
 } manic_haptic_state_t;
 
-static manic_haptic_state_t hapticState = {0};
+static manic_haptic_state_t manic_haptic = {0};
+static manic_rumble_t manic_rumble;
 #endif
 
 /* TODO/FIXME - static globals */
@@ -61,49 +61,16 @@ static int16_t  manic_axes[MAX_USERS][MAX_MANIC_AXES];
 
 static bool manic_inited;
 #ifdef HAVE_COREMOTION
-// 清理触觉引擎资源
-void manic_cleanup_haptic_engine(void) {
+static void manic_haptic_close(void) {
     if (@available(iOS 13.0, *)) {
-        hapticState.isShuttingDown = true;
-        
-        // 停止所有正在运行的震动
-        if (hapticState.strongRumblePlayer) {
-            if ([hapticState.strongRumblePlayer respondsToSelector:@selector(stopAtTime:error:)]) {
-                [hapticState.strongRumblePlayer performSelector:@selector(stopAtTime:error:)
-                                                     withObject:@0
-                                                     withObject:nil];
-            }
-            hapticState.strongRumblePlayer = nil;
-        }
-        
-        if (hapticState.weakRumblePlayer) {
-            if ([hapticState.weakRumblePlayer respondsToSelector:@selector(stopAtTime:error:)]) {
-                [hapticState.weakRumblePlayer performSelector:@selector(stopAtTime:error:)
-                                                     withObject:@0
-                                                     withObject:nil];
-            }
-            hapticState.weakRumblePlayer = nil;
-        }
-        
-        // 停止并清理引擎
-        if (hapticState.hapticEngine) {
-            [hapticState.hapticEngine stopWithCompletionHandler:^(NSError * _Nullable error) {
-                hapticState.hapticEngine = nil;
-            }];
-        }
-        
-        // 重置状态
-        // 手动重置结构体字段，而不是使用 memset
-        hapticState.hapticEngine = nil;
-        hapticState.strongRumblePlayer = nil;
-        hapticState.weakRumblePlayer = nil;
-        hapticState.hapticsSupported = false;
-        hapticState.isEngineRunning = false;
-        hapticState.isShuttingDown = false;
-        hapticState.lastRumbleTime[0] = 0;
-        hapticState.lastRumbleTime[1] = 0;
-        hapticState.lastRumbleStrength[0] = 0;
-        hapticState.lastRumbleStrength[1] = 0;
+        CHHapticEngine *engine = manic_haptic.engine;
+        manic_haptic.engine    = nil;
+        manic_haptic.starting  = false;
+        manic_haptic.running   = false;
+        manic_haptic.missing   = false;
+        memset(&manic_rumble, 0, sizeof(manic_rumble));
+        /* (the block keeps the engine until it has stopped) */
+        [engine stopWithCompletionHandler:^(NSError *error) { (void)engine; }];
     }
 }
 #endif
@@ -111,8 +78,7 @@ void manic_cleanup_haptic_engine(void) {
 void manic_input_set_deinit(void) {
     if (manic_inited) {
 #ifdef HAVE_COREMOTION
-    // 清理触觉引擎资源
-    manic_cleanup_haptic_engine();
+        manic_haptic_close();
 #endif
     }
     manic_inited = false;
@@ -264,166 +230,83 @@ static void manic_gamecontroller_joypad_poll(void) { }
 #endif
 
 #ifdef HAVE_COREMOTION
-// 检查震动是否应该被忽略（防止重复调用）
-static bool manic_should_ignore_rumble(enum retro_rumble_effect type, uint16_t strength) {
+/* One buzz: a row of taps, which feels like one vibration. */
+static bool manic_haptic_play(unsigned motor, uint16_t strength) {
     if (@available(iOS 13.0, *)) {
-        uint64_t currentTime = mach_absolute_time();
-        uint64_t timeDiff = currentTime - hapticState.lastRumbleTime[type];
+        float intensity      = (strength / 65535.0f) * (motor == RETRO_RUMBLE_STRONG ? 1.0f : 0.6f);
+        float sharpness      = motor == RETRO_RUMBLE_STRONG ? 0.7f : 0.3f;
+        NSMutableArray *taps = [[NSMutableArray alloc] init];
         
-        // 如果强度相同且在50ms内重复调用，则忽略
-        if (hapticState.lastRumbleStrength[type] == strength &&
-            timeDiff < 50000000) { // 50ms in nanoseconds
-            return true;
-        }
-        
-        // 更新记录
-        hapticState.lastRumbleTime[type] = currentTime;
-        hapticState.lastRumbleStrength[type] = strength;
-    }
-    return false;
-}
-
-// 安全地启动震动模式
-static bool manic_safe_start_rumble(id player) {
-    if (@available(iOS 13.0, *)) {
-        if (!player || hapticState.isShuttingDown || !hapticState.isEngineRunning) {
-            return false;
+        for (int64_t at = 0; at < manic_rumble_length(motor); at += MANIC_RUMBLE_TAP) {
+            CHHapticEvent *tap = [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticTransient
+                                                               parameters:@[
+                [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticIntensity value:intensity],
+                [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticSharpness value:sharpness]
+                                                               ]
+                                                             relativeTime:at / 1000000.0];
+            [taps addObject:tap];
         }
         
         @try {
-            if ([player respondsToSelector:@selector(startAtTime:error:)]) {
-                NSError *error = nil;
-                BOOL success = [player startAtTime:0 error:&error];
-                if (error) {
-                    // 如果引擎已停止，尝试重新启动
-                    if (hapticState.hapticEngine) {
-                        [hapticState.hapticEngine startWithCompletionHandler:^(NSError * _Nullable startError) {
-                            if (!startError) {
-                                hapticState.isEngineRunning = YES;
-                            }
-                        }];
-                    }
-                    return false;
-                }
-                return success;
-            }
+            CHHapticPattern *pattern = [[CHHapticPattern alloc] initWithEvents:taps parameters:@[] error:nil];
+            id<CHHapticPatternPlayer> player = pattern ? [manic_haptic.engine createPlayerWithPattern:pattern error:nil] : nil;
+            if (player && [player startAtTime:0 error:nil])
+                return true;
         } @catch (NSException *exception) {
-            // 捕获异常，防止崩溃
-            return false;
         }
     }
     return false;
 }
 
-// 创建默认的触觉模式
-static void manic_create_default_haptic_patterns(void) {
-    if (@available(iOS 13.0, *)) {
-        if (!hapticState.hapticEngine || !hapticState.hapticsSupported) return;
-        
-        // 创建强震动模式 (RETRO_RUMBLE_STRONG)
-        CHHapticEvent *strongEvent = [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticTransient
-                                                                   parameters:@[
-            [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticIntensity value:1.0],
-            [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticSharpness value:0.5]
-                                                                   ]
-                                                                       relativeTime:0];
-        
-        CHHapticPattern *strongPattern = [[CHHapticPattern alloc] initWithEvents:@[strongEvent] parameters:@[] error:nil];
-        if (strongPattern) {
-            hapticState.strongRumblePlayer = [hapticState.hapticEngine createPlayerWithPattern:strongPattern error:nil];
-        }
-        
-        // 创建弱震动模式 (RETRO_RUMBLE_WEAK)
-        CHHapticEvent *weakEvent = [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticTransient
-                                                                 parameters:@[
-            [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticIntensity value:0.5],
-            [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticSharpness value:0.3]
-                                                                 ]
-                                                                     relativeTime:0];
-        
-        CHHapticPattern *weakPattern = [[CHHapticPattern alloc] initWithEvents:@[weakEvent] parameters:@[] error:nil];
-        if (weakPattern) {
-            hapticState.weakRumblePlayer = [hapticState.hapticEngine createPlayerWithPattern:weakPattern error:nil];
-        }
-    }
+/* iOS stopped the engine (a call, another app, 2 minutes without a vibration): the next buzz starts it again. */
+static void manic_haptic_stopped(CHHapticEngine *engine) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (engine && engine == manic_haptic.engine)
+            manic_haptic.running = false;
+    });
 }
 
-// 创建自定义震动模式
-static id manic_create_custom_rumble_pattern(float intensity, float sharpness, float duration) {
+/* Makes the engine if there's none yet and starts it. Once it runs, it plays the buzz it was started for. */
+static void manic_haptic_start(void) {
     if (@available(iOS 13.0, *)) {
-        if (!hapticState.hapticEngine || !hapticState.hapticsSupported || hapticState.isShuttingDown) {
-            return nil;
+        CHHapticEngine *engine = manic_haptic.engine;
+        if (manic_haptic.starting || manic_haptic.missing)
+            return;
+        if (!engine) {
+            if (CHHapticEngine.capabilitiesForHardware.supportsHaptics)
+                engine = [[CHHapticEngine alloc] initAndReturnError:nil];
+            if (!engine) {
+                manic_haptic.missing = true;
+                return;
+            }
+            __weak CHHapticEngine *weakEngine = engine;
+            engine.playsHapticsOnly    = YES;
+            engine.autoShutdownEnabled = YES;
+            engine.stoppedHandler      = ^(CHHapticEngineStoppedReason reason) { manic_haptic_stopped(weakEngine); };
+            engine.resetHandler        = ^{ manic_haptic_stopped(weakEngine); };
+            manic_haptic.engine        = engine;
         }
-        
-        // 创建多个震动事件来模拟持续的震动效果
-        NSMutableArray *events = [[NSMutableArray alloc] init];
-        float eventInterval = 0.05f; // 50ms 间隔
-        int eventCount = (int)(duration / eventInterval);
-        
-        for (int i = 0; i < eventCount; i++) {
-            CHHapticEvent *event = [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticTransient
-                                                                 parameters:@[
-                [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticIntensity value:intensity],
-                [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticSharpness value:sharpness]
-                                                                 ]
-                                                                     relativeTime:i * eventInterval];
-            [events addObject:event];
-        }
-        
-        CHHapticPattern *pattern = [[CHHapticPattern alloc] initWithEvents:events parameters:@[] error:nil];
-        if (pattern) {
-            return [hapticState.hapticEngine createPlayerWithPattern:pattern error:nil];
-        }
+        manic_haptic.starting = true;
+        [engine startWithCompletionHandler:^(NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                int64_t now = cpu_features_get_time_usec();
+                if (engine != manic_haptic.engine) /* the game was closed */
+                    return;
+                manic_haptic.starting = false;
+                manic_haptic.running  = !error;
+                for (unsigned motor = 0; motor < 2 && manic_haptic.running; motor++) {
+                    if (now < manic_rumble.until[motor])
+                        manic_haptic_play(motor, manic_rumble.strength[motor]);
+                }
+            });
+        }];
     }
-    return nil;
 }
 #endif
 
 void *manic_gamecontroller_joypad_init(void *data) {
     if (manic_inited)
         return (void*)-1;
-    
-#ifdef HAVE_COREMOTION
-    // 初始化 Core Haptics
-        if (@available(iOS 13.0, *)) {
-            if (CHHapticEngine.capabilitiesForHardware.supportsHaptics) {
-                NSError *error = nil;
-                hapticState.hapticEngine = [[CHHapticEngine alloc] initAndReturnError:&error];
-                if (hapticState.hapticEngine && !error) {
-                    hapticState.hapticEngine.autoShutdownEnabled = YES;
-                    
-                    // 设置引擎停止回调
-                    hapticState.hapticEngine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) {
-                        hapticState.isEngineRunning = NO;
-                        hapticState.strongRumblePlayer = nil;
-                        hapticState.weakRumblePlayer = nil;
-                    };
-                    
-                    // 启动 haptic engine
-                    [hapticState.hapticEngine startWithCompletionHandler:^(NSError * _Nullable error) {
-                        if (error) {
-                            hapticState.hapticsSupported = false;
-                            hapticState.isEngineRunning = false;
-                        } else {
-                            hapticState.hapticsSupported = true;
-                            hapticState.isEngineRunning = true;
-                            // 创建默认的震动模式
-                            manic_create_default_haptic_patterns();
-                        }
-                    }];
-                } else {
-                    hapticState.hapticsSupported = false;
-                    hapticState.isEngineRunning = false;
-                }
-            } else {
-                hapticState.hapticsSupported = false;
-                hapticState.isEngineRunning = false;
-            }
-        } else {
-            hapticState.hapticsSupported = false;
-            hapticState.isEngineRunning = false;
-        }
-#endif
     
     manic_inited = true;
     for (unsigned i = 0; i < MAX_USERS; i++) {
@@ -510,77 +393,16 @@ static bool manic_gamecontroller_joypad_set_rumble(unsigned pad,
     }
     
 #ifdef HAVE_COREMOTION
-    if (@available(iOS 13.0, *)) {
-        // 检查是否应该忽略重复的震动调用
-        if (manic_should_ignore_rumble(type, strength)) {
-            return true; // 返回true表示"成功"，但实际不执行
-        }
-        
-        // 检查引擎状态
-        if (!hapticState.hapticsSupported || !hapticState.hapticEngine || hapticState.isShuttingDown) {
-            return false;
-        }
-        
-        // 如果引擎未运行，尝试重新启动
-        if (!hapticState.isEngineRunning) {
-            [hapticState.hapticEngine startWithCompletionHandler:^(NSError * _Nullable error) {
-                if (!error) {
-                    hapticState.isEngineRunning = YES;
-                    // 重新创建默认模式
-                    manic_create_default_haptic_patterns();
-                }
-            }];
-            return false;
-        }
-        
-        // 将 16 位强度值转换为 0.0-1.0 范围
-        float normalizedStrength = (float)strength / 65535.0f;
-        
-        // 根据震动类型和强度创建相应的触觉反馈
-        switch (type) {
-            case RETRO_RUMBLE_STRONG: {
-                // 强震动 - 使用高强度和中等锐度
-                float intensity = normalizedStrength * 1.0f;
-                float sharpness = 0.7f;
-                float duration = 0.2f; // 200ms
-                
-                id player = manic_create_custom_rumble_pattern(intensity, sharpness, duration);
-                if (player) {
-                    return manic_safe_start_rumble(player);
-                }
-                
-                // 如果自定义模式创建失败，尝试使用默认模式
-                if (hapticState.strongRumblePlayer) {
-                    return manic_safe_start_rumble(hapticState.strongRumblePlayer);
-                }
-                break;
-            }
-                
-            case RETRO_RUMBLE_WEAK: {
-                // 弱震动 - 使用中等强度和低锐度
-                float intensity = normalizedStrength * 0.6f;
-                float sharpness = 0.3f;
-                float duration = 0.15f; // 150ms
-                
-                id player = manic_create_custom_rumble_pattern(intensity, sharpness, duration);
-                if (player) {
-                    return manic_safe_start_rumble(player);
-                }
-                
-                // 如果自定义模式创建失败，尝试使用默认模式
-                if (hapticState.weakRumblePlayer) {
-                    return manic_safe_start_rumble(hapticState.weakRumblePlayer);
-                }
-                break;
-            }
-                
-            default:
-                return false;
-        }
-    }
-#endif
-    
+    if (!manic_rumble_starts(&manic_rumble, type, strength, cpu_features_get_time_usec()))
+        return true;
+    if (manic_haptic.running && manic_haptic_play(type, strength))
+        return true;
+    manic_haptic.running = false;
+    manic_haptic_start();
+    return !manic_haptic.missing;
+#else
     return false;
+#endif
 }
 
 static bool manic_gamecontroller_joypad_query_pad(unsigned pad)
