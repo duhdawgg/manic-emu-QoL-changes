@@ -25,10 +25,14 @@ class UIGestureRecognizer {
     func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {}
     func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {}
     func reset() {}
+    func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { true }
+    func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { true }
 }
 
 /// Like UIKit: a recognizer that failed or ended gets no more touches until every finger is off the screen.
+/// And at worst: another tap detector on the same view sees the end of a tap first, and cancels the ones it can.
 final class Screen {
+    let other = UIGestureRecognizer()
     let recognizer: UIGestureRecognizer
     private(set) var down = Set<UITouch>()
     private(set) var used = 0
@@ -51,6 +55,9 @@ final class Screen {
     
     func lift(_ touch: UITouch, at time: TimeInterval, cancelled: Bool = false) {
         touch.timestamp = time
+        if !cancelled, recognizer.canBePrevented(by: other) {
+            isDone = true
+        }
         send { cancelled ? $0.touchesCancelled([touch], with: UIEvent(self.down)) : $0.touchesEnded([touch], with: UIEvent(self.down)) }
         down.remove(touch)
         if down.isEmpty {

@@ -27,6 +27,8 @@ public struct UIRectEdge: OptionSet { public let rawValue: UInt; public init(raw
   open var isEnabled = true; open var view: UIView? { nil }; open var cancelsTouchesInView = true; open var delaysTouchesBegan = false; open var delaysTouchesEnded = true; open var numberOfTouches: Int { 0 }
   open func location(in view: UIView?) -> CGPoint { .zero }
   open var state: State = .possible   // settable through UIKit.UIGestureRecognizerSubclass
+  open func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { true }
+  open func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { true }
   open func reset() {}
   open func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {}
   open func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {}

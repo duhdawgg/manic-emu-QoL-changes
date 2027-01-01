@@ -160,6 +160,7 @@ func playing() -> Phone { var p = Phone(); p.connect(); p.wait(2); p.play(20); r
         tap.canStart = { starts += 1; return $0.point.y > 555 }
         tap.onTap = { taps += 1; return answers.isEmpty ? true : answers.removeFirst() }
         let screen = Screen(tap)
+        check(!tap.canPrevent(screen.other), "the other tap detectors still get theirs")
         var used = 0
         func expect(_ isUsed: Bool, _ what: String, line: Int = #line) {
             check(screen.used == used + (isUsed ? 1 : 0), what, line: line)

@@ -5622,4 +5622,8 @@ private final class QuickTapGestureRecognizer: UIGestureRecognizer {
         super.reset()
         start = nil
     }
+    
+    //The play screen has two more tap detectors (tap to resume, tap to show the buttons): none of them cancels another.
+    override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 }
