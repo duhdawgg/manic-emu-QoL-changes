@@ -1200,6 +1200,26 @@ source (`raw.githubusercontent.com/duhdawgg/ipa-signer/apps/altstore.json`).
   differences of up to 136 of 255 levels at 3x otherwise); a scale on a preset's last pass makes
   RetroArch add a copy pass (gl2 and Vulkan), so leave that pass unscaled.
 
+## Next task: controller-skin switcher (owner OK to start, Dec 31 2026: "1 - 3")
+The owner plays with a GameSir Pocket Taco clipped under the iPhone in portrait; it covers the screen from
+510 pt down. They have "Boro Sashiko <DS|3DS|GBA|GBC> Controller v4" skins (portrait only, buttons above 510 pt:
+SAVE LOAD RES HOME FF swap) next to their regular Boro skins (DS v12, 3DS v10, GBA v6, GBC v1, GB v1).
+Build, in `claude/any-mac`, one commit per part:
+1. **Skin swap button, mid-game.** New `MappingOption` case `toggleSkinPair` (append at the END of the enum:
+   raw values are stored). A skin item with `"inputs": "toggleSkinPair"` (switch item, like `reverseScreens`;
+   lit while the controller skin shows, via `skinSwitchBindDatas["toggleSkinPair"]`) flips instantly between the
+   game's regular skin and its paired controller skin (re-run `updateSkin()`, no pause, same orientation).
+   Pattern to copy: `toggleControlls` / `forceFullSkin` in `PlayViewController` (~lines 1420, 1619, 2662, 2713).
+2. **Pick the pair.** Per system and orientation, a "Controller skin" choice next to the normal skin choice,
+   stored like the normal one (`Prefference` kind `.skin`; a new kind goes at the END of the kind enum).
+   No pair set: the button does nothing (or shows a short hint), never crashes.
+3. **Auto-switch on connect** (setting, default on): when a game controller connects and a controller skin is
+   set, show it instead of the plain full-screen layout (`fullScreenWhenConnectController` / `forceFullSkin`);
+   back to the regular skin on disconnect. No controller skin set: keep today's behaviour.
+Rules: importing custom skins must keep working; `ExtraKey`/enum cases only appended; no build without the
+owner's OK. After the code: tell the owner, and the skin session adds the `toggleSkinPair` pill to all
+eight skins (it needs the exact input name above). Swift can't be compiled here: say so.
+
 ## Next steps (in order)
 Done: UI cleanup (two builds: removals, then settings regrouped into Play / Look & Sound /
 Controllers / System / Library / App in `SettingsListView.SectionIndex`, same art style);
