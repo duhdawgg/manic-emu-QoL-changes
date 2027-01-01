@@ -20,6 +20,14 @@ enum QoLChangelog {
 
     static let entries: [Entry] = [
         Entry(build: nil, date: "Jan 1, 2027", changes: [
+            "Two games with the same file name no longer share their files. The second one is added as Name (2), and a new version of a ROM hack starts with a copy of your save. Deleting one of them no longer deletes the other's game and save.",
+            "3DS: when a .cia can't be installed, the save of a game you already had stays. The same when you delete one of two copies of a game.",
+            "A save picked together with its game goes to that game without asking.",
+            "Files with the same name that you open, paste or drop together no longer overwrite each other.",
+            "High Resolution and Texture Filter for several games at once do what the switch shows.",
+            "Cover search no longer crashes when SteamGridDB sends an empty answer.",
+        ]),
+        Entry(build: 365, date: "Jan 1, 2027", changes: [
             "A controller that disconnects while Manic is in the background no longer makes the skin and shader reload there, which could freeze the game when you came back.",
             "Taco Mode: when a controller connects, the game switches to your controller skin, and back to your regular skin when it disconnects. A skin with Controller in its name is used by itself; pick another in Skins > ··· > Taco Mode Skin. On/off: Settings > Controls.",
             "Taken a clip-on controller off while it's still connected? Tap the part of the screen it covered to get your regular skin right away. Two button presses on the controller switch back.",

@@ -10,21 +10,22 @@ Actions and is sideloaded with SideStore. Upstream base: Manic EMU v2.0.2.
 - `docs/BUG-HUNT.md`: the code review: what's checked, fixed, open, left. Update it after each area.
 - `docs/HISTORY.md`: the plain-language story.
 
-## State (Dec 31 2026)
-- `main` = build-356 (SideStore 2.0.356, Dec 31, not tested by the owner yet). Before it build-350 (Dec 27: build-345 + faster unpacking, `Dependencies/PLzmaSDK` is now our
-  local copy (its `QOL.md`), games added one by one as they're unpacked, free space check, screen stays on). Not tested by the owner yet.
-  Build-345 worked without the hang, but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
+## State (Jan 1 2027)
+- **In SideStore: build-365** (2.0.365, Jan 1, code = 118324a0): Taco Mode + `updateSkin` waits while the app is in the background
+  (likely fix for the freeze when coming back with the Taco, `docs/BUG-HUNT.md`). Not tested by the owner yet. Before it build-356 (Dec 31)
+  and build-350 (Dec 27: faster unpacking, `Dependencies/PLzmaSDK` is now our local copy, its `QOL.md`), also not tested yet.
+- **`main` = build-365 + fixes that aren't built yet** (commits after 118324a0; `docs/BUG-HUNT.md` "Fourth pass"): games that share a file
+  name or 3DS title lost each other's ROM and save (`QoLGameFiles.swift`), and small ones. Their What's New entry is there (`build: nil`).
+- Build-345 worked without the hang, but 6 of 12 archives failed, most likely a full phone (`docs/BUG-HUNT.md`).
   Security tests: `CoreSource/tests/security/run.sh`. `ipa-signer`'s fixes wait on its `security-review` branch (don't merge without an OK).
 - The owner's controllers: a GameSir Pocket Taco (portrait clip-on, Bluetooth; pairs as a DualShock 4) and a PDP Afterglow for the Switch (licensed, RGB); whether iOS accepts it isn't known yet.
-- **Being built: run 365** (id 53083136484, `claude/any-mac` at 118324a0, owner's OK given Jan 1): Taco Mode + `updateSkin` waits while
-  the app is in the background (likely fix for the freeze when coming back with the Taco, `docs/BUG-HUNT.md`). When done: steps 4-7 below.
 - New in build-356: game menu drop-downs (`GameOption.gamingGroups`,
   `GameOptionsView`), HDR per system in the menu (`QoLHDR` in `SettingItem.swift`), live HDR brightness, 120 Hz recovery after
   notifications (`gfx/manic_refresh.h`), game menu from the top, half the
   screen, in portrait (`ASSheetView.topMenuHeight`, ProHUD `dropsFromTop`). Waiting for the owner: whether notifications still slow games.
 - **Taco Mode** (controller skin on connect, regular skin on disconnect): `docs/NOTES.md` "Taco Mode". Next: the skin session adds the `toggleSkinPair` button to the skins.
 - Later (owner's idea, not started): PS2 with a Bluetooth controller; first make sure controllers work well.
-- Waiting for the owner: tests of build-356, build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
+- Waiting for the owner: tests of build-365, build-356, build-350, build-320 and build-299 (lists in `docs/NOTES.md`).
 - UI ideas not picked (don't start without an OK): a big Continue card on Games, a Settings search box.
 
 ## Systems
